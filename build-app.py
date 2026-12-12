@@ -64,7 +64,7 @@ if args.archive:
         contents = extracted / 'Contents'
         java = contents / 'Resources/runtime/bin/java'
         for binary in (contents / 'MacOS/DJLink', java):
-            subprocess.run(['lipo', '-verify_arch', arch, str(binary)], check=True)
+            subprocess.run(['lipo', str(binary), '-verify_arch', arch], check=True)
         subprocess.run([str(java), '-version'], check=True)
         if (contents / 'Resources/djlink.jar').read_bytes() != (ROOT / 'target/djlink-1.0.0.jar').read_bytes():
             raise RuntimeError('Le moteur extrait du ZIP diffère du JAR compilé.')
