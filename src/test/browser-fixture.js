@@ -1,0 +1,162 @@
+// Loaded after the production scripts in a temporary copy of the real page.
+(async () => {
+  const failures = [];
+  const check = (condition, message) => { if (!condition) failures.push(message); };
+  const el = id => document.getElementById(id);
+  const decks = Array.from({length:4}, (_, i) => ({number:i+1, online:true, statusAvailable:true,
+    trackId:100+i, sourcePlayer:i+1, source:'USB_2_SLOT', trackType:'REKORDBOX', title:`Track ${i+1}`,
+    artist:'Test artist', bpm:120+i, pitch:0, position:60000, duration:180, playing:true, beat:1, beatAt:1,
+    master:i===0, ended:false, synced:i!==0, onAir:i<2, reverse:false,
+    looping:i===0, loopStart:58000, loopEnd:62000, loopBeats:8, cues:[{hotCue:1,time:60000}]}));
+  const sample = {sourceGeneration:'test',target:'127.0.0.1',connected:true,lightingError:'',linkMessage:'Active',
+    received:10,selectedDeck:1,outputBpm:120,settings:{deck:0,midi:7,midiMode:'clock',channel:1,note:60,osc:false,oscHost:'127.0.0.1',oscPort:9000},
+    sentClock:0,sentBeat:0,sentOsc:0,decks};
+  try {
+    check(!!window.sendState, 'monitoring blocked by MIDI discovery');
+    window.sendState?.({ok:true, json:async () => sample});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    check(el('title-1').textContent === 'Track 1', 'state not rendered while MIDI discovery pending');
+    for (const id of ['packet-count', 'network', 'raw-state']) {
+      check(parseFloat(getComputedStyle(el(id)).fontSize) >= 14, `network text below 14px: ${id}`);
+    }
+    const port = el('midi-port');
+    const devices = [{id:0, name:'Other'}, {id:7, name:'Lights'}];
+    window.sendPorts({ok:true, json:async () => devices});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    check(port.value === '7', 'late port list lost configured destination');
+    const originalFetch = window.fetch;
+    window.fetch = async (url, options) => url === '/api/midi'
+      ? {ok:true, json:async () => devices.slice(0,1)} : originalFetch(url, options);
+    await ports();
+    check(port.selectedOptions[0]?.textContent.includes('indisponible'), 'missing MIDI destination not flagged');
+    el('osc-enabled').checked = true;
+    el('output-form').dispatchEvent(new Event('submit', {cancelable:true}));
+    check(window.fixturePosts === 0, 'missing destination caused an implicit MIDI change');
+    el('osc-enabled').checked = false;
+    window.fetch = async () => ({ok:true, json:async () => devices});
+    await ports();
+    check(port.value === '7', 'reconnected MIDI destination not restored');
+    window.fetch = originalFetch;
+    render({...sample, settings:{...sample.settings,osc:true}, outputError:'MIDI : test'});
+    check(/erreur/i.test(el('live-output').textContent) && el('output-detail').textContent.includes('MIDI'), 'MIDI error hidden while OSC enabled');
+    render(sample);
+    for (const d of decks) {
+      waves.set(d.number, {samples:Array.from({length:100},()=>[20,0,200,220]),duration:180000});
+      check(el(`title-${d.number}`).textContent === `Track ${d.number}`, `deck ${d.number}`);
+    }
+    check(el('loop-1').textContent.includes('8 beats'), 'loop');
+    check(document.querySelectorAll('.onair.active').length === 2 && el('air-1').offsetHeight >= 36, 'ON AIR visibility');
+    const withoutBounds = structuredClone(sample);
+    Object.assign(withoutBounds.decks[0],{loopStart:null,loopEnd:null,loopBeats:null});
+    render(withoutBounds);
+    check(el('loop-1').textContent.includes('Boucle active'), 'immediate loop flag');
+    const inferred = structuredClone(sample);
+    Object.assign(inferred.decks[0],{loopInferred:true,unwrappedPosition:70000});
+    render(structuredClone(inferred)); check(el('loop-1').textContent.includes('≈'), 'estimated bounds');
+    el('direct-loops').click(); render(inferred);
+    check(!el('loop-1').textContent.includes('≈') && state.decks[0].loopStart === null && state.decks[0].position === 70000, 'direct loop preference');
+    el('direct-loops').click(); render(sample);
+    const longTrack = structuredClone(sample);
+    Object.assign(longTrack.decks[0],{title:'Long track title • Extended Club Remix — Live version'.repeat(4),
+      artist:'Artist featuring another artist '.repeat(5),bpm:199.97,pitch:-11.45,key:'12A'});
+    render(longTrack);
+    if (innerWidth === 1366) document.documentElement.style.setProperty('--numeric','monospace');
+    const wave = el('wave-1');
+    const gridHeight = wave.clientHeight;
+    el('layout-rows').click();
+    const rowsHeight = wave.clientHeight;
+    if (innerWidth >= 940) {
+      check(el('wave-1').getBoundingClientRect().top !== el('wave-2').getBoundingClientRect().top, 'bands layout');
+      check(gridHeight > rowsHeight, 'grid must increase wave height');
+    }
+    el('layout-grid').click();
+    if (innerWidth >= 940) check(el('wave-1').getBoundingClientRect().top === el('wave-2').getBoundingClientRect().top, 'grid layout');
+    if (innerWidth >= 940) check(document.querySelectorAll('.deck')[3].getBoundingClientRect().bottom <= innerHeight+1, 'four decks fit');
+    el('palette-open').click();
+    check(el('palette-dialog').open, 'palette dialog');
+    const colorSample = {duration:180000,samples:[[31,8,90,255]]};
+    const canvas = el('overview-1');
+    const pixel = () => {
+      drawWave(canvas,colorSample,decks[0],0,false);
+      return canvas.getContext('2d').getImageData(20,Math.floor(canvas.height/2),1,1).data.slice(0,3).join();
+    };
+    const original = pixel();
+    document.querySelector('#palette-choices [value=fire]').click();
+    check(pixel() !== original, 'palette cache not invalidated');
+    const picker = document.querySelectorAll('#custom-colors input')[2];
+    picker.value = '#ff00cc'; picker.dispatchEvent(new Event('input'));
+    check(pixel() === '255,0,204' && new WavePalette().mode === 'custom','custom peak color and persistence');
+    document.querySelector('#palette-choices [value=original]').click();
+    check(pixel() === original, 'restore original colors');
+    el('palette-dialog').close();
+    el('zoom-in').click(); check(el('zoom-value').textContent !== '8 s', 'zoom');
+    el('mixer-toggle').click();
+    check(!document.querySelector('.mixer-row').hidden && el('mixer-status').textContent.includes('indisponible'), 'mixer live');
+    const settle = () => new Promise(resolve => setTimeout(resolve, 55));
+    await settle();
+    const dimensions = mode => {
+      const rows = [...document.querySelectorAll('.mixer-row')].map(row => {
+        const box = row.getBoundingClientRect();
+        const children = [...row.querySelectorAll('.mixer-level,.mixer-eq,.mixer-fx')].map(child => {
+          const rect = child.getBoundingClientRect();
+          return [rect.left, rect.right];
+        });
+        return {left:box.left, right:box.right, children};
+      });
+      return {mode, wave:gridHeight, rowsHeight, width:innerWidth, scroll:document.documentElement.scrollWidth,
+        deck4:document.querySelectorAll('.deck')[3].getBoundingClientRect().bottom, rows};
+    };
+    const checkGeometry = mode => {
+      for (const [i, deck] of [...document.querySelectorAll('.deck')].entries()) {
+        const box = deck.getBoundingClientRect();
+        const head = deck.querySelector('.deck-head').getBoundingClientRect();
+        const header = [...deck.querySelector('.deck-head').children].map(node=>node.getBoundingClientRect());
+        for (const [k,r] of header.entries()) for (const q of header.slice(k+1))
+          check(r.right <= q.left+1 || q.right <= r.left+1 || r.bottom <= q.top+1 || q.bottom <= r.top+1, `${mode} header collision ${i+1}`);
+        check(deck.querySelector('.wave-zoom').clientHeight >= 38, `${mode} wave too short`);
+        check(deck.querySelector('.track-title').clientWidth >= 48, `${mode} title too narrow`);
+        for (const selector of ['.deck-number', '.track-info', '.deck-data', '.position-display', '.deck-data .beat-strip', '.onair']) {
+          const r = deck.querySelector(selector).getBoundingClientRect();
+          check(r.top >= head.top - 1 && r.bottom <= head.bottom + 1 && r.left >= head.left - 1 && r.right <= head.right + 1, `${mode} deck ${i+1} ${selector} ${r.top.toFixed(1)}..${r.bottom.toFixed(1)} outside header ${head.top.toFixed(1)}..${head.bottom.toFixed(1)}`);
+        }
+        for (const selector of ['.mixer-level', '.mixer-fx', '.wave-overview', '.time-line']) {
+          const rect = deck.querySelector(selector).getBoundingClientRect();
+          check(rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1, `${mode} deck ${i+1} ${selector} vertical ${rect.top.toFixed(1)}..${rect.bottom.toFixed(1)} outside ${box.top.toFixed(1)}..${box.bottom.toFixed(1)}`);
+        }
+        const blocks = ['.wave-container', '.mixer-row', '.wave-overview', '.time-line'].map(sel => deck.querySelector(sel).getBoundingClientRect());
+        for (let j=1; j<blocks.length; j++) check(blocks[j].top >= blocks[j-1].bottom - 1, `${mode} deck ${i+1} vertical overlap ${j}: ${blocks[j-1].bottom.toFixed(1)} / ${blocks[j].top.toFixed(1)}`);
+      }
+    };
+    checkGeometry('live');
+    const measurements = [dimensions('live')];
+    el('mixer-demo').click(); await settle(); checkGeometry('demo'); measurements.push(dimensions('demo'));
+    document.body.dataset.measurements = JSON.stringify(measurements);
+    for (const m of measurements) {
+      check(m.scroll <= m.width + 1, `${m.mode} overflow ${m.scroll}/${m.width}`);
+      for (const row of m.rows) for (const [left, right] of row.children)
+        check(left >= row.left - 1 && right <= row.right + 1,
+          `${m.mode} mixer child overflow ${left},${right} outside ${row.left},${row.right}`);
+    }
+    check(window.fixturePosts === 0, 'demo sent POST');
+    check(el('mixer-status').textContent.includes('fictives') && document.querySelector('.mixer-value').textContent.includes('dBFS'), 'mixer demo');
+    el('mixer-toggle').click(); check(document.querySelector('.mixer-row').hidden, 'mixer close');
+    el('routing-open').click(); check(el('routing-dialog').open, 'routing dialog'); el('routing-dialog').close();
+    el('network-open').click(); check(el('network-dialog').open && el('network-rows').children.length === 4, 'network dialog'); el('network-dialog').close();
+    el('zoom-in').focus(); check(document.activeElement === el('zoom-in'), 'keyboard focus');
+    render(sample);
+    const lost = structuredClone(sample); lost.decks[0].statusAvailable = false; lost.decks[0].title = null;
+    render(lost); check(!el('air-1').classList.contains('active'), 'stale on-air'); check(el('title-1').textContent === 'Track 1', 'dropout retention');
+    render(sample); check(el('badge-1').textContent === 'Master', 'reconnection');
+    const currentFetch = window.fetch; window.fetch = async () => { throw new Error('offline'); };
+    await poll(); check(el('connection').textContent === 'Connexion perdue' && el('output-indicator').textContent === 'Connexion perdue', 'server loss');
+    check(!el('network-open').textContent.includes('stable') && !el('network-summary').textContent.includes('Signal reçu')
+      && el('network-rows').children.length < 4, 'stale network diagnostic after server loss');
+    window.fetch = currentFetch; render(sample); check(el('connection').textContent === 'XDJ-AZ connecté', 'server recovery');
+    check(el('network-open').textContent.includes('stable') && el('network-rows').children.length === 4, 'network diagnostic did not recover');
+    await new Promise(resolve => setTimeout(resolve, 100));
+    check(el('wave-1').width > 0 && el('overview-4').width > 0, 'wave canvases');
+    check(document.documentElement.scrollWidth <= innerWidth + 1, `horizontal overflow ${document.documentElement.scrollWidth}/${innerWidth}`);
+  } catch (error) { failures.push(error.stack || String(error)); }
+  document.body.dataset.browserCheck = failures.length ? `FAIL: ${failures.join('; ')}` : 'PASS';
+  if (window.parent !== window) window.parent.postMessage({result:document.body.dataset.browserCheck, measurements:document.body.dataset.measurements}, '*');
+})();

@@ -17,6 +17,8 @@ m.sample({...deck,position:1500,playing:true}, 600);
 const frozen = m.position(2000); assert.equal(m.position(3000), frozen); // bounded extrapolation
 m.sample({...deck,statusAvailable:false,position:null}, 3100); assert.equal(m.position(3200), frozen);
 m.sample({...deck,trackId:2,position:4000}, 3300); assert.equal(m.position(3300), 4000);
+m.sample({...deck,trackId:2,trackType:'REKORDBOX',position:null}, 3350);
+assert.equal(m.position(3350), null, 'A different track type must not inherit the previous position for the same ID');
 const jitter = new Motion(); jitter.sample(deck, 100); jitter.position(200); jitter.sample({...deck,position:1200}, 200);
 assert(jitter.position(216) <= 1118.4, 'Network corrections must not exceed 15% of frame speed');
 m.sample({...deck,trackId:3,position:null}, 3400); assert.equal(m.position(3400), null);

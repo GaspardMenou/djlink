@@ -2,11 +2,23 @@
 
 Application pour suivre un **XDJ-AZ en mode quatre decks** sur Ethernet et envoyer son tempo à une régie lumière. Détection automatique, titres et artistes, waves couleur, position de lecture, pitch, master, sync, boucles et cues lorsqu’ils sont transmis.
 
-Interface compacte à quatre bandes de decks, compteurs de position et zoom commun de **0,5 à 32 secondes**. Le zoom se règle au curseur, avec +/− ou Ctrl + molette sur une wave. Les decks vides sont réduits au démarrage et peuvent être dépliés. Les réglages lumière s’ouvrent dans un panneau séparé.
+## Régie bêta 4 en préparation
+
+**Grille** place les quatre decks en carré à partir de 940 px de largeur. **Bandes** permet de comparer les morceaux sur toute la largeur. L’interface garde le choix en mémoire et adapte la hauteur des waves à la fenêtre et aux decks affichés. Une fenêtre plus étroite passe sur une colonne. Les boutons 1 à 4 masquent ou réaffichent chaque deck. Les decks vides sont réduits au démarrage.
+
+Le voyant rouge **ON AIR** suit le routage signalé par le lecteur. **OFF AIR** indique un routage inactif et **AIR —** une information inconnue. Ce voyant est indépendant de la lecture, du tempo master et du niveau sonore.
+
+**Couleurs** permet de conserver la wave d’origine, de teinter chaque deck ou de choisir une palette. **Personnalisé** règle les couleurs des pics faibles, moyens et forts dans la vue détaillée et la vue d’ensemble. Le réglage est local au navigateur. Le zoom commun va de **0,5 à 32 secondes** avec le curseur, les boutons +/− ou Ctrl + molette.
+
+**Simulateur** lance une session de deux minutes avec quatre morceaux fictifs, des passages de master, des pauses et une boucle sur le deck 3 à 1 min 05. Utilise Pause ou le curseur pour examiner une transition. Cette page ne commande aucune sortie et ne coupe pas celles du moteur en direct. **Retour au direct** rouvre la régie. Pour obtenir une page autonome utilisable sans serveur, exécute `python3 scripts/build-demo.py` puis ouvre `target/DJ-Link-Simulateur.html`.
+
+Le bouton **Mixer** ajoute une rangée sous chaque forme d’onde pour le niveau, les positions HI/MID/LOW, Sound Color FX et Beat FX. Avec la source Ethernet actuelle, ces valeurs et le niveau audio master sont indisponibles. Le badge **Master** identifie le deck qui donne le tempo. **Mixer → Démo** affiche des exemples fictifs en lecture seule dans cette fenêtre, même sans XDJ-AZ. Les formes d’onde et les sorties MIDI/OSC continuent de suivre le moteur live. Fermer le Mixer désactive la démo. Les sources envisageables et les essais nécessaires sont détaillés dans l’[étude du mixeur XDJ-AZ](docs/etude-mixeur-xdj-az.md).
 
 ## Télécharger pour Windows 11
 
 **[Télécharger DJLink-Windows.zip — bêta 3](https://github.com/GaspardMenou/djlink/releases/download/v1.0.0-beta.3/DJLink-Windows.zip)**
+
+Le tag de la bêta 3 précède les correctifs de cadence MIDI et de chargement des waves du 9 octobre 2026. Pour tester ces changements et le Mixer décrits ici, compile la version de travail avec les instructions [Windows](#windows).
 
 Extrais **tout le ZIP**, ouvre le dossier **DJLink** puis lance **DJLink.exe**. L’exécutable est dans l’archive des [Releases](https://github.com/GaspardMenou/djlink/releases/tag/v1.0.0-beta.3), pas dans les fichiers source du dépôt. Conserve les sous-dossiers à côté de l’EXE : ils contiennent Java et les ressources nécessaires.
 
@@ -46,13 +58,15 @@ Pour compiler toi-même sur **Windows 10/11**, installe Python 3 et un JDK 17+ a
 ./build-windows.ps1
 ```
 
-Le résultat est **target/windows/DJLink/DJLink.exe** et **target/DJLink-Windows.zip**. Garde tout le dossier DJLink : l’EXE dépend de son runtime et de ses ressources, déjà intégrés. Il ne nécessite ni Python ni JDK sur le PC destinataire. Les logs sont dans `%LOCALAPPDATA%\DJLink\logs`.
+Chaque compilation crée un dossier `target/beta4-windows-<identifiant>/` contenant l’image, **DJLink-Windows-beta4.zip** et son empreinte SHA-256. Garde tout le dossier DJLink : l’EXE dépend de son runtime et de ses ressources, déjà intégrés. Il ne nécessite ni Python ni JDK sur le PC destinataire. Les logs sont dans `%LOCALAPPDATA%\DJLink\logs`.
 
-Le workflow **Windows app** construit aussi l’archive Windows et exécute les vérifications Java/JavaScript dans GitHub Actions. Le résultat est disponible dans ses artefacts. La compilation, le packaging jpackage et les vérifications Java/JavaScript ont réussi sur le runner Windows x64 de GitHub. **Le lancement Edge, le MIDI Windows et l’accès au lecteur restent à valider sur le PC de régie.** Pour les sorties MIDI, choisis un port de l’interface ou un bus virtuel existant ; le pilote IAC est spécifique à macOS. Le pare-feu doit autoriser DJ Link sur le réseau local privé.
+Voir la [procédure de préparation Windows](docs/beta-4-windows.md). Le workflow **Windows app** construit aussi l’archive Windows et exécute les vérifications Java/JavaScript dans GitHub Actions. Le résultat est disponible dans ses artefacts. La dernière validation Windows x64 consignée concernait le commit `64ffacc`. Cette bêta 4 reste à compiler et à tester sur Windows. **Le lancement Edge, le MIDI Windows et l’accès au lecteur restent à valider sur le PC de régie.** Pour les sorties MIDI, choisis un port de l’interface ou un bus virtuel existant ; le pilote IAC est spécifique à macOS. Le pare-feu doit autoriser DJ Link sur le réseau local privé.
 
 ## Lumière
 
 Les sorties sont désactivées au démarrage. Dans **Régie lumière**, choisis la source du tempo, puis le port et le format MIDI.
+
+Si un envoi MIDI échoue, DJ Link signale l’erreur et ferme la sortie MIDI. Le suivi des decks et l’envoi OSC restent indépendants. Après reconnexion de l’interface, clique sur **Actualiser les ports**, vérifie la destination puis clique sur **Appliquer les sorties**. Si le port manque, choisis une autre destination ou sélectionne explicitement **Désactivé**.
 
 - **Daslight 5** : MIDI Clock (24 ticks par beat). Sur Mac, active un bus du pilote IAC dans Configuration audio et MIDI, sélectionne ce bus ici et active son entrée dans Daslight, avec `MIDI Clock Sync` comme source BPM. Entre ordinateurs, utilise une session MIDI réseau ou une interface MIDI.
 - **grandMA2** : une note MIDI par beat. Mappe le canal et la note dans `Setup → Remote Input Setup → MIDI Remotes`, type CMD, vers `Learn SpecialMaster 3.1` pour le Speed Master 1. Active les MIDI Remotes. La console doit recevoir cette entrée MIDI ; l’app ne crée pas de connexion native grandMA2 sur Ethernet.
@@ -71,6 +85,20 @@ Les données viennent de PRO DJ LINK et du dbserver du lecteur. Le handshake Lig
 - Les waves sont récupérées sur un worker dédié, une requête à la fois, avec trois secondes avant de réessayer une référence en échec. L’API renvoie immédiatement le cache ou `available:false` ; une réponse lente du catalogue ne bloque pas le monitoring ni les réglages. Un changement de lecteur ou un redémarrage du moteur invalide les waves et le lissage du navigateur, même si les identifiants de morceau sont identiques. Sans données disponibles, l’interface l’indique. L’application ne reçoit ni audio ni stems, et ne reconstitue pas les gestes du jog qui ne sont pas transmis par le lecteur.
 - La découverte reste active et la connexion est retentée automatiquement après un échec de démarrage. Les caches sont réinitialisés lors d’un changement de lecteur.
 
+## Boucles et relecture hors ligne
+
+Le statut de boucle est affiché dès sa réception. **AZ** indique des bornes fournies par le lecteur, **≈** une estimation et **Boucle active** une boucle dont les bornes sont inconnues. L’option **Réseau → Boucles du lecteur uniquement** masque les estimations et suspend leur utilisation pour le lissage dans cette fenêtre. Elle laisse les données de l’API et les autres écrans inchangés.
+
+Sur le poste serveur, **Réseau → Boucles en direct** montre le format des statuts, leur taille et les bornes reçues. **Capturer 20 s** enregistre localement les statuts et beats traités. La colonne des octets modifiés compare deux statuts successifs du même morceau et du même format lors d’un changement de boucle. Les écarts sont exprimés en hexadécimal. Un changement simultané peut aussi venir d’un compteur. Ce diagnostic couvre les paquets que le moteur reçoit. [Essai sur AZ](docs/recette-regie.md)
+
+Pour préparer une session depuis le journal du jour, avec un JDK 17+ et le JAR compilé, adapte le chemin du fichier et choisis un nom de sortie libre. Un fichier de sortie existant est remplacé.
+
+```sh
+java -cp target/djlink-1.0.0.jar local.djlink.ReplayExport chemin/vers/network-AAAA-MM-JJ.jsonl session.json
+```
+
+**Simulateur → Ouvrir une session** relit ensuite le JSON local. Par défaut, la dernière capture est choisie. Un numéro à partir de 1 en dernier argument sélectionne une autre session. Deux groupes séparés de plus de cinq secondes sont traités séparément. La limite est de 32 Mio en entrée, quatre minutes par session et 16 Mio pour l’import dans l’interface. Les états sont échantillonnés toutes les 100 ms. La relecture préserve les positions disponibles, sans inventer titres ou waves absents du journal. Les identifiants de morceau peuvent subsister dans l’export.
+
 ## Diagnostic réseau et logs
 
 Le bouton **Réseau** ouvre les compteurs par deck : âge du dernier état, intervalle moyen, gigue, plus grand intervalle, nombre de retards et trous de séquence. Le panneau distingue aussi les retards de beats et une estimation des beats absents, calculée à partir du tempo effectif, pitch compris, et des sauts de phase. Elle est suspendue pour les boucles non confirmées ou non multiples de quatre beats. Ce compteur ne prouve pas une perte sur le câble. Les retards sont des intervalles supérieurs à 500 ms (ou 2,5 fois l’intervalle moyen). Les compteurs de séquence ne sont exploités qu’après vingt incréments unitaires observés. Un intervalle irrégulier ne prouve pas une perte réseau : le lecteur ou le système peuvent aussi retarder l’envoi ou la réception.
@@ -81,6 +109,8 @@ Les logs sont exclus du dépôt et ne sont pas téléchargeables sur le réseau 
 
 ## API et vérification
 
+Avant de diffuser une nouvelle archive Windows, suivre la [fiche d’essai en régie](docs/recette-regie.md) sur le XDJ-AZ et le PC cible.
+
 `GET /api/state`, `/api/bpm`, `/api/waveform/1` à `/4`, `/api/midi`. `POST /api/settings` accepte du JSON depuis le loopback avec Host/Origin localhost:8080 ou 127.0.0.1:8080. Les paramètres sont validés et ne sont pas conservés entre deux démarrages. Les réponses de statut et de wave incluent `sourceGeneration`, un identifiant opaque renouvelé au changement de lecteur et au redémarrage du moteur ; les références de morceau incluent aussi `trackType`. `captureDroppedPackets`, le chemin des logs et les détails de capture sont réservés au loopback.
 
 ```sh
@@ -88,6 +118,8 @@ Les logs sont exclus du dépôt et ne sont pas téléchargeables sur le réseau 
 ```
 
 Vérifications sans framework : décodage AZ/USB 2, BPM, source master, pause et données périmées, encodage OSC, validation des entrées, estimation de boucle, reset de morceau, conservation des titres après réponse vide et lissage (jitter, seek, reverse, wrap et interruption). Les régressions vérifient aussi la cadence de clock avec réveils retardés, les resets de source, les récupérations de wave en arrière-plan, les réponses de navigateur arrivant dans le désordre, les diagnostics avec pitch, les débordements de capture, les erreurs disque, la rétention de 30 jours et les contrôles HTTP de Host/Origin/loopback. Ces vérifications utilisent des récepteurs MIDI et paquets simulés, sans envoyer au matériel. Node.js est facultatif pour le moteur mais nécessaire pour exécuter la vérification JavaScript.
+
+Depuis la racine du dépôt, `node src/test/browser-check.js` vérifie aussi la page avec quatre decks simulés sur 17 formats de 320 × 740 à 2 560 × 1 440, avec titres longs, couleur personnalisée, états ON AIR, boucle et vérification de la place du quatrième deck en grille. Le test utilise Edge sur Windows et Chrome sur macOS. La variable `BROWSER` permet de choisir le chemin d’un autre exécutable Chromium. Le workflow Windows exécute ce test en plus de la suite Java/JavaScript.
 
 ## Sources et licence
 

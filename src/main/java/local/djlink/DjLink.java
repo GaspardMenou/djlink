@@ -28,10 +28,10 @@ public final class DjLink {
     volatile String sourceGeneration = UUID.randomUUID().toString();
     final Object inputLock = new Object();
     volatile boolean closed;
-    volatile boolean lightingMode;
     boolean listenersRegistered;
     static final long STALE_MS = 2000;
     final ConcurrentMap<Integer, CdjStatus> statuses = new ConcurrentHashMap<>();
+    final DeckStatusSelection statusSelection = new DeckStatusSelection(statuses);
     final ConcurrentMap<Integer, TrackMetadata> knownMetadata = new ConcurrentHashMap<>();
     record CachedWave(String generation, DataReference reference, Map<String, Object> payload) { }
     record WaveRetry(String generation, DataReference reference, long after) { }
@@ -56,8 +56,12 @@ public final class DjLink {
     long loggedCaptureDrops, pendingCaptureDrops, lastSummaryAt;
     LocalDate cleanedLogDate;
     volatile long captureUntil;
+    // Local capture only. Compare successive statuses of the same track and format.
+    final Map<Integer, List<Integer>> loopChanges = new HashMap<>();
+    long captureStart;
     volatile String logError = "";
-    volatile String outputError = "";
+    volatile String oscError = "";
+    String midiError = "";
     volatile Settings settings = new Settings();
     final DatagramSocket oscSocket;
     MidiDevice midiDevice;
@@ -106,9 +110,9 @@ public final class DjLink {
     void selectTarget(String next) {
         synchronized (inputLock) {
             if (next.equals(target)) return;
-            statuses.clear(); diagnostics.clear(); requestedWaves.clear(); waveRetries.clear();
+            statuses.clear(); statusSelection.clear(); loopChanges.clear(); diagnostics.clear(); requestedWaves.clear(); waveRetries.clear();
             knownMetadata.clear(); loops.clear(); beats.clear(); beatTimes.clear(); beatNotBefore.clear();
-            target = next; sourceGeneration = UUID.randomUUID().toString(); lightingMode = false;
+            target = next; sourceGeneration = UUID.randomUUID().toString();
         }
         stopClock();
     }
@@ -143,6 +147,7 @@ public final class DjLink {
             return event;
         }
         synchronized void pause() { lastBeat = 0; previousBeat = 0; }
+        synchronized void changeStatusFormat() { last = 0; sequence = 0; unitSteps = 0; }
         synchronized void observeBeat(long now, int beat, long expectedMs, boolean phaseReliable) {
             if (lastBeat > 0 && expectedMs > 0 && expectedMs < 3000) {
                 double gap = (now - lastBeat) / 1_000_000.0;
@@ -178,6 +183,10 @@ public final class DjLink {
         if (update instanceof CdjStatus status) {
             record.put("sequence", status.getPacketNumber()); record.put("beatNumber", status.getBeatNumber());
             record.put("playing", status.isPlaying()); record.put("looping", status.isLooping());
+            if (status.isLooping() && status.canReportLooping() && status.getLoopEnd() > status.getLoopStart()) {
+                record.put("loopStart", status.getLoopStart()); record.put("loopEnd", status.getLoopEnd());
+                record.put("loopBeats", status.getActiveLoopBeats());
+            }
             if (TimeFinder.getInstance().isRunning()) record.put("position", TimeFinder.getInstance().getTimeFor(update.getDeviceNumber()));
         }
         if (!networkEvents.offer(record)) captureDroppedPackets.incrementAndGet();
@@ -274,7 +283,10 @@ public final class DjLink {
     }
 
     Map<String, Object> deck(int number, long now) {
-        synchronized (inputLock) { return deckSnapshot(number, now); }
+        synchronized (inputLock) {
+            resumeStandardStatuses(now);
+            return deckSnapshot(number, now);
+        }
     }
 
     private Map<String, Object> deckSnapshot(int number, long now) {
@@ -290,7 +302,9 @@ public final class DjLink {
             .anyMatch(a -> a.getDeviceNumber() == number && a.getAddress().getHostAddress().equals(target));
         d.put("online", online);
         d.put("statusAvailable", statusFresh);
-        d.put("master", statusFresh && status.isTempoMaster());
+        d.put("statusBytes", statusFresh ? status.getPacketBytes().length : null);
+        d.put("statusFormat", statusFresh ? (DeckStatusSelection.isLighting(status) ? "Lighting" : "Standard") : null);
+        d.put("master", statusFresh && statusSelection.masterDeck(now) == number);
         d.put("onAir", statusFresh ? status.isOnAir() : null);
         // A beat alone does not prove the fader is open or the deck is playing.
         d.put("playing", statusFresh ? status.isPlaying() : null);
@@ -306,6 +320,8 @@ public final class DjLink {
         d.put("sourcePlayer", statusFresh ? status.getTrackSourcePlayer() : null);
         d.put("pitch", statusFresh ? Util.pitchToPercentage(status.getPitch()) : null);
         d.put("looping", statusFresh ? status.isLooping() : null);
+        d.put("emergencyLoop", statusFresh && status.getPlayState1() == CdjStatus.PlayState1.EMERGENCY_LOOP);
+        d.put("slipping", statusFresh && status.getPlayState3() == CdjStatus.PlayState3.SLIPPING);
         long[] loop = null;
         boolean inferred = false;
         if (statusFresh && status.isLooping()) {
@@ -322,6 +338,8 @@ public final class DjLink {
         d.put("loopEnd", loop == null ? null : loop[1]);
         d.put("loopBeats", loop == null || loop[2] <= 0 ? null : loop[2]);
         d.put("loopInferred", inferred);
+        d.put("loopSource", !statusFresh || !status.isLooping() ? null :
+            loop == null ? "status" : inferred ? "estimated" : "player");
         d.put("reverse", statusFresh && status.isPlayingBackwards());
         d.put("beatNumber", statusFresh ? status.getBeatNumber() : null);
         d.put("position", null);
@@ -330,6 +348,7 @@ public final class DjLink {
             TrackPositionUpdate p = TimeFinder.getInstance().getLatestPositionFor(number);
             if (p != null && now - p.timestamp < STALE_MS * 1_000_000L) {
                 long position = TimeFinder.getInstance().getTimeFor(number);
+                if (position >= 0 && inferred) d.put("unwrappedPosition", position);
                 if (position >= 0) d.put("position", loop == null ? position : wrapPosition(position, loop[0], loop[1]));
                 d.put("reverse", p.reverse);
                 d.put("positionPrecise", p.precise);
@@ -408,20 +427,21 @@ public final class DjLink {
     }
 
     int selectedDeck(long now) {
-        synchronized (inputLock) { return selectedDeck(settings.deck, now); }
+        synchronized (inputLock) {
+            resumeStandardStatuses(now);
+            return selectedDeck(settings.deck, now);
+        }
     }
 
     private int selectedDeck(int configured, long now) {
-        if (configured > 0) return configured;
-        return statuses.entrySet().stream()
-            .filter(e -> fresh(e.getValue(), now) && e.getValue().isTempoMaster())
-            .map(Map.Entry::getKey).min(Integer::compareTo).orElse(0);
+        return configured > 0 ? configured : statusSelection.masterDeck(now);
     }
 
     record OutputSource(int deck, DataReference track, String generation, double bpm, long beatTime) { }
 
     OutputSource outputSource(long now, Settings cfg) {
         synchronized (inputLock) {
+            resumeStandardStatuses(now);
             int n = selectedDeck(cfg.deck, now);
             CdjStatus status = statuses.get(n);
             DataReference track = trackReference(status);
@@ -439,10 +459,12 @@ public final class DjLink {
         Map<String, Object> s = new LinkedHashMap<>();
         List<Map<String, Object>> decks = new ArrayList<>();
         synchronized (inputLock) {
+            resumeStandardStatuses(now);
             for (int i = 1; i <= 4; i++) decks.add(deckSnapshot(i, now));
             s.put("target", target);
             s.put("sourceGeneration", sourceGeneration);
-            s.put("lightingMode", lightingMode);
+            s.put("lightingMode", statusSelection.lightingActive(now));
+            s.put("loopChanges", Map.copyOf(loopChanges));
             s.put("now", System.currentTimeMillis());
             s.put("decks", decks);
             OutputSource source = outputSource(now, cfg);
@@ -458,11 +480,11 @@ public final class DjLink {
             s.put("sentClock", sentClock); s.put("sentBeat", sentBeat); s.put("sentOsc", sentOsc);
             s.put("midiActive", midiReceiver != null);
             s.put("clockRunning", clockRunning);
+            s.put("outputError", midiError.isEmpty() ? oscError : midiError);
         }
-        s.put("outputError", outputError);
         s.put("logDirectory", logDirectory.toAbsolutePath().toString());
         s.put("logError", logError);
-        s.put("captureRemaining", Math.max(0, (captureUntil - nanoTime.getAsLong()) / 1_000_000_000L));
+        s.put("captureRemaining", Math.max(0, (captureUntil - nanoTime.getAsLong() + 999_999_999L) / 1_000_000_000L));
         s.put("captureDroppedPackets", captureDroppedPackets.get());
         return s;
     }
@@ -472,29 +494,48 @@ public final class DjLink {
         capture(cdj, "status");
         synchronized (inputLock) {
             if (!cdj.getAddress().getHostAddress().equals(target)) return;
-            int n = cdj.getDeviceNumber();
-            boolean lighting = cdj.getPacketBytes()[10] == 0x10;
-            if (lighting) lightingMode = true;
-            if (lightingMode && !lighting) return;
-            NetworkStats stats = diagnostics.computeIfAbsent(n, key -> new NetworkStats());
-            Map<String, Object> event = stats.observe(cdj.getTimestamp(), cdj.getPacketNumber());
-            if (!cdj.isPlaying()) stats.pause();
-            if (event != null) {
-                event.put("deck", n); event.put("timestamp", System.currentTimeMillis()); networkEvents.offer(event);
-            }
-            CdjStatus previous = statuses.get(n);
-            DataReference reference = trackReference(cdj);
-            if (reference == null || previous == null || !Objects.equals(reference, trackReference(previous))) {
-                beats.remove(n); beatTimes.remove(n); beatNotBefore.put(n, cdj.getTimestamp());
-                knownMetadata.remove(n); requestedWaves.remove(n); waveRetries.remove(n); loops.remove(n);
-            }
-            statuses.put(n, cdj);
-            LoopWindow window = loops.computeIfAbsent(n, key -> new LoopWindow());
-            String key = Objects.toString(reference, "");
-            if (previous != null && !fresh(previous, cdj.getTimestamp())) window.observe(key, false, false, 0);
-            window.observe(key, cdj.isLooping(), cdj.isPlayingBackwards(), cdj.getBeatNumber());
-            received.incrementAndGet();
+            if (statusSelection.accept(cdj)) applyStatus(cdj, cdj.getTimestamp());
         }
+    }
+
+    private void resumeStandardStatuses(long now) {
+        CdjStatus status;
+        while ((status = statusSelection.resumeStandard(now)) != null) applyStatus(status, now);
+    }
+
+    private void applyStatus(CdjStatus cdj, long now) {
+        int n = cdj.getDeviceNumber();
+        CdjStatus previous = statuses.get(n);
+        NetworkStats stats = diagnostics.computeIfAbsent(n, key -> new NetworkStats());
+        if (previous != null && DeckStatusSelection.isLighting(previous) != DeckStatusSelection.isLighting(cdj))
+            stats.changeStatusFormat();
+        Map<String, Object> event = stats.observe(cdj.getTimestamp(), cdj.getPacketNumber());
+        if (!cdj.isPlaying()) stats.pause();
+        if (event != null) {
+            event.put("deck", n); event.put("timestamp", System.currentTimeMillis()); networkEvents.offer(event);
+        }
+        DataReference reference = trackReference(cdj);
+        if (reference == null || previous == null || !Objects.equals(reference, trackReference(previous))) {
+            beats.remove(n); beatTimes.remove(n); beatNotBefore.put(n, cdj.getTimestamp());
+            knownMetadata.remove(n); requestedWaves.remove(n); waveRetries.remove(n); loops.remove(n);
+            loopChanges.remove(n);
+        } else if (now < captureUntil && previous.getTimestamp() >= captureStart && fresh(previous, now)
+            && (cdj.isLooping() != previous.isLooping() || cdj.getLoopStart() != previous.getLoopStart()
+                || cdj.getLoopEnd() != previous.getLoopEnd())) {
+            byte[] before = previous.getPacketBytes(), after = cdj.getPacketBytes();
+            if (before.length == after.length && before[10] == after[10]) {
+                List<Integer> changed = new ArrayList<>();
+                for (int i = 0; i < before.length; i++) if (before[i] != after[i]) changed.add(i);
+                loopChanges.put(n, List.copyOf(changed));
+            }
+        }
+        statuses.put(n, cdj);
+        statusSelection.observeMaster(previous, cdj, now);
+        LoopWindow window = loops.computeIfAbsent(n, key -> new LoopWindow());
+        String key = Objects.toString(reference, "");
+        if (previous != null && !fresh(previous, now)) window.observe(key, false, false, 0);
+        window.observe(key, cdj.isLooping(), cdj.isPlayingBackwards(), cdj.getBeatNumber());
+        received.incrementAndGet();
     }
 
     static long beatInterval(Beat beat) {
@@ -506,8 +547,9 @@ public final class DjLink {
         if (!beat.getAddress().getHostAddress().equals(target) || n < 1 || n > 4) return;
         capture(beat, "beat");
         synchronized (inputLock) {
-            if (!beat.getAddress().getHostAddress().equals(target)
-                || beat.getTimestamp() < beatNotBefore.getOrDefault(n, Long.MIN_VALUE)) return;
+            if (!beat.getAddress().getHostAddress().equals(target)) return;
+            resumeStandardStatuses(beat.getTimestamp());
+            if (beat.getTimestamp() < beatNotBefore.getOrDefault(n, Long.MIN_VALUE)) return;
             CdjStatus source = statuses.get(n);
             LoopWindow loop = loops.get(n);
             boolean phaseReliable = source != null && (!source.isLooping()
@@ -520,10 +562,9 @@ public final class DjLink {
         synchronized (this) {
             OutputSource source = outputSource(nanoTime.getAsLong(), settings);
             if (n != source.deck() || source.bpm() <= 0) return;
-            if (midiReceiver != null && !settings.midiMode.equals("clock")) {
-                midi(ShortMessage.NOTE_ON, settings.channel - 1, settings.note, 127);
-                midi(ShortMessage.NOTE_OFF, settings.channel - 1, settings.note, 0); sentBeat++;
-            }
+            if (!settings.midiMode.equals("clock")
+                && midi(ShortMessage.NOTE_ON, settings.channel - 1, settings.note, 127)
+                && midi(ShortMessage.NOTE_OFF, settings.channel - 1, settings.note, 0)) sentBeat++;
         }
         if (settings.osc) sendOsc("/djlink/beat", beat.getBeatWithinBar());
     }
@@ -638,31 +679,57 @@ public final class DjLink {
             if (next.midi >= 0) {
                 replacement = MidiSystem.getMidiDevice(MidiSystem.getMidiDeviceInfo()[next.midi]);
                 try { replacement.open(); receiver = replacement.getReceiver(); }
-                catch (Exception e) { replacement.close(); throw e; }
+                catch (Exception e) {
+                    try { replacement.close(); }
+                    catch (RuntimeException closeError) { e.addSuppressed(closeError); }
+                    throw e;
+                }
             }
             stopClock();
-            if (midiReceiver != null) midiReceiver.close();
-            if (midiDevice != null) midiDevice.close();
+            closeMidi();
             midiDevice = replacement; midiReceiver = receiver;
+            midiError = "";
         }
         if (!next.midiMode.equals(settings.midiMode) || next.deck != settings.deck) stopClock();
         settings = next;
-        outputError = "";
+        oscError = "";
     }
 
-    synchronized void midi(int command, int channel, int data1, int data2) {
-        if (midiReceiver == null) return;
+    private synchronized void closeMidi() {
+        Receiver receiver = midiReceiver;
+        MidiDevice device = midiDevice;
+        midiReceiver = null;
+        midiDevice = null;
+        clockRunning = false;
+        try { if (receiver != null) receiver.close(); }
+        catch (RuntimeException e) { if (midiError.isEmpty()) midiError = midiErrorMessage(e); }
+        try { if (device != null) device.close(); }
+        catch (RuntimeException e) { if (midiError.isEmpty()) midiError = midiErrorMessage(e); }
+    }
+
+    private static String midiErrorMessage(Exception e) {
+        return "MIDI : " + Objects.toString(e.getMessage(), e.getClass().getSimpleName());
+    }
+
+    private boolean midi(int command, int channel, int data1, int data2) {
+        if (midiReceiver == null) return false;
         try {
             ShortMessage m = new ShortMessage();
             if (command >= 0xf0) m.setMessage(command);
             else m.setMessage(command, channel, data1, data2);
             midiReceiver.send(m, -1);
-        } catch (Exception e) { outputError = "MIDI : " + e.getMessage(); }
+            return true;
+        } catch (InvalidMidiDataException | RuntimeException e) {
+            midiError = midiErrorMessage(e);
+            closeMidi();
+            return false;
+        }
     }
 
     synchronized void stopClock() {
-        if (clockRunning) midi(ShortMessage.STOP, 0, 0, 0);
+        if (!clockRunning) return;
         clockRunning = false;
+        midi(ShortMessage.STOP, 0, 0, 0);
     }
 
     synchronized long clockStep(ClockSchedule schedule, long now) {
@@ -673,11 +740,17 @@ public final class DjLink {
         OutputSource previous = schedule.source;
         if (!clockRunning || previous == null || source.deck() != previous.deck()
             || !source.generation().equals(previous.generation()) || !Objects.equals(source.track(), previous.track())) {
-            stopClock(); schedule.reset(); midi(ShortMessage.START, 0, 0, 0); clockRunning = true;
+            stopClock(); schedule.reset();
+            if (!midi(ShortMessage.START, 0, 0, 0)) return 0;
+            clockRunning = true;
         }
         schedule.source = source;
         if (schedule.due(now, source.bpm(), source.beatTime())) {
-            midi(ShortMessage.TIMING_CLOCK, 0, 0, 0); sentClock++;
+            if (!midi(ShortMessage.TIMING_CLOCK, 0, 0, 0)) {
+                schedule.reset();
+                return 0;
+            }
+            sentClock++;
         }
         return schedule.next;
     }
@@ -709,7 +782,7 @@ public final class DjLink {
             byte[] data = oscMessage(address, value);
             oscSocket.send(new DatagramPacket(data, data.length, InetAddress.getByName(cfg.oscHost), cfg.oscPort));
             synchronized (this) { sentOsc++; }
-        } catch (Exception e) { outputError = "OSC : " + e.getMessage(); }
+        } catch (Exception e) { oscError = "OSC : " + e.getMessage(); }
     }
 
     void oscTick() {
@@ -823,7 +896,11 @@ public final class DjLink {
                     com.google.gson.JsonObject request = JSON.fromJson(new String(body, StandardCharsets.UTF_8), com.google.gson.JsonObject.class);
                     int seconds = request.get("seconds").getAsInt();
                     if (seconds < 5 || seconds > 60) throw new IllegalArgumentException("Capture : 5 à 60 secondes.");
-                    captureUntil = nanoTime.getAsLong() + seconds * 1_000_000_000L;
+                    synchronized (inputLock) {
+                        loopChanges.clear();
+                        captureStart = nanoTime.getAsLong();
+                        captureUntil = captureStart + seconds * 1_000_000_000L;
+                    }
                     json(e, 200, Map.of("seconds", seconds)); return;
                 }
                 configure(JSON.fromJson(new String(body, StandardCharsets.UTF_8), Settings.class));
@@ -834,7 +911,7 @@ public final class DjLink {
             switch (path) {
                 case "/api/state" -> {
                     Map<String, Object> data = state();
-                    if (!e.getRemoteAddress().getAddress().isLoopbackAddress()) { data.remove("logDirectory"); data.remove("logError"); data.remove("captureRemaining"); data.remove("captureDroppedPackets"); }
+                    if (!e.getRemoteAddress().getAddress().isLoopbackAddress()) { data.remove("logDirectory"); data.remove("logError"); data.remove("captureRemaining"); data.remove("captureDroppedPackets"); data.remove("loopChanges"); }
                     json(e, 200, data);
                 }
                 case "/api/midi" -> json(e, 200, midiPorts());
@@ -845,7 +922,7 @@ public final class DjLink {
                     data.put("playing", bpm > 0); data.put("deck", source.deck()); data.put("timestamp", System.currentTimeMillis());
                     json(e, 200, data);
                 }
-                case "/", "/app.js", "/motion.js", "/waves.js", "/style.css" -> {
+                case "/", "/app.js", "/motion.js", "/waves.js", "/simulation.js", "/player.js", "/wave-renderer.js", "/palette.js", "/style.css" -> {
                     String asset = path.equals("/") ? "index.html" : path.substring(1);
                     try (InputStream in = getClass().getResourceAsStream("/web/" + asset)) {
                         if (in == null) { json(e, 404, Map.of("error", "Fichier absent.")); return; }
@@ -891,10 +968,7 @@ public final class DjLink {
             logWorker.execute(app::diagnosticsTick); logWorker.shutdown();
             try { logWorker.awaitTermination(500, TimeUnit.MILLISECONDS); }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-            synchronized (app) {
-                if (app.midiReceiver != null) app.midiReceiver.close();
-                if (app.midiDevice != null) app.midiDevice.close();
-            }
+            app.closeMidi();
             app.oscSocket.close(); server.stop(0);
         }));
         System.out.println("DJ Link : http://localhost:8080 — détection automatique du XDJ-AZ");

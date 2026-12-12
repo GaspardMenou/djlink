@@ -26,10 +26,15 @@ final class RegressionCheck {
     }
     static CdjStatus status(int id, int bpm, long now) throws Exception { return status(1, id, bpm, true, 1, 7, 1, now); }
     static CdjStatus master(CdjStatus original, boolean master) {
-        return new CdjStatus(new DatagramPacket(original.getPacketBytes(), original.getPacketBytes().length,
-            original.getAddress(), 50002)) {
+        return announcement(original, 0x10, master, 0xff);
+    }
+    static CdjStatus announcement(CdjStatus original, int format, boolean master, int yieldingTo) {
+        byte[] bytes = original.getPacketBytes();
+        bytes[10] = (byte)format;
+        bytes[0x89] = (byte)(master ? bytes[0x89] | 0x20 : bytes[0x89] & ~0x20);
+        bytes[CdjStatus.MASTER_HAND_OFF] = (byte)yieldingTo;
+        return new CdjStatus(new DatagramPacket(bytes, bytes.length, original.getAddress(), 50002)) {
             @Override public long getTimestamp() { return original.getTimestamp(); }
-            @Override public boolean isTempoMaster() { return master; }
         };
     }
     static Beat beat(int deck, int bpm, double pitch, int phase, long now) throws Exception {
@@ -50,13 +55,45 @@ final class RegressionCheck {
     static void run() throws Exception {
         Path root = Files.createTempDirectory("djlink-check-");
         try {
-            clock(root); tracks(root); waveforms(root); diagnostics(); capturesAndLogs(root); http(root);
+            clock(root); statusPriority(root); masterHandoff(root); loopReports(root); midiFailure(root); outputLoopback(root);
+            tracks(root); waveforms(root); diagnostics(); capturesAndLogs(root); replayExport(root); http(root);
         } finally {
             try (var files = Files.walk(root)) {
                 for (Path p : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
             }
         }
         System.out.println("OK — clock cadence, track resets, background waves, capture loss, retention and HTTP authorization.");
+    }
+
+    static void loopReports(Path root) throws Exception {
+        AtomicLong now = new AtomicLong(10_000_000_000L);
+        DjLink app = app(root, now);
+        try {
+            app.selectTarget("127.0.0.1");
+            byte[] data = status(1, 88, 120, true, 1, 14, 6, now.get()).getPacketBytes();
+            app.captureUntil = Long.MAX_VALUE;
+            app.acceptStatus(new CdjStatus(new DatagramPacket(data, 292, InetAddress.getByName("127.0.0.1"), 50002)));
+            data[0x7b] = 4;
+            data[0x9d] = 0x0b;
+            for (int length : new int[]{292, 512, 512}) {
+                if (length == 512) ByteBuffer.wrap(data).putInt(0x1be, 31).putShort(0x1c8, (short)4);
+                CdjStatus update = new CdjStatus(new DatagramPacket(data, length, InetAddress.getByName("127.0.0.1"), 50002));
+                now.set(update.getTimestamp()); app.acceptStatus(update);
+                var deck = app.deck(1, now.get());
+                assert deck.get("source").equals("BEATPORT_LINK_STREAMING_AZ") && deck.get("trackType").equals("STREAMING");
+                if (data[0x7b] == 0x12) {
+                    assert deck.get("emergencyLoop").equals(true) && deck.get("loopStart") == null;
+                } else if (length == 292) {
+                    assert deck.get("looping").equals(true) && deck.get("slipping").equals(true);
+                    assert app.loopChanges.get(1).contains(0x7b);
+                    assert deck.get("loopSource").equals("status") && deck.get("loopEnd") == null;
+                } else {
+                    assert deck.get("loopSource").equals("player") && deck.get("loopStart").equals(0L);
+                    assert deck.get("loopEnd").equals(2031L) && deck.get("loopBeats").equals(4L);
+                    data[0x7b] = 0x12;
+                }
+            }
+        } finally { close(app); }
     }
 
     static void clock(Path root) throws Exception {
@@ -124,6 +161,218 @@ final class RegressionCheck {
             app.selectTarget(""); assert !app.clockRunning;
             assert app.clockStep(schedule, now.get()) == 0;
         } finally { close(app); }
+    }
+
+    static void statusPriority(Path root) throws Exception {
+        long start = 10_000_000_000L, stale = DjLink.STALE_MS * 1_000_000L;
+        AtomicLong now = new AtomicLong(start);
+        DjLink app = app(root.resolve("status-priority"), now);
+        TestMidiReceiver midi = new TestMidiReceiver();
+        app.midiReceiver = midi;
+        ClockSchedule schedule = new ClockSchedule();
+        try {
+            app.selectTarget("127.0.0.1");
+            app.acceptStatus(status(88, 120, start));
+            app.acceptStatus(announcement(status(2, 99, 128, true, 1, 7, 1, start), 0x0a, false, 0xff));
+            assert app.state().get("lightingMode").equals(true);
+            assert app.deck(2, now.get()).get("bpm").equals(128.0) : "Lighting on deck 1 must not hide standard deck 2 status";
+            assert app.clockStep(schedule, now.get()) > 0;
+
+            now.set(start + stale - 1_000_000);
+            app.acceptStatus(announcement(status(88, 124, now.get()), 0x0a, true, 0xff));
+            app.acceptStatus(announcement(status(88, 121, now.get() - 1_000_000), 0x0a, true, 0xff));
+            assert app.outputTempo(now.get()) == 120 : "Prefer fresh Lighting on the same deck";
+            now.set(start + stale);
+            assert app.outputTempo(now.get()) == 124 : "Use the freshest buffered standard status when Lighting expires";
+            assert app.state().get("lightingMode").equals(false);
+            assert app.clockStep(schedule, now.get()) > 0 && app.clockRunning;
+            assert Collections.frequency(midi.attempts, ShortMessage.START) == 1 && !midi.attempts.contains(ShortMessage.STOP);
+
+            now.addAndGet(1_000_000);
+            app.acceptStatus(announcement(status(88, 130, now.get()), 0x0a, true, 0xff));
+            now.addAndGet(1_000_000);
+            app.acceptStatus(status(88, 132, now.get()));
+            assert app.outputTempo(now.get()) == 132 && app.state().get("lightingMode").equals(true);
+
+            app.acceptBeat(beat(1, 132, 0, 1, now.get()));
+            now.addAndGet(500_000_000);
+            app.acceptStatus(announcement(status(89, 134, now.get()), 0x0a, true, 0xff));
+            now.addAndGet(stale - 500_000_000);
+            assert app.outputTempo(now.get()) == 134 && !app.beats.containsKey(1) : "A fallback track change invalidates old beats";
+
+            app.acceptStatus(status(89, 134, now.get()));
+            now.addAndGet(500_000_000);
+            app.acceptStatus(announcement(status(90, 136, now.get()), 0x0a, true, 0xff));
+            app.selectTarget("");
+            app.selectTarget("127.0.0.1");
+            now.addAndGet(stale);
+            assert app.selectedDeck(now.get()) == 0 && !app.state().get("connected").equals(true);
+        } finally { close(app); }
+    }
+
+    static void masterHandoff(Path root) throws Exception {
+        AtomicLong now = new AtomicLong(10_000_000_000L);
+        DjLink app = app(root.resolve("master-handoff"), now);
+        app.settings.midiMode = "tap";
+        app.midiReceiver = new TestMidiReceiver();
+        try {
+            app.selectTarget("127.0.0.1");
+            app.acceptStatus(master(status(88, 120, now.get()), true));
+            app.acceptStatus(master(status(2, 99, 130, true, 1, 7, 1, now.get()), false));
+            assert app.selectedDeck(now.get()) == 1;
+
+            now.addAndGet(100_000_000);
+            app.acceptStatus(master(status(2, 99, 130, true, 1, 7, 1, now.get()), true));
+            assert app.selectedDeck(now.get()) == 2 && app.outputTempo(now.get()) == 130;
+            now.addAndGet(100_000_000);
+            app.acceptStatus(master(status(88, 120, now.get()), true));
+            assert app.selectedDeck(now.get()) == 2 : "The old repeated master flag cannot reclaim an overlapping handoff";
+            assert app.deck(1, now.get()).get("master").equals(false) && app.deck(2, now.get()).get("master").equals(true);
+            app.acceptBeat(beat(1, 120, 0, 1, now.get()));
+            app.acceptBeat(beat(2, 130, 0, 1, now.get()));
+            assert app.sentBeat == 1;
+
+            now.addAndGet(100_000_000);
+            app.acceptStatus(announcement(status(2, 99, 130, true, 1, 7, 1, now.get()), 0x10, true, 3));
+            app.acceptStatus(master(status(3, 100, 140, true, 1, 7, 1, now.get()), false));
+            app.acceptStatus(master(status(4, 101, 150, true, 1, 7, 1, now.get()), true));
+            assert app.selectedDeck(now.get()) == 2 : "Cession names a successor but does not confirm it";
+            now.addAndGet(100_000_000);
+            app.acceptStatus(master(status(3, 100, 140, true, 1, 7, 1, now.get()), true));
+            assert app.selectedDeck(now.get()) == 3 && app.outputTempo(now.get()) == 140;
+
+            app.settings.deck = 1;
+            assert app.selectedDeck(now.get()) == 1 && app.deck(3, now.get()).get("master").equals(true);
+            app.settings.deck = 0;
+            now.addAndGet(DjLink.STALE_MS * 1_000_000L);
+            assert app.selectedDeck(now.get()) == 0 && app.outputTempo(now.get()) == 0;
+        } finally { close(app); }
+    }
+
+    static final class TestMidiReceiver implements Receiver {
+        final List<Integer> attempts = new ArrayList<>();
+        int rejected = -1;
+        int closeCount;
+
+        public void send(MidiMessage message, long timestamp) {
+            int command = message.getStatus();
+            attempts.add(command);
+            if (command == rejected) throw new IllegalStateException("Receiver disconnected");
+        }
+
+        public void close() { closeCount++; }
+    }
+
+    static void midiFailure(Path root) throws Exception {
+        AtomicLong now = new AtomicLong(10_000_000_000L);
+        DjLink app = app(root.resolve("midi-failure"), now);
+        ClockSchedule schedule = new ClockSchedule();
+        try {
+            app.selectTarget("127.0.0.1");
+            app.acceptStatus(status(88, 120, now.get()));
+
+            TestMidiReceiver startFailure = new TestMidiReceiver();
+            startFailure.rejected = ShortMessage.START;
+            app.midiReceiver = startFailure;
+            assert app.clockStep(schedule, now.get()) == 0;
+            assert app.clockStep(schedule, now.get()) == 0;
+            assert startFailure.attempts.equals(List.of(ShortMessage.START)) && startFailure.closeCount == 1;
+            Map<String, Object> state = app.state();
+            assert state.get("midiActive").equals(false) && state.get("clockRunning").equals(false);
+            assert state.get("sentClock").equals(0L) && state.get("outputError").equals("MIDI : Receiver disconnected");
+
+            TestMidiReceiver clock = new TestMidiReceiver();
+            app.midiReceiver = clock;
+            long next = app.clockStep(schedule, now.get());
+            assert app.clockRunning && app.sentClock == 1;
+            clock.rejected = ShortMessage.TIMING_CLOCK;
+            now.set(next);
+            assert app.clockStep(schedule, now.get()) == 0;
+            app.stopClock();
+            assert app.clockStep(schedule, now.get()) == 0;
+            assert clock.attempts.equals(List.of(ShortMessage.START, ShortMessage.TIMING_CLOCK, ShortMessage.TIMING_CLOCK));
+            assert clock.closeCount == 1 && app.sentClock == 1 && app.midiReceiver == null && !app.clockRunning;
+
+            app.settings.midiMode = "tap";
+            TestMidiReceiver tap = new TestMidiReceiver();
+            tap.rejected = ShortMessage.NOTE_OFF;
+            app.midiReceiver = tap;
+            app.acceptBeat(beat(1, 120, 0, 1, now.get()));
+            now.addAndGet(500_000_000);
+            app.acceptBeat(beat(1, 120, 0, 2, now.get()));
+            assert tap.attempts.equals(List.of(ShortMessage.NOTE_ON, ShortMessage.NOTE_OFF));
+            assert tap.closeCount == 1 && app.sentBeat == 0 && app.midiReceiver == null;
+        } finally { close(app); }
+    }
+
+    static void outputLoopback(Path root) throws Exception {
+        AtomicLong now = new AtomicLong(10_000_000_000L);
+        DjLink app = app(root.resolve("output"), now);
+        List<byte[]> midi = new ArrayList<>();
+        AtomicBoolean rejectMidi = new AtomicBoolean();
+        app.midiReceiver = new Receiver() {
+            public void send(MidiMessage message, long timestamp) {
+                if (rejectMidi.get()) throw new IllegalStateException("Receiver disconnected");
+                midi.add(message.getMessage().clone());
+            }
+            public void close() { }
+        };
+        try (DatagramSocket listener = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
+            listener.setSoTimeout(2000);
+            app.settings.osc = true; app.settings.oscHost = "127.0.0.1"; app.settings.oscPort = listener.getLocalPort();
+            app.settings.midiMode = "tap"; app.settings.channel = 2; app.settings.note = 60;
+            app.selectTarget("127.0.0.1"); app.acceptStatus(status(88, 120, now.get()));
+            app.acceptBeat(beat(1, 120, 0, 3, now.get()));
+            byte[] data = new byte[256]; DatagramPacket packet = new DatagramPacket(data, data.length); listener.receive(packet);
+            assert Arrays.equals(Arrays.copyOf(data, packet.getLength()), DjLink.oscMessage("/djlink/beat", 3));
+            assert midi.size() == 2 && Arrays.equals(midi.get(0), new byte[]{(byte)0x91, 60, 127})
+                && Arrays.equals(midi.get(1), new byte[]{(byte)0x81, 60, 0});
+            app.oscTick();
+            for (var expected : List.of(DjLink.oscMessage("/djlink/playing", 1), DjLink.oscMessage("/djlink/bpm", 120.0f), DjLink.oscMessage("/djlink/deck", 1))) {
+                packet = new DatagramPacket(data, data.length); listener.receive(packet);
+                assert Arrays.equals(Arrays.copyOf(data, packet.getLength()), expected);
+            }
+            rejectMidi.set(true);
+            now.addAndGet(500_000_000);
+            app.acceptBeat(beat(1, 120, 0, 4, now.get()));
+            packet = new DatagramPacket(data, data.length); listener.receive(packet);
+            assert Arrays.equals(Arrays.copyOf(data, packet.getLength()), DjLink.oscMessage("/djlink/beat", 4));
+            assert app.sentBeat == 1 && app.sentOsc == 5 && app.midiReceiver == null;
+        } finally { close(app); }
+    }
+
+    static String capturePacket(DeviceUpdate update, String kind, Long position) {
+        Map<String, Object> row = new LinkedHashMap<>(Map.of("event", "packet", "kind", kind,
+            "deck", update.getDeviceNumber(), "receivedNanos", update.getTimestamp(),
+            "bytes", HexFormat.of().formatHex(update.getPacketBytes())));
+        if (position != null) row.put("position", position);
+        return DjLink.JSON.toJson(row);
+    }
+
+    static void replayExport(Path root) throws Exception {
+        long start = 10_000_000_000L;
+        String beat = capturePacket(beat(1, 120, 0, 2, start + 100_000_000), "beat", null);
+        Path input = root.resolve("replay.jsonl"), output = root.resolve("replay.json");
+        Files.write(input, List.of(
+            "{\"event\":\"summary\"}", capturePacket(status(88, 120, start), "status", 1_200L),
+            beat, capturePacket(status(88, 120, start + 90_000_000), "status", 1_290L), beat,
+            capturePacket(status(99, 135, start + 7_000_000_000L), "status", null)));
+
+        ReplayExport.Recording first = ReplayExport.replay(input, 1);
+        assert first.version() == 1 && first.frames().size() == 2;
+        assert first.frames().get(0).at() == 0 && first.frames().get(1).at() == 100;
+        var state = first.frames().get(1).state();
+        var deck = state.getAsJsonArray("decks").get(0).getAsJsonObject();
+        assert state.get("received").getAsLong() == 3 : "Ignore duplicated capture rows and replay out-of-order rows by packet time";
+        assert deck.get("position").getAsLong() == 1290 && deck.get("beat").getAsInt() == 2;
+        assert !state.get("midiActive").getAsBoolean() && !state.getAsJsonObject("settings").get("osc").getAsBoolean();
+
+        ReplayExport.export(input, output, 0);
+        String json = Files.readString(output);
+        assert !json.contains("\"bytes\"") && !json.contains("127.0.0.1") && !json.contains(root.toString());
+        ReplayExport.Recording last = DjLink.JSON.fromJson(json, ReplayExport.Recording.class);
+        assert last.frames().size() == 1 && last.frames().get(0).state().get("outputBpm").getAsDouble() == 135;
+        assert last.frames().get(0).state().getAsJsonArray("decks").get(0).getAsJsonObject().get("position").isJsonNull();
     }
 
     static void tracks(Path root) throws Exception {
@@ -348,12 +597,15 @@ final class RegressionCheck {
                 Exchange e = new Exchange("/api/state", "GET", "", remote); app.http(e); assert e.code == 200;
                 var json = DjLink.JSON.fromJson(e.output.toString(StandardCharsets.UTF_8), com.google.gson.JsonObject.class);
                 assert json.has("sourceGeneration");
-                for (String field : List.of("logDirectory", "logError", "captureRemaining", "captureDroppedPackets"))
+                for (String field : List.of("logDirectory", "logError", "captureRemaining", "captureDroppedPackets", "loopChanges"))
                     assert json.has(field) == remote.equals("127.0.0.1");
             }
             Exchange invalid = new Exchange("/api/settings", "POST", "{\"note\":128}", "127.0.0.1");
             app.http(invalid); assert invalid.code == 400;
-            Exchange asset = new Exchange("/waves.js", "GET", "", "127.0.0.1"); app.http(asset); assert asset.code == 200;
+            for (String file : List.of("waves", "wave-renderer", "palette", "simulation", "player", "motion", "app")) {
+                Exchange asset = new Exchange("/" + file + ".js", "GET", "", "127.0.0.1");
+                app.http(asset); assert asset.code == 200 && asset.output.size() > 0;
+            }
         } finally { close(app); }
     }
 

@@ -26,6 +26,16 @@ jobs:
       - name: Build portable Windows app
         shell: pwsh
         run: ./build-windows.ps1
+      - name: Verify package SHA256
+        shell: pwsh
+        run: |
+          $taskRuns = @(Get-ChildItem target -Directory -Filter 'beta4-windows-*')
+          if ($taskRuns.Count -ne 1) { throw "Expected one beta 4 build folder, found $($taskRuns.Count)" }
+          $taskZip = Join-Path $taskRuns[0].FullName 'DJLink-Windows-beta4.zip'
+          $taskSidecar = $taskZip + '.sha256'
+          $taskExpected = (Get-Content $taskSidecar -Raw).Trim().Split()[0]
+          $taskActual = (Get-FileHash -Algorithm SHA256 $taskZip).Hash.ToLowerInvariant()
+          if ($taskExpected -ne $taskActual) { throw 'Windows ZIP SHA256 does not match its sidecar' }
       - name: Check decoding, diagnostics and smoothing
         shell: pwsh
         run: |
@@ -41,8 +51,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Smoothing checks failed' }
           node src/test/wave-check.js
           if ($LASTEXITCODE -ne 0) { throw 'Waveform checks failed' }
+          node src/test/simulation-check.js
+          if ($LASTEXITCODE -ne 0) { throw 'Simulation checks failed' }
+          node src/test/browser-check.js
+          if ($LASTEXITCODE -ne 0) { throw 'Edge browser checks failed' }
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: DJLink-Windows
-          path: target/DJLink-Windows.zip
+          name: DJLink-Windows-beta4
+          path: |
+            target/beta4-windows-*/DJLink-Windows-beta4.zip
+            target/beta4-windows-*/DJLink-Windows-beta4.zip.sha256
           retention-days: 14
+          if-no-files-found: error

@@ -8,7 +8,7 @@ class DeckMotion {
   speed(d = this.data) { return d.playing === true ? (d.reverse ? -1 : 1) * (1 + (d.pitch || 0) / 100) : 0; }
   target(now) { return this.anchor == null ? null : this.wrap(this.anchor + Math.min(1000, Math.max(0, now - this.at)) * this.speed()); }
   sample(d, now) {
-    const key = `${d.trackId}:${d.sourcePlayer}:${d.source}`;
+    const key = `${d.trackId}:${d.sourcePlayer}:${d.source}:${d.trackType}`;
     if (d.statusAvailable && key !== this.key) { this.value = this.anchor = null; this.key = key; }
     if (!d.statusAvailable || d.position == null) {
       this.anchor = this.value; this.at = now; this.data = {...this.data, playing:false}; return;

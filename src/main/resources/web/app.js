@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
-const colors = ['#00cee3', '#a5adff', '#dd87eb', '#6adbc1'];
-let state, initialized = false, updating = false, receivedAt = performance.now(), transportOnline = false;
+const colors = ['#52d9ff', '#b69cff', '#ffbc68', '#5be3bc'];
+const simulation = location.search === '?simulation=1' || document.documentElement?.hasAttribute('data-offline');
+let player;
+let state, initialized = false, transportOnline = false;
 const motions = new Map(Array.from({length:4}, (_, i) => [i + 1, new DeckMotion()]));
 const waveCache = new WaveCache(), waves = waveCache.waves;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -12,13 +14,24 @@ for (let n = 1; n <= 4; n++) {
   article.innerHTML = `
     <div class="deck-head">
       <div class="deck-number"><span>DECK</span><b>${String(n).padStart(2, '0')}</b></div>
-      <div class="track-info"><div class="track-heading"><div class="track-title empty" id="title-${n}">Deck vide</div><span class="play-state" id="play-${n}">Inconnu</span></div><div class="artist" id="artist-${n}">Aucun morceau chargé</div></div>
+      <div class="track-info"><div class="track-heading"><div class="track-title empty" id="title-${n}">Deck vide</div></div><div class="artist" id="artist-${n}">Aucun morceau chargé</div></div>
       <div class="deck-data"><div class="deck-bpm"><span id="bpm-${n}">—</span><small>BPM</small></div><div class="beat-strip" id="beats-${n}" aria-label="Temps dans la mesure"><i></i><i></i><i></i><i></i></div></div>
       <div class="position-display"><span id="clock-${n}">--:--:--.---</span><small id="clock-label-${n}">Position du morceau</small></div>
+      <span class="onair" id="air-${n}" title="Routage vers le master audio indiqué par le lecteur">AIR —</span>
     </div>
     <div class="wave-area">
-      <div class="wave-head"><span class="badge" id="badge-${n}">Hors ligne</span><span id="pitch-${n}">Pitch —</span><span id="key-${n}">Tonalité —</span><div class="deck-signals"><span id="sync-${n}"></span><span class="onair" id="air-${n}">On air —</span><span class="loop-status" id="loop-${n}">Boucle —</span></div></div>
+      <div class="wave-head"><span class="badge" id="badge-${n}">Hors ligne</span><span class="play-state" id="play-${n}">Inconnu</span><span id="pitch-${n}">Pitch —</span><span id="key-${n}">Tonalité —</span><div class="deck-signals"><span id="sync-${n}"></span><span class="loop-status" id="loop-${n}">Boucle —</span></div></div>
       <div class="wave-container"><canvas id="wave-${n}" class="wave-zoom" aria-label="Waveform détaillée du deck ${n}"></canvas><span class="wave-empty" id="wave-empty-${n}">Waveform en attente du matériel</span></div>
+      <div class="mixer-row" role="group" data-mixer-deck="${n}" hidden aria-label="Mixer du deck ${n}, lecture seule">
+        <div class="mixer-level" role="group" aria-label="Deck ${n}, niveau indisponible">
+          <span class="mixer-demo-label" hidden>Démo</span><span>Niveau</span>
+          <span class="meter" aria-hidden="true"><i></i></span><span class="mixer-value">Indisponible</span>
+        </div>
+        <div class="mixer-eq" role="group" aria-label="Égalisation du deck ${n}">
+          ${['HI', 'MID', 'LOW'].map(band => `<div class="eq-control" role="group" aria-label="${band}, position indisponible" data-band="${band}"><span>${band}</span><span class="dial" aria-hidden="true"><i></i></span><b>—</b></div>`).join('')}
+        </div>
+        <div class="mixer-fx"><span>Sound Color FX <b>Indisponible</b></span><span>Beat FX <b>Indisponible</b></span></div>
+      </div>
       <canvas id="overview-${n}" class="wave-overview" aria-label="Waveform complète du deck ${n}"></canvas>
       <div class="time-line"><span id="elapsed-${n}">--:--</span><span id="position-info-${n}">Position indisponible</span><div class="cue-list" id="cues-${n}"></div><span id="remaining-${n}">--:--</span></div>
     </div>`;
@@ -34,29 +47,80 @@ function hint() {
     ? 'Dans grandMA2 : MIDI Remotes → même canal et note → CMD : Learn SpecialMaster 3.1.'
     : 'Dans Daslight : MIDI / Audio / BPM → MIDI Clock Sync. Active la même entrée MIDI.';
 }
+let portsRequest = 0;
+const portError = 'Liste MIDI indisponible. Actualise les ports.';
+const missingPort = 'Choisis un port MIDI disponible ou désactive explicitement la sortie MIDI.';
+function selectMidi(value) {
+  const select = $('midi-port');
+  select.querySelectorAll('option[data-unavailable]').forEach(option => option.remove());
+  const id = String(value);
+  if (![...select.options].some(option => option.value === id)) {
+    const option = document.createElement('option');
+    option.value = id; option.dataset.unavailable = 'true';
+    option.textContent = `Port MIDI ${id} indisponible`;
+    select.append(option);
+  }
+  select.value = id;
+}
 async function ports() {
+  const request = ++portsRequest;
   try {
-    const response = await fetch('/api/midi'); if (!response.ok) throw new Error('Liste MIDI indisponible.');
+    const response = await fetch('/api/midi', {signal: AbortSignal.timeout(3000)}); if (!response.ok) throw new Error('Liste MIDI indisponible.');
     const devices = await response.json(); const current = $('midi-port').value;
+    if (request !== portsRequest) return;
     $('midi-port').innerHTML = '<option value="-1">Désactivé</option>' + devices.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
-    if ([...$('midi-port').options].some(o => o.value === current)) $('midi-port').value = current;
-    if (!devices.length) $('midi-hint').textContent = 'Aucun port MIDI. Connecte une interface MIDI ou active un bus virtuel, puis actualise la liste.';
-  } catch (e) { message(e.message, true); }
+    selectMidi(current);
+    if ($('form-message').textContent === portError ||
+        ($('form-message').textContent === missingPort && devices.some(p => String(p.id) === current))) message('');
+    if (devices.length) hint();
+    else $('midi-hint').textContent = 'Aucun port MIDI. Connecte une interface MIDI ou active un bus virtuel, puis actualise la liste.';
+  } catch (e) { if (request === portsRequest) message(portError, true); }
 }
 function message(text, error = false) {
   $('form-message').textContent = text; $('form-message').classList.toggle('error', error);
 }
-function render(s) {
-  const changedSource = waveCache.setGeneration(s.sourceGeneration);
-  const previous = changedSource ? null : state;
-  if (changedSource) for (let n = 1; n <= 4; n++) motions.set(n, new DeckMotion());
-  receivedAt = performance.now(); transportOnline = true;
-  for (const d of s.decks) {
-    const last = previous?.decks.find(p => p.number === d.number);
-    if (!d.statusAvailable && last) for (const key of ['trackId','trackType','source','sourcePlayer','title','artist','duration','key','pitch','cues','loopStart','loopEnd','loopBeats','loopInferred','looping']) d[key] = last[key];
-    motions.get(d.number).sample(d, receivedAt);
-  }
-  state = s;
+function renderLoopDiagnostics(s) {
+  const local = s.captureRemaining != null && !simulation;
+  $('capture-panel').hidden = !local;
+  if (!local) return;
+  const capture = $('capture-loop');
+  capture.disabled = s.captureRemaining > 0;
+  capture.textContent = capture.disabled ? `Capture en cours · ${s.captureRemaining} s` : 'Capturer 20 s';
+  if (!$('network-dialog').open) return;
+  $('loop-rows').innerHTML = s.decks.map(d => {
+    const packet = d.statusAvailable ? `${esc(d.statusFormat)} · ${d.statusBytes} octets` : 'Signal perdu';
+    const bounds = d.loopSource === 'player' ? `${d.loopStart} – ${d.loopEnd} ms` : d.looping ? 'Non transmises' : '—';
+    const changes = (s.loopChanges?.[d.number] || []).map(n => '0x' + n.toString(16)).join(' ');
+    return `<tr><th>${d.number}</th><td>${packet}</td><td>${d.emergencyLoop ? 'Urgence' : d.looping == null ? '—' : d.looping ? 'Active' : 'Inactive'}</td><td>${bounds}</td><td class="changes">${changes || '—'}</td></tr>`;
+  }).join('');
+}
+$('capture-loop').addEventListener('click', async () => {
+  if (simulation || !transportOnline || state?.captureRemaining == null) return;
+  const status = $('capture-status');
+  try {
+    const response = await fetch('/api/capture', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({seconds:20}), signal:AbortSignal.timeout(3000)});
+    if (!response.ok) throw new Error();
+    status.textContent = 'Capture lancée. Les éventuelles erreurs d’écriture sont indiquées ci-dessous.';
+  } catch { status.textContent = 'Impossible de confirmer la capture. Vérifie le serveur local.'; }
+});
+let directLoops = localStorage.getItem('djlink.directLoops') === 'true';
+$('direct-loops').checked = directLoops;
+$('direct-loops').addEventListener('change', () => {
+  directLoops = $('direct-loops').checked;
+  localStorage.setItem('djlink.directLoops', String(directLoops));
+});
+function loopLabel(d) {
+  if (d.statusAvailable && d.emergencyLoop) return 'Boucle d’urgence';
+  if (d.statusAvailable && d.slipping && !d.looping) return 'Slip';
+  if (!d.statusAvailable || d.looping == null) return 'Boucle —';
+  if (!d.looping) return 'Pas de boucle';
+  if (d.loopStart == null || d.loopEnd == null) return d.slipping ? '↻ Boucle Slip' : '↻ Boucle active';
+  const label = d.loopBeats ? d.loopBeats + ' beats' : ((d.loopEnd-d.loopStart)/1000).toFixed(2) + ' s';
+  return '↻ ' + (d.loopInferred ? '≈ ' : simulation ? '' : 'AZ · ') + label;
+}
+function renderNetwork(s) {
+  renderLoopDiagnostics(s);
   const stats = s.decks.map(d => d.network).filter(Boolean);
   const irregular = stats.some(n => n.ageMs > 500 || n.jitterMs > Math.max(40, n.intervalMs * .5));
   $('network-open').textContent = !s.connected ? 'Réseau · attente' : irregular ? 'Réseau · irrégulier' : 'Réseau · stable';
@@ -69,47 +133,86 @@ function render(s) {
   $('led').classList.toggle('online', s.connected);
   $('connection').textContent = s.connected ? 'XDJ-AZ connecté' : online ? 'XDJ-AZ détecté' : 'Recherche du XDJ-AZ';
   $('device').textContent = s.target ? s.target : 'Détection automatique';
+  const noticeChanged = $('notice').hidden !== s.connected;
   $('notice').hidden = s.connected;
   $('notice').textContent = s.lightingError ? `Accès réseau : ${s.lightingError}. Sur Mac, vérifie Confidentialité et sécurité → Réseau local → DJLink. Les requêtes sont retentées automatiquement.` : s.linkMessage.includes('impossible') ? s.linkMessage : online
     ? 'XDJ-AZ détecté. Attente des états de lecture ; les BPM de beat peuvent déjà apparaître.'
     : 'Branche le PC au même réseau que le XDJ-AZ. Ferme les autres apps PRO DJ LINK pour libérer les ports 50000–50002.';
+  if (noticeChanged) sizeDecks();
   $('packet-count').textContent = `${s.received.toLocaleString('fr-FR')} paquets reçus`;
   $('network').textContent = s.target ? `PRO DJ LINK · ${s.target} · ${s.linkMessage}` : s.linkMessage;
+}
+function render(s) {
+  const changedSource = waveCache.setGeneration(s.sourceGeneration);
+  const previous = changedSource ? null : state;
+  if (changedSource) for (let n = 1; n <= 4; n++) motions.set(n, new DeckMotion());
+  const receivedAt = performance.now(); transportOnline = true;
+  for (const d of s.decks) {
+    const last = previous?.decks.find(p => p.number === d.number);
+    if (!d.statusAvailable && last) for (const key of ['trackId','trackType','source','sourcePlayer','title','artist','duration','key','pitch','cues','loopStart','loopEnd','loopBeats','loopInferred','looping']) d[key] = last[key];
+    if (directLoops && d.loopInferred) {
+      d.position = d.unwrappedPosition ?? d.position;
+      d.loopStart = d.loopEnd = d.loopBeats = null;
+    }
+    motions.get(d.number).sample(d, receivedAt);
+  }
+  state = s;
+  if (!simulation) renderNetwork(s);
   for (const d of s.decks) {
     const n = d.number;
     $(`title-${n}`).closest('.deck').classList.toggle('unloaded', !d.trackId || (d.ended && !d.title));
-    $(`title-${n}`).closest('.deck').classList.toggle('looping', d.looping === true);
+    $(`title-${n}`).closest('.deck').classList.toggle('looping', d.statusAvailable && (d.looping === true || d.emergencyLoop === true));
     $(`title-${n}`).closest('.deck').classList.toggle('stale', !d.statusAvailable);
     const title = d.title || (d.ended ? 'Deck à l’arrêt' : d.trackId ? `Morceau #${d.trackId}` : d.online ? 'Deck vide' : 'En attente du deck');
     $(`title-${n}`).textContent = title;
+    $(`title-${n}`).title = title;
     $(`title-${n}`).classList.toggle('empty', !d.title);
-    $(`artist-${n}`).textContent = d.artist || (d.title ? 'Artiste non renseigné' : d.trackId ? 'Métadonnées indisponibles pour ce morceau' : d.online ? 'Aucun morceau chargé' : 'Aucun morceau reçu');
+    const artist = d.artist || (d.title ? 'Artiste non renseigné' : d.trackId ? 'Métadonnées indisponibles pour ce morceau' : d.online ? 'Aucun morceau chargé' : 'Aucun morceau reçu');
+    $(`artist-${n}`).textContent = artist;
+    $(`artist-${n}`).title = artist;
     $(`bpm-${n}`).textContent = bpm(d.bpm);
     $(`badge-${n}`).textContent = d.master ? 'Master' : d.statusAvailable ? 'Connecté' : d.online ? 'Signal en attente' : 'Signal perdu';
     $(`badge-${n}`).classList.toggle('is-master', d.master);
     $(`play-${n}`).textContent = d.playing === true ? d.reverse ? '◀ Reverse' : '▶ Lecture' : d.playing === false ? d.ended ? 'Fin' : 'Pause' : 'État inconnu';
     $(`play-${n}`).classList.toggle('playing', d.playing === true);
-    $(`sync-${n}`).textContent = d.synced ? 'Sync' : '';
-    $(`air-${n}`).textContent = d.onAir === true ? 'On air' : d.onAir === false ? 'Hors air' : 'On air —';
-    $(`air-${n}`).classList.toggle('active', d.onAir === true);
+    $(`sync-${n}`).textContent = [d.synced && 'Sync', d.trackType === 'STREAMING' && 'Streaming'].filter(Boolean).join(' · ');
+    $(`air-${n}`).textContent = !d.statusAvailable || d.onAir == null ? 'AIR —' : d.onAir ? 'ON AIR' : 'OFF AIR';
+    $(`air-${n}`).classList.toggle('active', d.statusAvailable && d.onAir === true);
     $(`pitch-${n}`).textContent = d.pitch == null ? 'Pitch —' : `Pitch ${d.pitch >= 0 ? '+' : ''}${d.pitch.toFixed(2)} %`;
     $(`key-${n}`).textContent = d.key ? `Tonalité ${d.key}` : 'Tonalité —';
-    $(`loop-${n}`).textContent = d.looping == null ? 'Boucle —' : d.looping ? `↺ ${d.loopBeats ? `${d.loopInferred ? '≈ ' : ''}${d.loopBeats} beats` : 'Boucle active · détection des bornes'}` : 'Pas de boucle';
-    $(`loop-${n}`).classList.toggle('active', d.looping === true);
-    $(`cues-${n}`).innerHTML = (d.cues || []).filter(c => c.hotCue > 0).map(c => `<span class="cue" title="${esc(c.label || (c.loopEnd != null ? 'Boucle mémorisée' : 'Hot cue'))}"><b>${esc(String.fromCharCode(64 + c.hotCue))}</b>${formatTime(c.time)}${c.loopEnd != null ? ' ↺' : ''}</span>`).join('');
-    loadWave(d);
+    updateText($(`loop-${n}`), loopLabel(d));
+    $(`loop-${n}`).classList.toggle('active', d.statusAvailable && (d.looping === true || d.emergencyLoop === true));
+    const cueMarkup = (d.cues || []).filter(c => c.hotCue > 0).map(c => `<span class="cue" title="${esc(c.label || (c.loopEnd != null ? 'Boucle mémorisée' : 'Hot cue'))}"><b>${esc(String.fromCharCode(64 + c.hotCue))}</b>${formatTime(c.time)}${c.loopEnd != null ? ' ↺' : ''}</span>`).join('');
+    const cueList = $(`cues-${n}`);
+    if (cueList.lastMarkup !== cueMarkup) { cueList.innerHTML = cueMarkup; cueList.lastMarkup = cueMarkup; }
+    if (simulation) {
+      const wave = player.waveFor(n);
+      if (wave) waves.set(n, wave);
+    } else loadWave(d);
     markBeat(`beats-${n}`, d.beat, d.playing !== false && d.beatAt != null);
+  }
+  if (simulation) {
+    $('connection').textContent = 'Simulation locale';
+    $('live-output').textContent = 'Sans envoi';
+    $('notice').hidden = true;
+    $('packet-count').textContent = 'Simulation isolée';
+    $('network').textContent = 'Les sorties du moteur en direct restent inchangées.';
+    return;
   }
   const source = s.decks.find(d => d.number === s.selectedDeck);
   $('master-bpm').textContent = bpm(s.outputBpm);
   $('master-label').textContent = !source ? 'En attente du tempo master' : `Deck ${source.number}${s.settings.deck === 0 ? ' · master automatique' : ' · source manuelle'}${s.outputBpm == null ? ' · sortie en attente' : ''}`;
   markBeat('master-beats', source?.beat, s.outputBpm != null && source?.beatAt != null);
   const enabled = s.midiActive || s.settings.osc;
-  $('output-indicator').textContent = enabled ? s.outputBpm != null ? 'Sorties actives' : 'En attente' : 'Sorties coupées';
-  $('output-indicator').classList.toggle('active', enabled && s.outputBpm != null);
+  $('output-indicator').textContent = s.outputError ? 'Erreur de sortie' : enabled ? s.outputBpm != null ? 'Sorties actives' : 'En attente' : 'Sorties coupées';
+  $('output-indicator').classList.toggle('active', !s.outputError && enabled && s.outputBpm != null);
+  $('live-output').textContent = $('output-indicator').textContent;
+  $('live-output').classList.toggle('output-error', !!s.outputError);
+  $('output-indicator').classList.toggle('output-error', !!s.outputError);
+  $('routing-open').classList.toggle('output-active', !s.outputError && enabled && s.outputBpm != null);
   $('output-detail').textContent = s.outputError || (enabled ? `${s.sentClock.toLocaleString('fr-FR')} ticks MIDI · ${s.sentBeat.toLocaleString('fr-FR')} taps · ${s.sentOsc.toLocaleString('fr-FR')} messages OSC` : 'Les sorties s’arrêtent si la source est en pause ou perdue.');
   if (!initialized) {
-    $('deck-select').value = s.settings.deck; $('midi-port').value = s.settings.midi;
+    $('deck-select').value = s.settings.deck; selectMidi(s.settings.midi);
     $('midi-mode').value = s.settings.midiMode; $('midi-channel').value = s.settings.channel;
     $('midi-note').value = s.settings.note; $('osc-enabled').checked = s.settings.osc;
     $('osc-host').value = s.settings.oscHost; $('osc-port').value = s.settings.oscPort;
@@ -117,23 +220,42 @@ function render(s) {
   }
 }
 async function poll() {
-  if (updating) { setTimeout(poll, 120); return; }
   try {
-    const response = await fetch('/api/state', {signal: AbortSignal.timeout(3000)});
+    const response = await fetch('/api/state', {signal: AbortSignal.timeout(2000)});
     if (!response.ok) throw new Error('Serveur indisponible');
     render(await response.json());
   } catch {
-    transportOnline = performance.now() - receivedAt < 2000;
+    transportOnline = false;
+    $('capture-panel').hidden = true; $('loop-rows').innerHTML = '';
     $('led').classList.remove('online'); $('connection').textContent = 'Connexion perdue';
     $('notice').hidden = false; $('notice').textContent = 'Le serveur DJ Link ne répond plus. Relance l’application DJ Link.';
-    $('master-bpm').textContent = '—'; $('output-indicator').textContent = 'Connexion perdue';
-    $('output-indicator').classList.remove('active');
-    for (let n = 1; n <= 4; n++) { $(`bpm-${n}`).textContent = '—'; $(`badge-${n}`).textContent = 'Connexion perdue'; $(`badge-${n}`).classList.remove('is-master'); $(`play-${n}`).textContent = 'État inconnu'; $(`play-${n}`).classList.remove('playing'); $(`air-${n}`).textContent = 'On air —'; $(`air-${n}`).classList.remove('active'); markBeat(`beats-${n}`, 0, false); }
+    $('network-open').textContent = 'Réseau · connexion perdue'; $('network-open').classList.add('network-warning');
+    $('network-summary').textContent = 'Diagnostic indisponible : connexion au serveur perdue.';
+    $('network-rows').innerHTML = ''; $('network-log-path').textContent = 'Diagnostic indisponible.';
+    $('network').textContent = 'PRO DJ LINK · connexion au serveur perdue';
+    $('master-bpm').textContent = '—'; $('output-indicator').textContent = 'Connexion perdue'; $('live-output').textContent = 'Connexion perdue';
+    $('master-label').textContent = 'État de la source indisponible'; $('output-detail').textContent = 'État des sorties indisponible : connexion au serveur perdue.';
+    $('output-indicator').classList.remove('active', 'output-error');
+    $('live-output').classList.remove('output-error');
+    $('routing-open').classList.remove('output-active');
+    for (let n = 1; n <= 4; n++) {
+      motions.get(n).sample({statusAvailable:false}, performance.now());
+      $(`title-${n}`).closest('.deck').classList.add('stale'); $(`title-${n}`).closest('.deck').classList.remove('looping');
+      $(`bpm-${n}`).textContent = '—'; $(`badge-${n}`).textContent = 'Connexion perdue'; $(`badge-${n}`).classList.remove('is-master'); $(`play-${n}`).textContent = 'État inconnu'; $(`play-${n}`).classList.remove('playing'); $(`air-${n}`).textContent = 'AIR —'; $(`air-${n}`).classList.remove('active');
+      $(`sync-${n}`).textContent = ''; $(`loop-${n}`).textContent = 'Boucle —'; $(`loop-${n}`).classList.remove('active');
+      markBeat(`beats-${n}`, 0, false);
+    }
     markBeat('master-beats', 0, false);
   } finally { setTimeout(poll, 120); }
 }
 $('output-form').addEventListener('submit', async event => {
-  event.preventDefault(); updating = true; $('apply').disabled = true;
+  event.preventDefault();
+  if (simulation) return;
+  const midi = $('midi-port');
+  if (!initialized || !midi.value || midi.selectedOptions[0]?.dataset.unavailable) {
+    message(missingPort, true); return;
+  }
+  $('apply').disabled = true;
   try {
     const response = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
       deck:Number($('deck-select').value), midi:Number($('midi-port').value), midiMode:$('midi-mode').value,
@@ -141,9 +263,9 @@ $('output-form').addEventListener('submit', async event => {
       oscHost:$('osc-host').value.trim(), oscPort:Number($('osc-port').value)
     }), signal:AbortSignal.timeout(5000)});
     const data = await response.json(); if (!response.ok) throw new Error(data.error);
-    render(data); message('Sorties appliquées.');
+    message('Sorties appliquées.');
   } catch (e) { message(e.message, true); }
-  finally { updating = false; $('apply').disabled = false; }
+  finally { $('apply').disabled = false; }
 });
 function updateZoom(delta = 0) {
   $('wave-zoom').value = Math.max(0, Math.min(6, Number($('wave-zoom').value) + delta));
@@ -166,7 +288,48 @@ document.querySelectorAll('[data-deck]').forEach(button => button.addEventListen
   const visible = button.getAttribute('aria-pressed') !== 'true';
   button.setAttribute('aria-pressed', String(visible));
   $(`title-${button.dataset.deck}`).closest('.deck').hidden = !visible;
+  updateLayout();
 }));
+let mixerVisible = false, mixerDemo = false;
+const mixerDemoValues = {
+  1: {level: -12, eq: {HI: 65, MID: 50, LOW: 35}, color: 'Filter · 35 %', beat: 'Non assigné'},
+  2: {level: -18, eq: {HI: 50, MID: 40, LOW: 60}, color: 'Filter · 50 %', beat: 'Echo · assigné ici'},
+  3: {level: -9, eq: {HI: 55, MID: 65, LOW: 45}, color: 'Filter · 65 %', beat: 'Non assigné'},
+  4: {level: -15, eq: {HI: 40, MID: 55, LOW: 50}, color: 'Filter · 50 %', beat: 'Non assigné'}
+};
+function updateMixer() {
+  $('mixer-toggle').setAttribute('aria-pressed', String(mixerVisible));
+  $('mixer-demo').hidden = !mixerVisible;
+  $('mixer-demo').setAttribute('aria-pressed', String(mixerDemo));
+  $('mixer-status').hidden = !mixerVisible;
+  $('mixer-status').textContent = mixerDemo
+    ? 'Démo locale · valeurs fictives, sans effet sur les sorties. Filter global · Echo sur deck 2. Master audio indisponible.'
+    : 'Lecture seule · Mixer et master audio indisponibles en live. La liaison Ethernet ne fournit pas ces mesures.';
+  $('decks').classList.toggle('mixer-visible', mixerVisible);
+  $('decks').classList.toggle('mixer-demo', mixerDemo);
+  document.querySelectorAll('.mixer-row').forEach(row => {
+    const number = Number(row.dataset.mixerDeck);
+    const demo = mixerDemoValues[number];
+    row.hidden = !mixerVisible;
+    row.querySelector('.mixer-demo-label').hidden = !mixerDemo;
+    row.querySelector('.mixer-value').textContent = mixerDemo ? `${demo.level} dBFS` : 'Indisponible';
+    row.querySelector('.mixer-level').setAttribute('aria-label', mixerDemo ? `Deck ${number}, niveau fictif ${demo.level} dBFS` : `Deck ${number}, niveau indisponible`);
+    row.querySelector('.meter i').style.width = mixerDemo ? `${(demo.level + 60) / 60 * 100}%` : '0%';
+    row.querySelectorAll('.eq-control').forEach(control => {
+      const band = control.dataset.band;
+      const value = demo.eq[band];
+      control.querySelector('b').textContent = mixerDemo ? `${value} %` : '—';
+      control.querySelector('.dial').style.setProperty('--angle', `${-135 + value * 2.7}deg`);
+      control.setAttribute('aria-label', mixerDemo ? `${band}, position fictive ${value} pour cent` : `${band}, position indisponible`);
+    });
+    const fx = row.querySelectorAll('.mixer-fx b');
+    fx[0].textContent = mixerDemo ? demo.color : 'Indisponible';
+    fx[1].textContent = mixerDemo ? demo.beat : 'Indisponible';
+  });
+  sizeDecks();
+}
+$('mixer-toggle').addEventListener('click', () => { mixerVisible = !mixerVisible; if (!mixerVisible) mixerDemo = false; updateMixer(); });
+$('mixer-demo').addEventListener('click', () => { mixerDemo = !mixerDemo; updateMixer(); });
 $('show-empty').addEventListener('change', () => $('decks').classList.toggle('show-empty', $('show-empty').checked));
 $('midi-mode').addEventListener('change', hint);
 $('refresh-midi').addEventListener('click', ports);
@@ -174,12 +337,46 @@ $('fullscreen').addEventListener('click', async () => {
   try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
   catch { message('Le plein écran n’est pas disponible dans ce navigateur.', true); }
 });
-document.addEventListener('fullscreenchange', () => $('fullscreen').textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran');
-setInterval(() => $('time').textContent = new Date().toLocaleTimeString('fr-FR'), 1000);
+document.addEventListener('fullscreenchange', () => {
+  $('fullscreen').title = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran';
+  $('fullscreen').setAttribute('aria-label', $('fullscreen').title);
+});
+const showTime = () => updateText($('time'), new Date().toLocaleTimeString('fr-FR'));
+showTime(); setInterval(showTime, 1000);
+wavePalette.bind();
 if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
   $('apply').disabled = true; message('Réglage des sorties depuis localhost:8080 sur le PC serveur.');
 }
-ports().then(poll);
+let layout = localStorage.getItem('djlink.layout') === 'rows' ? 'rows' : 'grid';
+function updateLayout() {
+  const count = document.querySelectorAll('.deck:not([hidden])').length;
+  $('all-hidden').hidden = count > 0;
+  $('decks').classList.toggle('rows', layout === 'rows');
+  $('decks').classList.toggle('single', count === 1);
+  $('decks').style.setProperty('--count', Math.max(1, count));
+  $('decks').style.setProperty('--grid-rows', Math.max(1, Math.ceil(count / 2)));
+  for (const name of ['grid','rows']) $('layout-' + name).setAttribute('aria-pressed', String(layout === name));
+}
+for (const name of ['grid','rows']) $('layout-' + name).addEventListener('click', () => {
+  layout = name; localStorage.setItem('djlink.layout', name); updateLayout();
+});
+updateLayout();
+function sizeDecks() {
+  const decks = $('decks');
+  if (!decks.getBoundingClientRect) return;
+  const top = decks.getBoundingClientRect().top + scrollY;
+  decks.style.setProperty('--chrome', Math.ceil(top + (innerHeight <= 720 ? 10 : 38)) + 'px');
+}
+if (typeof ResizeObserver !== 'undefined') {
+  const observer = new ResizeObserver(sizeDecks);
+  for (const el of document.querySelectorAll('.topbar, #notice, #sim-controls, .monitor-toolbar, #mixer-status')) observer.observe(el);
+  window.addEventListener('resize', sizeDecks);
+  sizeDecks();
+}
+if (simulation) {
+  player = new SessionPlayer();
+  player.start(render); sizeDecks();
+} else { ports(); poll(); }
 
 function formatTime(ms) {
   if (ms == null || ms < 0) return '--:--';
@@ -187,65 +384,30 @@ function formatTime(ms) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 function loadWave(d) { return waveCache.load(d); }
-function drawWave(canvas, wave, d, position, zoom) {
-  const ratio = Math.min(devicePixelRatio || 1, 2), width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
-  if (!width || !height) return;
-  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-  const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = '#2a2d2d'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, height / 2); ctx.lineTo(width, height / 2); ctx.stroke();
-  if (!wave?.samples?.length) return;
-  const duration = wave.duration;
-  const span = zoom ? zoomSeconds() * 1000 : duration;
-  const start = zoom && position != null ? position - span / 3 : 0;
-  const xAt = time => (time - start) / span * width;
-  const count = wave.samples.length;
-  for (let x = 0; x < width; x += Math.max(1, ratio)) {
-    const time = start + x / width * span;
-    const index = Math.floor(time / duration * count);
-    if (index < 0 || index >= count) continue;
-    const end = Math.min(count, Math.max(index + 1, Math.floor((time + span / width * ratio) / duration * count)));
-    let sample = wave.samples[index];
-    for (let i = index + 1; i < end; i++) if (wave.samples[i][0] > sample[0]) sample = wave.samples[i];
-    const h = Math.max(1, sample[0] / 31 * height * .42);
-    ctx.fillStyle = `rgb(${sample[1]},${sample[2]},${sample[3]})`; ctx.fillRect(x, height / 2 - h, ratio, h * 2);
-  }
-  if (d.looping && d.loopStart != null && d.loopEnd != null) {
-    const left = xAt(d.loopStart), right = xAt(d.loopEnd);
-    ctx.fillStyle = '#edb95b28'; ctx.fillRect(left, 0, right - left, height);
-    ctx.strokeStyle = '#edb95b'; ctx.lineWidth = 2 * ratio;
-    ctx.setLineDash(d.loopInferred ? [5 * ratio, 3 * ratio] : []);
-    ctx.strokeRect(left, ratio, right - left, height - 2 * ratio); ctx.setLineDash([]);
-    if (zoom && right > 0 && left < width) {
-      ctx.font = `600 ${14 * ratio}px sans-serif`;
-      const text = `${d.loopInferred ? '≈ ' : ''}LOOP ${d.loopBeats || ''}`;
-      const x = Math.max(4 * ratio, left + 5 * ratio);
-      ctx.fillStyle = '#edb95b'; ctx.fillRect(x, 4 * ratio, ctx.measureText(text).width + 12 * ratio, 22 * ratio);
-      ctx.fillStyle = '#171711'; ctx.fillText(text, x + 6 * ratio, 20 * ratio);
-    }
-  }
-  for (const cue of d.cues || []) {
-    const x = xAt(cue.time); if (x < 0 || x > width) continue;
-    ctx.fillStyle = cue.hotCue ? '#87d7c6' : '#c6adf5'; ctx.fillRect(x, 0, ratio, height);
-    if (zoom && cue.hotCue) { ctx.font = `${14 * ratio}px sans-serif`; ctx.fillText(String.fromCharCode(64 + cue.hotCue), x + 4 * ratio, 15 * ratio); }
-  }
-  if (position != null) { ctx.fillStyle = '#ffffff'; ctx.fillRect(xAt(position), 0, 2 * ratio, height); }
+function updateText(el, value) {
+  if (el.textContent !== value) el.textContent = value;
 }
-function animateWaves() {
+let lastFrame = -Infinity;
+function animateWaves(now) {
+  requestAnimationFrame(animateWaves);
+  if (now - lastFrame < 15) return;
+  lastFrame = now;
   if (state && !document.hidden) for (const d of state.decks) {
+    if ($(`title-${d.number}`).closest('.deck').hidden) continue;
     const wave = waves.get(d.number);
-    let position = motions.get(d.number).position(performance.now(), Number($('smoothing').value));
+    let position = player?.paused ? d.position : motions.get(d.number).position(performance.now(), Number($('smoothing').value));
     const duration = d.duration ? d.duration * 1000 : wave?.duration;
     if (position != null && duration) position = Math.min(duration, Math.max(0, position));
     $(`wave-empty-${d.number}`).hidden = !!wave;
-    $(`wave-empty-${d.number}`).textContent = !transportOnline ? 'Connexion perdue' : d.trackId ? 'Waveform non transmise par le matériel' : 'Waveform en attente du matériel';
-    $(`elapsed-${d.number}`).textContent = formatTime(position);
-    $(`clock-${d.number}`).textContent = position == null ? '--:--:--.---' : `${String(Math.floor(position / 3600000)).padStart(2,'0')}:${String(Math.floor(position / 60000) % 60).padStart(2,'0')}:${String(Math.floor(position / 1000) % 60).padStart(2,'0')}.${String(Math.floor(position) % 1000).padStart(3,'0')}`;
-    $(`clock-label-${d.number}`).textContent = position == null ? 'Position indisponible' : !transportOnline || !d.statusAvailable ? 'Signal perdu · position figée' : d.positionPrecise ? 'Position reçue' : 'Position estimée';
-    $(`remaining-${d.number}`).textContent = position != null && duration ? `−${formatTime(Math.max(0, duration - position))}` : '--:--';
-    $(`position-info-${d.number}`).textContent = position == null ? 'Position indisponible' : !transportOnline || !d.statusAvailable ? 'Signal perdu · position figée' : d.positionPrecise ? 'Position du lecteur' : 'Position estimée par la grille';
-    drawWave($(`wave-${d.number}`), wave, d, position, true);
-    drawWave($(`overview-${d.number}`), wave, d, position, false);
+    updateText($(`wave-empty-${d.number}`), player?.session instanceof RecordedSession ? 'Wave absente de la capture' : !transportOnline ? 'Connexion perdue' : d.trackId ? 'Waveform non transmise par le matériel' : 'Waveform en attente du matériel');
+    updateText($(`elapsed-${d.number}`), formatTime(position));
+    updateText($(`clock-${d.number}`), position == null ? '--:--:--.---' : `${String(Math.floor(position / 3600000)).padStart(2,'0')}:${String(Math.floor(position / 60000) % 60).padStart(2,'0')}:${String(Math.floor(position / 1000) % 60).padStart(2,'0')}.${String(Math.floor(position) % 1000).padStart(3,'0')}`);
+    updateText($(`clock-label-${d.number}`), position == null ? 'Position indisponible' : !transportOnline || !d.statusAvailable ? 'Signal perdu · position figée' : d.positionPrecise ? 'Position reçue' : 'Position estimée');
+    updateText($(`remaining-${d.number}`), position != null && duration ? `−${formatTime(Math.max(0, duration - position))}` : '--:--');
+    updateText($(`position-info-${d.number}`), position == null ? 'Position indisponible' : !transportOnline || !d.statusAvailable ? 'Signal perdu · position figée' : d.positionPrecise ? 'Position du lecteur' : 'Position estimée par la grille');
+    const display = transportOnline && d.statusAvailable ? d : {...d, looping:false};
+    drawWave($(`wave-${d.number}`), wave, display, position, true);
+    drawWave($(`overview-${d.number}`), wave, display, position, false);
   }
-  requestAnimationFrame(animateWaves);
 }
 requestAnimationFrame(animateWaves);

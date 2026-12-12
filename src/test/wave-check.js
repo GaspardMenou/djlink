@@ -42,16 +42,17 @@ async function cacheChecks() {
 async function renderChecks() {
   const elements = new Map();
   function element(id) {
-    if (!elements.has(id)) elements.set(id, {value:id === 'smoothing' ? '120' : '',textContent:'',children:[],options:[],
+    if (!elements.has(id)) elements.set(id, {value:id === 'smoothing' ? '120' : id === 'midi-port' ? '-1' : '',textContent:'',children:[],
+      options:id === 'midi-port' ? [{value:'-1'}] : [],querySelectorAll:()=>[],
       selectedOptions:[{textContent:'Normal'}],classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},
-      append(child){this.children.push(child);},closest(){return this;},addEventListener(){}});
+      append(child){this.children.push(child);},closest(){return this;},setAttribute(){},addEventListener(){}});
     return elements.get(id);
   }
-  const context = vm.createContext({console,AbortController,performance:{now:()=>100},location:{hostname:'localhost'},
+  const context = vm.createContext({console,AbortController,AbortSignal,performance:{now:()=>100},location:{hostname:'localhost'},
     document:{getElementById:element,createElement:()=>element(`created-${elements.size}`),querySelectorAll:()=>[],addEventListener(){}},
     localStorage:{getItem:()=>null,setItem(){}},requestAnimationFrame(){},setInterval(){},setTimeout(){return 1;},clearTimeout(){},
     fetch:url => url === '/api/midi' ? Promise.resolve({ok:true,json:async()=>[]}) : new Promise(()=>{})});
-  for (const file of ['motion.js','waves.js','app.js']) vm.runInContext(fs.readFileSync(`src/main/resources/web/${file}`, 'utf8'), context);
+  for (const file of ['motion.js','waves.js','palette.js','app.js']) vm.runInContext(fs.readFileSync(`src/main/resources/web/${file}`, 'utf8'), context);
   const data = generation => ({sourceGeneration:generation,target:'127.0.0.1',connected:true,lightingError:'',linkMessage:'Active',
     received:0,selectedDeck:1,outputBpm:120,settings:{deck:0,midi:-1,midiMode:'clock',channel:1,note:60,osc:false,oscHost:'127.0.0.1',oscPort:9000},
     sentClock:0,sentBeat:0,sentOsc:0,decks:[{...deck,bpm:120,title:'Old title',artist:'Old artist',playing:true,pitch:0,position:1000,beatNumber:1,cues:[]}]});

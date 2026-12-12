@@ -74,10 +74,28 @@ def build():
     patches = {
         'org/deepsymmetry/beatlink/VirtualCdj.java': [(
             '            case CDJ_STATUS:',
-            '            case DEVICE_REKORDBOX_LIGHTING_HELLO_BYTES:\n            case CDJ_STATUS:')],
+            '            case DEVICE_REKORDBOX_LIGHTING_HELLO_BYTES:\n            case CDJ_STATUS:'), (
+            # Beat Link 62cd92e6: DeviceUpdate timestamps are monotonic nanoseconds.
+            'long now = System.currentTimeMillis();\n        for (DeviceUpdate update : updates.values()) {',
+            'long now = System.nanoTime();\n        for (DeviceUpdate update : updates.values()) {'), (
+            'now - update.getTimestamp() <= DeviceFinder.MAXIMUM_AGE',
+            'now - update.getTimestamp() <= java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(DeviceFinder.MAXIMUM_AGE)')],
+        # Scoped backports from 30290134, c1546c73, 26f18659 and 1483c006 (see THIRD_PARTY.md).
         'org/deepsymmetry/beatlink/CdjStatus.java': [(
             '        COLLECTION (4),',
-            '        COLLECTION (4),\n        USB_2_SLOT (7),')],
+            '        COLLECTION (4),\n        USB_2_SLOT (7),\n'
+            '        BEATPORT_LINK_STREAMING (9),\n        BEATPORT_LINK_STREAMING_AZ (14),'),
+            ('CD_DIGITAL_AUDIO (5),', 'CD_DIGITAL_AUDIO (5),\n        STREAMING (6),'),
+            ('ENDED(17),', 'ENDED(17),\n        EMERGENCY_LOOP(0x12),'),
+            ('FORWARD_VINYL (9),', 'FORWARD_VINYL (9),\n        SLIPPING (0x0b),')],
+        'org/deepsymmetry/beatlink/data/MetadataFinder.java': [(
+            'requestType = (track.trackType == CdjStatus.TrackType.REKORDBOX) ?',
+            'requestType = (track.trackType == CdjStatus.TrackType.REKORDBOX ||\n'
+            '                        track.trackType == CdjStatus.TrackType.STREAMING) ?')],
+        'org/deepsymmetry/beatlink/data/WaveformFinder.java': [(
+            'if (fromUpdate == null || fromUpdate.metadata.trackType != CdjStatus.TrackType.UNANALYZED) {',
+            'if (fromUpdate == null || (fromUpdate.metadata.trackType != CdjStatus.TrackType.UNANALYZED &&\n'
+            '                fromUpdate.metadata.trackType != CdjStatus.TrackType.STREAMING)) {')],
         'org/deepsymmetry/beatlink/data/TimeFinder.java': [(
             '                if (!lastPosition.precise) {',
             '                if (lastPosition == null || !lastPosition.precise) {')],

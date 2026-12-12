@@ -21,7 +21,11 @@ if not runtime.exists():
                     '--strip-debug', '--no-header-files', '--no-man-pages', '--output', str(runtime)], check=True)
 shutil.copyfile(ROOT / 'target/djlink-1.0.0.jar', resources / 'djlink.jar')
 shutil.copyfile(ROOT / 'assets/DJLink.icns', resources / 'DJLink.icns')
-shutil.copyfile(ROOT / 'THIRD_PARTY.md', resources / 'THIRD_PARTY.md')
+for name in ('README.md', 'THIRD_PARTY.md'):
+    shutil.copyfile(ROOT / name, resources / name)
+(resources / 'docs').mkdir(exist_ok=True)
+for doc in (ROOT / 'docs').glob('*.md'):
+    shutil.copyfile(doc, resources / 'docs' / doc.name)
 if (ROOT / 'LICENSE').exists(): shutil.copyfile(ROOT / 'LICENSE', resources / 'LICENSE')
 subprocess.run(['xcrun', 'swiftc', '-swift-version', '6', '-default-isolation', 'MainActor',
                 '-target', f'{platform.machine()}-apple-macosx13.0', '-module-cache-path', str(ROOT / '.tools/swift-cache'), '-O',
