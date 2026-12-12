@@ -50,7 +50,7 @@ if (-not $taskSourceDocs) { throw 'Aucun document utilisateur trouvé dans docs/
 Copy-Item $taskSourceDocs.FullName $taskAppDocs
 
 & $taskJpackage --type app-image --name DJLink --input $taskInput --main-jar djlink-1.0.0.jar --main-class local.djlink.WindowsLauncher --runtime-image $taskRuntime --dest $taskImageRoot --app-version 1.0.0 --vendor DJLink --icon (Join-Path $PSScriptRoot 'assets/DJLink.ico')
-if ($LASTEXITCODE -ne 0) { throw 'La création de l’image applicative Windows a échoué.' }
+if ($LASTEXITCODE -ne 0) { throw "La création de l'image applicative Windows a échoué." }
 
 $taskRequiredFiles = @(
     (Join-Path $taskApp 'DJLink.exe'),
@@ -70,10 +70,10 @@ foreach ($taskDoc in $taskSourceDocs) {
 }
 
 Compress-Archive -Path $taskApp -DestinationPath $taskArchive -CompressionLevel Optimal
-if (-not (Test-Path $taskArchive -PathType Leaf)) { throw 'Le ZIP Windows n’a pas été créé.' }
+if (-not (Test-Path $taskArchive -PathType Leaf)) { throw "Le ZIP Windows n'a pas été créé." }
 $taskHash = (Get-FileHash -Algorithm SHA256 $taskArchive).Hash.ToLowerInvariant()
 Set-Content -Path $taskChecksum -Value ($taskHash + '  DJLink-Windows-beta4.zip') -Encoding ascii -NoNewline
-if (-not (Test-Path $taskChecksum -PathType Leaf)) { throw 'Le fichier SHA256 n’a pas été créé.' }
+if (-not (Test-Path $taskChecksum -PathType Leaf)) { throw "Le fichier SHA256 n'a pas été créé." }
 
 Write-Host "Image Windows : $taskApp"
 Write-Host "Archive bêta 4 : $taskArchive"
