@@ -60,6 +60,9 @@
     Object.assign(longTrack.decks[0],{title:'Long track title • Extended Club Remix — Live version'.repeat(4),
       artist:'Artist featuring another artist '.repeat(5),bpm:199.97,pitch:-11.45,key:'12A'});
     render(longTrack);
+    // Reproduce a classic desktop scrollbar even on overlay-scrollbar systems.
+    if (innerWidth === 940 && document.documentElement.clientWidth === innerWidth)
+      document.body.style.marginRight = '17px';
     if (innerWidth === 1366) document.documentElement.style.setProperty('--numeric','monospace');
     const wave = el('wave-1');
     const gridHeight = wave.clientHeight;
