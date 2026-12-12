@@ -1,1 +1,23 @@
-{"0": "Moteur PRO DJ LINK", "1": "Construction et intégrations lumière", "2": "Lanceurs, caches et contrôles", "3": "Dépendances Java et lancement", "4": "Cycle de vie macOS", "5": "Simulateur HTTP des tests", "6": "Régressions du moteur", "7": "API, diagnostic et lissage", "8": "Interface et rendu waves", "9": "Ordonnancement MIDI Clock", "10": "Identité visuelle"}
+{
+  "0": "DjLink",
+  "1": "assemble-windows-beta4-test.py",
+  "2": "wave-check.js",
+  "3": "DjLink.java",
+  "4": "AppDelegate",
+  "5": "Exchange",
+  "6": "RegressionCheck",
+  "7": "DeckMotion",
+  "8": "app.js",
+  "9": "DJ Link",
+  "10": "Equalizer motif: four cyan bars on a dark rounded square",
+  "11": ".main",
+  "12": "ReplayExport.java",
+  "13": "simulation-check.js",
+  "14": "LinuxLauncher.java",
+  "15": "WavePalette",
+  "16": "build-linux.sh",
+  "17": "Override",
+  "18": "DJLink.png · icône source",
+  "19": "wave-renderer.js",
+  "20": "browser-fixture.js"
+}

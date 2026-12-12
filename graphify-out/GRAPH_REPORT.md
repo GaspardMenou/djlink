@@ -1,122 +1,133 @@
-# Graph Report - DJlink  (2026-10-15)
+# Graph Report - DJlink  (2026-12-12)
 
 ## Corpus Check
-- 22 files · ~89,149 words
+- 34 files · ~105,973 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 2, .command 1, .icns 1)
 
 ## Summary
-- 315 nodes · 612 edges · 11 communities (5 shown, 6 thin omitted)
-- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 73 edges (avg confidence: 0.84)
-- Token cost: non mesuré pour les agents de cette session. Extraction AST locale ; aucun appel API externe.
+- 468 nodes · 922 edges · 21 communities (11 shown, 10 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 102 edges (avg confidence: 0.84)
+- Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `f63283c6`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Moteur PRO DJ LINK
-- Construction et intégrations lumière
-- Lanceurs, caches et contrôles
-- Dépendances Java et lancement
-- Cycle de vie macOS
-- Simulateur HTTP des tests
-- Régressions du moteur
-- API, diagnostic et lissage
-- Interface et rendu waves
-- Ordonnancement MIDI Clock
-- Identité visuelle
+- DjLink
+- assemble-windows-beta4-test.py
+- wave-check.js
+- DjLink.java
+- AppDelegate
+- Exchange
+- RegressionCheck
+- DeckMotion
+- app.js
+- DJ Link
+- Equalizer motif: four cyan bars on a dark rounded square
+- .main
+- ReplayExport.java
+- simulation-check.js
+- LinuxLauncher.java
+- WavePalette
+- build-linux.sh
+- DJLink.png · icône source
+- wave-renderer.js
 
 ## God Nodes (most connected - your core abstractions)
-1. `DjLink` - 61 edges
-2. `DJ Link` - 29 edges
+1. `DjLink` - 68 edges
+2. `RegressionCheck` - 24 edges
 3. `Exchange` - 23 edges
 4. `AppDelegate` - 15 edges
-5. `RegressionCheck` - 15 edges
-6. `NetworkStats` - 10 edges
-7. `CdjStatus` - 9 edges
-8. `render()` - 8 edges
-9. `LoopWindow` - 7 edges
-10. `DeckMotion` - 7 edges
+5. `ReplayExport` - 14 edges
+6. `DeckStatusSelection` - 13 edges
+7. `DJ Link` - 13 edges
+8. `CdjStatus` - 12 edges
+9. `render()` - 12 edges
+10. `NetworkStats` - 11 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `DeckMotion` --implements--> `Lissage Direct / Normal / Fort`  [INFERRED]
-  src/main/resources/web/motion.js → README.md
-- `DJLink.icns et DJLink.ico` --references--> `Lanceur macOS · DJ Link.app`  [INFERRED]
-  assets/icon-prompt.txt → README.md
-- `DJLink.icns et DJLink.ico` --references--> `Lanceur Windows · DJLink.exe`  [INFERRED]
-  assets/icon-prompt.txt → README.md
-- `Panneau Régie lumière` --references--> `MIDI Clock · 24 ticks par beat`  [EXTRACTED]
-  src/main/resources/web/index.html → README.md
-- `Panneau Régie lumière` --references--> `Note MIDI par beat`  [EXTRACTED]
-  src/main/resources/web/index.html → README.md
+- `DjLink` --references--> `DeckStatusSelection`  [EXTRACTED]
+  src/main/java/local/djlink/DjLink.java → src/main/java/local/djlink/DeckStatusSelection.java
+- `DjLink` --references--> `CdjStatus`  [EXTRACTED]
+  src/main/java/local/djlink/DjLink.java → src/main/java/local/djlink/ReplayExport.java
+- `DjLink` --references--> `Receiver`  [EXTRACTED]
+  src/main/java/local/djlink/DjLink.java → src/test/java/local/djlink/RegressionCheck.java
+- `ClockSchedule` --references--> `OutputSource`  [EXTRACTED]
+  src/main/java/local/djlink/ClockSchedule.java → src/main/java/local/djlink/DjLink.java
+- `DjLink` --references--> `Beat`  [EXTRACTED]
+  src/main/java/local/djlink/DjLink.java → src/main/java/local/djlink/ReplayExport.java
 
 ## Import Cycles
 - None detected.
 
-## Hyperedges (group relationships)
-- **Tempo du deck master vers les sorties lumière** — readme_deck_state, readme_midi_clock, readme_midi_note_per_beat, readme_osc [EXTRACTED 1.00]
+## Communities (21 total, 10 thin omitted)
 
-## Communities (11 total, 6 thin omitted)
-
-### Community 0 - "Moteur PRO DJ LINK"
+### Community 0 - "DjLink"
 Cohesion: 0.09
-Nodes (9): CachedWave, DjLink, LoopWindow, NetworkStats, OutputSource, Settings, WaveRetry, Beat (+1 more)
+Nodes (7): ClockSchedule, CachedWave, DjLink, OutputSource, Settings, WaveRetry, Beat
 
-### Community 1 - "Construction et intégrations lumière"
+### Community 1 - "assemble-windows-beta4-test.py"
+Cohesion: 0.11
+Nodes (7): build(), fetch(), check_jar(), check_zip_member(), main(), sha256(), verify_base()
+
+### Community 2 - "wave-check.js"
 Cohesion: 0.06
-Nodes (24): build(), fetch(), check.sh script, Daslight 5, État des decks et tempo master, DJ Link, Eclipse Public License 2.0, grandMA2 · Speed Master 1 (+16 more)
+Nodes (24): Windows app · GitHub Actions, check.sh script, dir, fs, os, path, {pathToFileURL}, {spawnSync} (+16 more)
 
-### Community 2 - "Lanceurs, caches et contrôles"
-Cohesion: 0.06
-Nodes (27): Windows app · GitHub Actions, AppKit, DJLink.png · icône source, DJLink.icns et DJLink.ico, Runtime Java embarqué · JDK 17+ à la compilation, Lanceur macOS · DJ Link.app, Microsoft Edge · fenêtre dédiée, WebKit natif (+19 more)
+### Community 4 - "AppDelegate"
+Cohesion: 0.09
+Nodes (3): AppKit, AppDelegate, WebKit
 
-### Community 7 - "API, diagnostic et lissage"
+### Community 6 - "RegressionCheck"
+Cohesion: 0.12
+Nodes (8): CdjStatus, RegressionCheck, CdjStatus, Beat, Receiver, Receiver, CdjStatus, TestMidiReceiver
+
+### Community 7 - "DeckMotion"
+Cohesion: 0.20
+Nodes (5): Panneau Régie lumière, Interface web · régie live quatre decks, Panneau Diagnostic PRO DJ LINK, DeckMotion, WaveCache
+
+### Community 8 - "app.js"
 Cohesion: 0.14
-Nodes (9): Catalogue dbserver du lecteur, API HTTP · port 8080, Logs JSONL locaux · rétention de 30 jours, Diagnostics PRO DJ LINK par deck, Capture locale · POST /api/capture, sourceGeneration, Interface web · régie live quatre decks, Panneau Diagnostic PRO DJ LINK (+1 more)
+Nodes (25): animateWaves(), bpm(), colors, esc(), formatTime(), hint(), loadWave(), loopLabel() (+17 more)
 
-### Community 8 - "Interface et rendu waves"
-Cohesion: 0.19
-Nodes (18): animateWaves(), bpm(), colors, drawWave(), esc(), formatTime(), hint(), loadWave() (+10 more)
+### Community 9 - "DJ Link"
+Cohesion: 0.05
+Nodes (36): Assemblage de préparation sur Mac, Build Windows natif, Préparer la bêta 4 Windows, Affectation, fraîcheur et présentation, Analyse passive pendant le mix du 27 novembre, Capture Ethernet directe sur le Mac, Données du mixeur XDJ-AZ dans DJLink, Essais sur matériel nécessaires (+28 more)
+
+### Community 11 - ".main"
+Cohesion: 0.11
+Nodes (4): DeckStatusSelection, LoopWindow, NetworkStats, SelfCheck
+
+### Community 12 - "ReplayExport.java"
+Cohesion: 0.10
+Nodes (5): Frame, Packet, PacketKey, Recording, ReplayExport
+
+### Community 13 - "simulation-check.js"
+Cohesion: 0.10
+Nodes (10): RecordedSession, SessionPlayer, DjSimulation, assert, DjSimulation, frames, initial, RecordedSession (+2 more)
 
 ## Knowledge Gaps
-- **18 isolated node(s):** `AppKit`, `WebKit`, `PRO DJ LINK`, `Daslight 5`, `grandMA2 · Speed Master 1` (+13 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 100 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **9 isolated node(s):** `PATH`, `AppKit`, `WebKit`, `Panneau Régie lumière`, `Equalizer motif: four cyan bars on a dark rounded square` (+4 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 175 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `DJ Link` connect `Construction et intégrations lumière` to `Lanceurs, caches et contrôles`, `API, diagnostic et lissage`?**
-  _High betweenness centrality (0.340) - this node is a cross-community bridge._
-- **What connects `AppKit`, `WebKit`, `PRO DJ LINK` to the rest of the system?**
-  _18 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Moteur PRO DJ LINK` be split into smaller, more focused modules?**
-  _Cohesion score 0.08704557091653865 - nodes in this community are weakly interconnected._
-- **Why does `Windows app · GitHub Actions` connect `Lanceurs, caches et contrôles` to `Interface et rendu waves`, `Moteur PRO DJ LINK`?**
-  _High betweenness centrality (0.245) - this node is a cross-community bridge._
-- **Should `Construction et intégrations lumière` be split into smaller, more focused modules?**
-  _Cohesion score 0.058673469387755105 - nodes in this community are weakly interconnected._
-- **Why does `DjLink` connect `Moteur PRO DJ LINK` to `Ordonnancement MIDI Clock`, `Dépendances Java et lancement`, `Régressions du moteur`, `API, diagnostic et lissage`?**
-  _High betweenness centrality (0.232) - this node is a cross-community bridge._
-- **Should `Lanceurs, caches et contrôles` be split into smaller, more focused modules?**
-  _Cohesion score 0.059379217273954114 - nodes in this community are weakly interconnected._
-
-## Lecture du projet
-
-- Entrées desktop : `macos/DJLink.swift` (WebKit) et `src/main/java/local/djlink/WindowsLauncher.java` (Edge) démarrent ou réutilisent le moteur local.
-- Acquisition et état : `src/main/java/local/djlink/DjLink.java` concentre la découverte XDJ-AZ, les statuts et beats PRO DJ LINK, les métadonnées et les caches de waves.
-- Monitoring : le moteur expose son API HTTP sur le port 8080 ; `src/main/resources/web/app.js`, `motion.js` et `waves.js` affichent les quatre decks.
-- Lumière : les états alimentent MIDI Clock, notes MIDI et OSC. `ClockSchedule.java` règle la cadence des ticks MIDI.
-- Diagnostic : compteurs réseau, captures locales et journaux JSONL ; vérifications Java/JavaScript dans `src/test/`.
-- Construction : `build.py`, `build-app.py`, `build-windows.ps1` et `.github/workflows/windows.yml` préparent les dépendances, runtimes et applications.
-
-Flux principal : lanceur → moteur DjLink → Beat Link / XDJ-AZ → états et caches → API HTTP → interface ; les mêmes états alimentent MIDI/OSC et le diagnostic.
-
-## Couverture et limites
-
-- Carte statique : les liens issus des documents sont distingués des inférences. Les groupes sont calculés automatiquement et ne constituent pas des frontières de modules. Les contrôles de cette session portent sur la carte ; l'application et le matériel n'ont pas été exécutés.
-- `target/`, `.tools/`, `data/` et les caches sont exclus. Les cinq correctifs Beat Link générés par `build.py` sont décrits par `THIRD_PARTY.md`, sans analyse AST du code généré.
-- L'extracteur PowerShell n'a produit aucun symbole pour `build-windows.ps1` ; le fichier reste présent comme nœud. CSS, licences sans extension, icônes ICNS/ICO et lanceur `.command` ne sont pas analysés directement.
-- Diagnostic de l'extraction brute : 60 relations avec cible absente de la liste brute des nœuds, 4 auto-relations et 36 relations fusionnées par la représentation simple du graphe. Le constructeur peut résoudre les identifiants et créer des références externes ; ces chiffres ne signifient pas que le JSON final contient des liens cassés. Détail dans `GRAPH_HEALTH.txt` et `graph-health.json`.
-- Les 36 relations fusionnées perdent des détails de relation ou de localisation. Consulter les sources avant une décision de modification.
-- Les tokens des agents ne sont pas exposés par l'outil de délégation. Les zéros techniques dans les caches ne sont pas une mesure de consommation.
-
-- Contrôle du JSON final : 315 identifiants uniques, 612 relations dont toutes les extrémités existent, 11 groupes nommés ; 4 auto-relations conservées. Certaines peuvent être des artefacts de résolution de noms.
-- HTML généré et données embarquées vérifiés statiquement. Le rendu navigateur n’a pas été vérifié : l’environnement interdit l’accès automatisé aux URL `file:`. Le fichier peut être ouvert manuellement dans un navigateur ; le visualiseur charge vis-network depuis unpkg.com.
+- **Why does `Windows app · GitHub Actions` connect `wave-check.js` to `app.js`, `.main`?**
+  _High betweenness centrality (0.333) - this node is a cross-community bridge._
+- **What connects `PATH`, `AppKit`, `WebKit` to the rest of the system?**
+  _9 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `DjLink` be split into smaller, more focused modules?**
+  _Cohesion score 0.08925979680696662 - nodes in this community are weakly interconnected._
+- **Why does `DjLink` connect `DjLink` to `.main`, `DjLink.java`, `ReplayExport.java`, `RegressionCheck`?**
+  _High betweenness centrality (0.192) - this node is a cross-community bridge._
+- **Should `assemble-windows-beta4-test.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.11092436974789915 - nodes in this community are weakly interconnected._
+- **Why does `check.sh script` connect `wave-check.js` to `assemble-windows-beta4-test.py`, `simulation-check.js`?**
+  _High betweenness centrality (0.149) - this node is a cross-community bridge._
+- **Should `wave-check.js` be split into smaller, more focused modules?**
+  _Cohesion score 0.06156156156156156 - nodes in this community are weakly interconnected._

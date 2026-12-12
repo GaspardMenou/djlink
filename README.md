@@ -2,7 +2,20 @@
 
 Application pour suivre un **XDJ-AZ en mode quatre decks** sur Ethernet et envoyer son tempo à une régie lumière. Détection automatique, titres et artistes, waves couleur, position de lecture, pitch, master, sync, boucles et cues lorsqu’ils sont transmis.
 
-## Régie bêta 4 en préparation
+## Installer la bêta 4 depuis GitHub Actions
+
+Connecte-toi à GitHub, ouvre le dernier lancement réussi correspondant à ton système et télécharge l’artefact dans **Artifacts**. Extrais d’abord le ZIP fourni par GitHub. L’archive qu’il contient embarque Java et s’accompagne de son empreinte SHA-256. Les artefacts restent disponibles 14 jours.
+
+| Système | Workflow et artefact | Démarrage |
+| --- | --- | --- |
+| Windows x64 | [Windows app](https://github.com/GaspardMenou/djlink/actions/workflows/windows.yml) · `DJLink-Windows-beta4` | Décompresse le ZIP intérieur et lance `DJLink/DJLink.exe` avec Edge installé. |
+| Mac Apple Silicon | [macOS and Linux apps](https://github.com/GaspardMenou/djlink/actions/workflows/desktop.yml) · `DJLink-macOS-arm64-beta4` | Décompresse le ZIP intérieur puis glisse **DJ Link.app** dans Applications. |
+| Mac Intel | [macOS and Linux apps](https://github.com/GaspardMenou/djlink/actions/workflows/desktop.yml) · `DJLink-macOS-x86_64-beta4` | Même procédure sur Mac Intel. |
+| Linux x86_64 | [macOS and Linux apps](https://github.com/GaspardMenou/djlink/actions/workflows/desktop.yml) · `DJLink-Linux-x86_64-beta4` | Extrais le fichier `.tar.gz` puis lance `./DJLink/bin/DJLink`. |
+
+Sur Mac, la signature locale ne comporte ni certificat Developer ID ni notarisation Apple. macOS peut bloquer cette version de test. Vérifie la provenance et l’empreinte de l’archive avant installation. Chaque paquet cible une seule architecture.
+
+## Régie bêta 4
 
 **Grille** place les quatre decks en carré à partir de 940 px de largeur. **Bandes** permet de comparer les morceaux sur toute la largeur. L’interface garde le choix en mémoire et adapte la hauteur des waves à la fenêtre et aux decks affichés. Une fenêtre plus étroite passe sur une colonne. Les boutons 1 à 4 masquent ou réaffichent chaque deck. Les decks vides sont réduits au démarrage.
 
@@ -14,7 +27,7 @@ Le voyant rouge **ON AIR** suit le routage signalé par le lecteur. **OFF AIR** 
 
 Le bouton **Mixer** ajoute une rangée sous chaque forme d’onde pour le niveau, les positions HI/MID/LOW, Sound Color FX et Beat FX. Avec la source Ethernet actuelle, ces valeurs et le niveau audio master sont indisponibles. Le badge **Master** identifie le deck qui donne le tempo. **Mixer → Démo** affiche des exemples fictifs en lecture seule dans cette fenêtre, même sans XDJ-AZ. Les formes d’onde et les sorties MIDI/OSC continuent de suivre le moteur live. Fermer le Mixer désactive la démo. Les sources envisageables et les essais nécessaires sont détaillés dans l’[étude du mixeur XDJ-AZ](docs/etude-mixeur-xdj-az.md).
 
-## Télécharger pour Windows 11
+## Version publiée pour Windows 11
 
 **[Télécharger DJLink-Windows.zip — bêta 3](https://github.com/GaspardMenou/djlink/releases/download/v1.0.0-beta.3/DJLink-Windows.zip)**
 
@@ -22,14 +35,16 @@ Le tag de la bêta 3 précède les correctifs de cadence MIDI et de chargement d
 
 Extrais **tout le ZIP**, ouvre le dossier **DJLink** puis lance **DJLink.exe**. L’exécutable est dans l’archive des [Releases](https://github.com/GaspardMenou/djlink/releases/tag/v1.0.0-beta.3), pas dans les fichiers source du dépôt. Conserve les sous-dossiers à côté de l’EXE : ils contiennent Java et les ressources nécessaires.
 
-## Démarrer
+## Construire sur Mac
 
-Pour construire : macOS, outils de ligne de commande Xcode (`swiftc`), JDK 17 ou supérieur (`javac`, `jlink`), Python 3. Les dépendances Java proviennent de Maven Central ; aucun framework web à installer.
+Pour construire : macOS, outils Xcode avec Swift 6.2 ou ultérieur, JDK 17 ou supérieur (`javac`, `jlink`), Python 3. Les dépendances Java proviennent de Maven Central ; aucun framework web à installer.
 
 ```sh
 python3 build-app.py
 open 'target/DJ Link.app'
 ```
+
+Pour créer aussi un ZIP avec contrôle de la signature locale, de l’architecture et du runtime après extraction, utilise `python3 build-app.py --archive`.
 
 On peut ensuite ouvrir directement **DJ Link.app**, ou utiliser **Lancer DJ Link.command**. L’app contient son runtime Java et ne nécessite plus le JDK pour fonctionner. La construction produit une app pour l’architecture du Mac qui la compile. Il s’agit d’une app locale, sans signature Developer ID ni notarisation.
 
@@ -46,9 +61,23 @@ python3 build.py
 java -Dorg.slf4j.simpleLogger.defaultLogLevel=warn -jar target/djlink-1.0.0.jar
 ```
 
+## Linux
+
+Depuis le dossier contenant l’archive Linux téléchargée, vérifie et décompresse le paquet.
+
+```sh
+sha256sum -c DJLink-Linux-x86_64-beta4.tar.gz.sha256
+tar -xzf DJLink-Linux-x86_64-beta4.tar.gz
+./DJLink/bin/DJLink
+```
+
+Le lanceur ouvre le navigateur par défaut via `xdg-open`. Si nécessaire, ouvre **http://127.0.0.1:8080/**. Fermer l’onglet laisse tourner le moteur. Utilise **Ctrl+C** dans le terminal qui l’a lancé pour l’arrêter. Les journaux vont dans `${XDG_STATE_HOME:-$HOME/.local/state}/djlink/logs`.
+
+L’option `--no-browser` démarre le moteur seul. `--check` vérifie la page et l’API sur une adresse locale temporaire sans activer la découverte PRO DJ LINK. Pour reconstruire le paquet sur Linux x86_64, exécute `./build-linux.sh` avec un JDK 17+ comprenant `jlink` et `jpackage`, Python 3, Bash, GNU tar et les outils GNU usuels. La CI utilise Ubuntu 22.04.
+
 ## Windows
 
-Le moteur Java et l’interface sont communs aux deux plateformes. Le lanceur Windows ouvre une fenêtre d’application Edge dédiée, avec son propre profil, sans barre d’adresse. Il ne ferme pas les autres fenêtres Edge. La version macOS utilise WebKit.
+Le moteur Java et l’interface sont communs aux trois plateformes. Le lanceur Windows ouvre une fenêtre d’application Edge dédiée, avec son propre profil, sans barre d’adresse. Il ne ferme pas les autres fenêtres Edge. La version macOS utilise WebKit.
 
 Pour le **PC de régie Windows 11 x64**, télécharge [DJLink-Windows.zip](https://github.com/GaspardMenou/djlink/releases/download/v1.0.0-beta.3/DJLink-Windows.zip), extrais toute l’archive dans un dossier local puis lance **DJLink\DJLink.exe**. Java est inclus : aucun JDK ni Python à installer. Microsoft Edge doit être présent. Branche le PC sur le même switch que le XDJ-AZ et autorise l’application sur le réseau privé si le pare-feu le demande. Ferme les autres moniteurs PRO DJ LINK qui occupent les ports 50000–50002.
 
@@ -60,7 +89,7 @@ Pour compiler toi-même sur **Windows 10/11**, installe Python 3 et un JDK 17+ a
 
 Chaque compilation crée un dossier `target/beta4-windows-<identifiant>/` contenant l’image, **DJLink-Windows-beta4.zip** et son empreinte SHA-256. Garde tout le dossier DJLink : l’EXE dépend de son runtime et de ses ressources, déjà intégrés. Il ne nécessite ni Python ni JDK sur le PC destinataire. Les logs sont dans `%LOCALAPPDATA%\DJLink\logs`.
 
-Voir la [procédure de préparation Windows](docs/beta-4-windows.md). Le workflow **Windows app** construit aussi l’archive Windows et exécute les vérifications Java/JavaScript dans GitHub Actions. Le résultat est disponible dans ses artefacts. La dernière validation Windows x64 consignée concernait le commit `64ffacc`. Cette bêta 4 reste à compiler et à tester sur Windows. **Le lancement Edge, le MIDI Windows et l’accès au lecteur restent à valider sur le PC de régie.** Pour les sorties MIDI, choisis un port de l’interface ou un bus virtuel existant ; le pilote IAC est spécifique à macOS. Le pare-feu doit autoriser DJ Link sur le réseau local privé.
+Voir la [procédure de préparation Windows](docs/beta-4-windows.md). Le workflow **Windows app** construit aussi l’archive Windows et exécute les vérifications Java/JavaScript dans GitHub Actions. Le résultat est disponible dans ses artefacts. La [CI Windows du 12 décembre 2026](https://github.com/GaspardMenou/djlink/actions/runs/49025579105) a vérifié la construction du paquet bêta 4, son empreinte et les tests automatisés sous Edge. **Le lancement Edge, le MIDI Windows et l’accès au lecteur restent à valider sur le PC de régie.** Pour les sorties MIDI, choisis un port de l’interface ou un bus virtuel existant ; le pilote IAC est spécifique à macOS. Le pare-feu doit autoriser DJ Link sur le réseau local privé.
 
 ## Lumière
 

@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
 """Build a macOS app with WebKit, the network engine and its Java runtime."""
 from pathlib import Path
+import argparse
+import hashlib
+import os
 import plistlib
 import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--archive', action='store_true', help='Create and verify a portable macOS ZIP')
+args = parser.parse_args()
 ROOT = Path(__file__).resolve().parent
 subprocess.run([sys.executable, str(ROOT / 'build.py')], check=True)
 APP = ROOT / 'target/DJ Link.app/Contents'
 (APP / 'MacOS').mkdir(parents=True, exist_ok=True)
 resources = APP / 'Resources'
 resources.mkdir(exist_ok=True)
-java_home = Path(subprocess.check_output(['/usr/libexec/java_home'], text=True).strip())
+java_home = Path(os.environ.get('JAVA_HOME') or subprocess.check_output(['/usr/libexec/java_home'], text=True).strip())
 runtime = resources / 'runtime'
 if not runtime.exists():
     subprocess.run([str(java_home / 'bin/jlink'), '--add-modules',
@@ -39,3 +46,29 @@ with (APP / 'Info.plist').open('wb') as out:
                   'NSLocalNetworkUsageDescription':'Détecter le XDJ-AZ et recevoir les états PRO DJ LINK sur le réseau local.',
                   'NSAppTransportSecurity':{'NSAllowsLocalNetworking':True}}, out)
 print('Application prête :', APP.parent)
+
+if args.archive:
+    arch = platform.machine()
+    archive = ROOT / 'target' / f'DJLink-macOS-{arch}-beta4.zip'
+    # Sign a clean copy. Finder metadata on a local .app can invalidate codesign.
+    with tempfile.TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        packaged = work / archive.name
+        staged = work / APP.parent.name
+        subprocess.run(['ditto', '--norsrc', '--noextattr', '--noacl', str(APP.parent), str(staged)], check=True)
+        subprocess.run(['codesign', '--force', '--sign', '-', str(staged)], check=True)
+        subprocess.run(['ditto', '-c', '-k', '--keepParent', str(staged), str(packaged)], check=True)
+        subprocess.run(['ditto', '-x', '-k', str(packaged), str(work / 'verify')], check=True)
+        extracted = work / 'verify' / APP.parent.name
+        subprocess.run(['codesign', '--verify', '--strict', str(extracted)], check=True)
+        contents = extracted / 'Contents'
+        java = contents / 'Resources/runtime/bin/java'
+        for binary in (contents / 'MacOS/DJLink', java):
+            subprocess.run(['lipo', '-verify_arch', arch, str(binary)], check=True)
+        subprocess.run([str(java), '-version'], check=True)
+        if (contents / 'Resources/djlink.jar').read_bytes() != (ROOT / 'target/djlink-1.0.0.jar').read_bytes():
+            raise RuntimeError('Le moteur extrait du ZIP diffère du JAR compilé.')
+        shutil.move(packaged, archive)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    archive.with_suffix('.zip.sha256').write_text(f'{digest}  {archive.name}\n', encoding='ascii')
+    print('Archive vérifiée :', archive)

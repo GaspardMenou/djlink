@@ -6,28 +6,28 @@
     "semantic_hash": "0355ec677694e919425ffa58cb777cbe"
   },
   "build-app.py": {
-    "mtime": 1791558304.228859,
-    "seen": 1792054558.4275599,
-    "ast_hash": "15e57e15ac9284aa83b77862469088dc",
-    "semantic_hash": "15e57e15ac9284aa83b77862469088dc"
+    "mtime": 1797109286.8442545,
+    "seen": 1797109347.971609,
+    "ast_hash": "3e4b2afa8980babc042560f168d89e3e",
+    "semantic_hash": ""
   },
   "build-windows.ps1": {
-    "mtime": 1791558304.2606752,
-    "seen": 1792054558.427563,
-    "ast_hash": "1136c3b41ad7c59102775b542da5a474",
-    "semantic_hash": "1136c3b41ad7c59102775b542da5a474"
+    "mtime": 1797108964.2373536,
+    "seen": 1797109347.971614,
+    "ast_hash": "276af7fb21c1f838f32eedab38eaead6",
+    "semantic_hash": ""
   },
   "build.py": {
-    "mtime": 1790975083.6397774,
-    "seen": 1792054558.4275641,
-    "ast_hash": "3e5aad6a3220af714ec8905afbff235c",
-    "semantic_hash": "3e5aad6a3220af714ec8905afbff235c"
+    "mtime": 1797108090.7528803,
+    "seen": 1797109347.971615,
+    "ast_hash": "c0ae3786d907ea78f5f788ff242a665b",
+    "semantic_hash": ""
   },
   "check.sh": {
-    "mtime": 1791552387.6131234,
-    "seen": 1792054558.427565,
-    "ast_hash": "2bf0e84556e6c17fc93747cecc7e0b16",
-    "semantic_hash": "2bf0e84556e6c17fc93747cecc7e0b16"
+    "mtime": 1797107925.6575096,
+    "seen": 1797109347.971616,
+    "ast_hash": "045106d742d7ac2424e431bd1136ed2a",
+    "semantic_hash": ""
   },
   "macos/DJLink.swift": {
     "mtime": 1791558304.2460382,
@@ -42,10 +42,10 @@
     "semantic_hash": "1df79e238bc03ab76972be2fe57de508"
   },
   "src/main/java/local/djlink/DjLink.java": {
-    "mtime": 1791557437.597541,
-    "seen": 1792054558.4275682,
-    "ast_hash": "e1862987703d5cda5fcf29ce9c8ba1c0",
-    "semantic_hash": "e1862987703d5cda5fcf29ce9c8ba1c0"
+    "mtime": 1797108227.689826,
+    "seen": 1797109347.9716249,
+    "ast_hash": "5320b121a66d494234b7b213146b14da",
+    "semantic_hash": ""
   },
   "src/main/java/local/djlink/WindowsLauncher.java": {
     "mtime": 1790970463.1787174,
@@ -54,16 +54,16 @@
     "semantic_hash": "8c240d9a990cc2d1cd97a461eb48ae29"
   },
   "src/main/resources/web/app.js": {
-    "mtime": 1791552081.2376328,
-    "seen": 1792054558.427569,
-    "ast_hash": "8fc152f40c7ca688e31dc69f6000dc91",
-    "semantic_hash": "8fc152f40c7ca688e31dc69f6000dc91"
+    "mtime": 1797108461.4389374,
+    "seen": 1797109347.9716291,
+    "ast_hash": "e940d0773ae7d4ced25dc9e496950dce",
+    "semantic_hash": ""
   },
   "src/main/resources/web/motion.js": {
-    "mtime": 1790971899.672183,
-    "seen": 1792054558.4275699,
-    "ast_hash": "dfcaeeda6db495876504af3cd48be85e",
-    "semantic_hash": "dfcaeeda6db495876504af3cd48be85e"
+    "mtime": 1797105883.8796725,
+    "seen": 1797109347.97163,
+    "ast_hash": "2eca72fd6f30433baa781d96dacaec5c",
+    "semantic_hash": ""
   },
   "src/main/resources/web/waves.js": {
     "mtime": 1791557437.597142,
@@ -72,10 +72,10 @@
     "semantic_hash": "b70760860c6539ef61e6de2e99111f52"
   },
   "src/test/java/local/djlink/RegressionCheck.java": {
-    "mtime": 1791557509.5475276,
-    "seen": 1792054558.427572,
-    "ast_hash": "509b3cefa2749cceec5c4413c64dda3f",
-    "semantic_hash": "509b3cefa2749cceec5c4413c64dda3f"
+    "mtime": 1797108227.6904123,
+    "seen": 1797109347.971638,
+    "ast_hash": "0070dca8e6701c5c2f231a8727ed9f55",
+    "semantic_hash": ""
   },
   "src/test/java/local/djlink/SelfCheck.java": {
     "mtime": 1791552387.6128848,
@@ -84,34 +84,34 @@
     "semantic_hash": "afa4ba7f4a157dec0f3d5f204f6295f2"
   },
   "src/test/motion-check.js": {
-    "mtime": 1790971899.6724577,
-    "seen": 1792054558.427574,
-    "ast_hash": "f2bd68419fc5ac47b9da42ee29f0f699",
-    "semantic_hash": "f2bd68419fc5ac47b9da42ee29f0f699"
+    "mtime": 1797105883.9000401,
+    "seen": 1797109347.97164,
+    "ast_hash": "d82611c00fa310af45ad3bfc7f320e3b",
+    "semantic_hash": ""
   },
   "src/test/wave-check.js": {
-    "mtime": 1791557257.525441,
-    "seen": 1792054558.427575,
-    "ast_hash": "5c1c7bf82eb61c5d19db7e67644eb1ea",
-    "semantic_hash": "5c1c7bf82eb61c5d19db7e67644eb1ea"
+    "mtime": 1797107925.6572678,
+    "seen": 1797109347.971642,
+    "ast_hash": "8d0d62966b0fef0fde012b9acd428f9f",
+    "semantic_hash": ""
   },
   ".github/workflows/windows.yml": {
-    "mtime": 1791552387.6133657,
-    "seen": 1792054558.427576,
-    "ast_hash": "b4ba433ee35aa2d2997bd348b5564296",
-    "semantic_hash": "b4ba433ee35aa2d2997bd348b5564296"
+    "mtime": 1797107921.3151193,
+    "seen": 1797109347.971644,
+    "ast_hash": "96a2fe979dbbf4ec82c4421d16edaea6",
+    "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1791557437.5980082,
-    "seen": 1792054558.427576,
-    "ast_hash": "de85cf5dd56cba765c1de3b87906e342",
-    "semantic_hash": "de85cf5dd56cba765c1de3b87906e342"
+    "mtime": 1797109345.9005737,
+    "seen": 1797109347.9716449,
+    "ast_hash": "851c65a66b93f81e65bee4a8f8aa7dc4",
+    "semantic_hash": ""
   },
   "THIRD_PARTY.md": {
-    "mtime": 1790975083.6408744,
-    "seen": 1792054558.427577,
-    "ast_hash": "be2cab9b438e7ccf62d8edc69eb54d03",
-    "semantic_hash": "be2cab9b438e7ccf62d8edc69eb54d03"
+    "mtime": 1797108551.9613302,
+    "seen": 1797109347.971646,
+    "ast_hash": "6ad706a9eb0160d9c04e5b533f706c98",
+    "semantic_hash": ""
   },
   "assets/icon-prompt.txt": {
     "mtime": 1791558708.6543264,
@@ -120,15 +120,117 @@
     "semantic_hash": "40579f9f4b210b73d0469e72ac7f2281"
   },
   "src/main/resources/web/index.html": {
-    "mtime": 1791552081.237929,
-    "seen": 1792054558.427579,
-    "ast_hash": "882b5cc800487e80e084a910ec8be772",
-    "semantic_hash": "882b5cc800487e80e084a910ec8be772"
+    "mtime": 1797108227.691601,
+    "seen": 1797109347.971651,
+    "ast_hash": "838d99f234c1128852e06b663b8a2c56",
+    "semantic_hash": ""
   },
   "assets/DJLink.png": {
     "mtime": 1791558664.2885296,
     "seen": 1792054558.4275799,
     "ast_hash": "a34bde67a50c84132ec14b4fe1b796f3",
     "semantic_hash": "a34bde67a50c84132ec14b4fe1b796f3"
+  },
+  "build-linux.sh": {
+    "mtime": 1797109247.9748874,
+    "seen": 1797109347.971612,
+    "ast_hash": "2c17a748222f6a582751a215d70f28a9",
+    "semantic_hash": ""
+  },
+  "scripts/assemble-windows-beta4-test.py": {
+    "mtime": 1797108653.6618333,
+    "seen": 1797109347.9716191,
+    "ast_hash": "db08bb636880d3056cd231b3f0669794",
+    "semantic_hash": ""
+  },
+  "scripts/build-demo.py": {
+    "mtime": 1797108461.6676607,
+    "seen": 1797109347.971621,
+    "ast_hash": "b1d13dd299cf2f0c15e6215afadac35e",
+    "semantic_hash": ""
+  },
+  "src/main/java/local/djlink/DeckStatusSelection.java": {
+    "mtime": 1797107516.8766952,
+    "seen": 1797109347.971624,
+    "ast_hash": "153e1b1932739dd3f8431e7c45d11188",
+    "semantic_hash": ""
+  },
+  "src/main/java/local/djlink/LinuxLauncher.java": {
+    "mtime": 1797109229.5867934,
+    "seen": 1797109347.9716249,
+    "ast_hash": "13583e8bf895718152b3fdb096ec8fb6",
+    "semantic_hash": ""
+  },
+  "src/main/java/local/djlink/ReplayExport.java": {
+    "mtime": 1797108052.826963,
+    "seen": 1797109347.971626,
+    "ast_hash": "e246cab09c443c957e14d0ed5632cc99",
+    "semantic_hash": ""
+  },
+  "src/main/resources/web/palette.js": {
+    "mtime": 1797107824.9347208,
+    "seen": 1797109347.971631,
+    "ast_hash": "cc08266221514fa5636888dc3ac41c84",
+    "semantic_hash": ""
+  },
+  "src/main/resources/web/player.js": {
+    "mtime": 1797108227.6920881,
+    "seen": 1797109347.9716322,
+    "ast_hash": "220f38ebe502ddb56297af42589a056f",
+    "semantic_hash": ""
+  },
+  "src/main/resources/web/simulation.js": {
+    "mtime": 1797108268.3837929,
+    "seen": 1797109347.971633,
+    "ast_hash": "ce57253ab433ddd13d2481188d1fce42",
+    "semantic_hash": ""
+  },
+  "src/main/resources/web/wave-renderer.js": {
+    "mtime": 1797107824.9526823,
+    "seen": 1797109347.971634,
+    "ast_hash": "b3da9b9d80a7a61fa684ef761ca5ee51",
+    "semantic_hash": ""
+  },
+  "src/test/browser-check.js": {
+    "mtime": 1797108461.439078,
+    "seen": 1797109347.971636,
+    "ast_hash": "d69de77509aafa4aa2024e58ba3efca8",
+    "semantic_hash": ""
+  },
+  "src/test/browser-fixture.js": {
+    "mtime": 1797109135.2329397,
+    "seen": 1797109347.971636,
+    "ast_hash": "fa3d9959901a7b1cf11c3d9dbad247a5",
+    "semantic_hash": ""
+  },
+  "src/test/simulation-check.js": {
+    "mtime": 1797108461.4430285,
+    "seen": 1797109347.971641,
+    "ast_hash": "c1705f9e61f79cc8c491539a83ae8cf1",
+    "semantic_hash": ""
+  },
+  ".github/workflows/desktop.yml": {
+    "mtime": 1797109268.3580701,
+    "seen": 1797109347.971643,
+    "ast_hash": "d9057c8cc47048829341bcd026538a7a",
+    "semantic_hash": ""
+  },
+  "docs/beta-4-windows.md": {
+    "mtime": 1797108653.8164356,
+    "seen": 1797109347.971648,
+    "ast_hash": "4000d2595563347cfc88de8e962bcd28",
+    "semantic_hash": ""
+  },
+  "docs/etude-mixeur-xdj-az.md": {
+    "mtime": 1795817680.257486,
+    "seen": 1797109347.971649,
+    "ast_hash": "806db42d6bf7012534ff7217d3284b1b",
+    "semantic_hash": ""
+  },
+  "docs/recette-regie.md": {
+    "mtime": 1797108653.816567,
+    "seen": 1797109347.9716501,
+    "ast_hash": "ab0fdb6ec4dc568ca917034d97a7886a",
+    "semantic_hash": ""
   }
 }
