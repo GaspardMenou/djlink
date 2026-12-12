@@ -2,18 +2,18 @@
 
 Application pour suivre un **XDJ-AZ en mode quatre decks** sur Ethernet et envoyer son tempo à une régie lumière. Détection automatique, titres et artistes, waves couleur, position de lecture, pitch, master, sync, boucles et cues lorsqu’ils sont transmis.
 
-## Installer la bêta 4 depuis GitHub Actions
+## Télécharger DJ Link 1.1.0 bêta 4
 
-Connecte-toi à GitHub, ouvre le dernier lancement réussi correspondant à ton système et télécharge l’artefact dans **Artifacts**. Extrais d’abord le ZIP fourni par GitHub. L’archive qu’il contient embarque Java et s’accompagne de son empreinte SHA-256. Les artefacts restent disponibles 14 jours.
+Choisis l’archive de ton système sur la [page de la version](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.4) ou utilise un lien direct ci-dessous. Java est inclus. Conserve le dossier complet après extraction.
 
-| Système | Workflow et artefact | Démarrage |
+| Système | Téléchargement | Démarrage |
 | --- | --- | --- |
-| Windows x64 | [Windows app](https://github.com/GaspardMenou/djlink/actions/workflows/windows.yml) · `DJLink-Windows-beta4` | Décompresse le ZIP intérieur et lance `DJLink/DJLink.exe` avec Edge installé. |
-| Mac Apple Silicon | [macOS and Linux apps](https://github.com/GaspardMenou/djlink/actions/workflows/desktop.yml) · `DJLink-macOS-arm64-beta4` | Décompresse le ZIP intérieur puis glisse **DJ Link.app** dans Applications. |
-| Mac Intel | [macOS and Linux apps](https://github.com/GaspardMenou/djlink/actions/workflows/desktop.yml) · `DJLink-macOS-x86_64-beta4` | Même procédure sur Mac Intel. |
-| Linux x86_64 | [macOS and Linux apps](https://github.com/GaspardMenou/djlink/actions/workflows/desktop.yml) · `DJLink-Linux-x86_64-beta4` | Extrais le fichier `.tar.gz` puis lance `./DJLink/bin/DJLink`. |
+| Windows 11 x64 | [ZIP Windows](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.4/DJLink-Windows-beta4.zip) | Lance `DJLink/DJLink.exe` avec Edge installé. |
+| Mac Apple Silicon | [ZIP Mac série M](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.4/DJLink-macOS-arm64-beta4.zip) | Glisse **DJ Link.app** dans Applications. |
+| Mac Intel | [ZIP Mac Intel](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.4/DJLink-macOS-x86_64-beta4.zip) | Glisse **DJ Link.app** dans Applications. |
+| Linux x86_64 | [Archive Linux](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.4/DJLink-Linux-x86_64-beta4.tar.gz) | Lance `./DJLink/bin/DJLink` depuis un terminal. |
 
-Sur Mac, la signature locale ne comporte ni certificat Developer ID ni notarisation Apple. macOS peut bloquer cette version de test. Vérifie la provenance et l’empreinte de l’archive avant installation. Chaque paquet cible une seule architecture.
+Les fichiers `.sha256` servent à vérifier les téléchargements. Sur Mac, la signature locale ne comporte ni certificat Developer ID ni notarisation Apple. macOS peut bloquer cette version de test. Vérifie la provenance et l’empreinte de l’archive avant installation.
 
 ## Régie bêta 4
 
@@ -26,14 +26,6 @@ Le voyant rouge **ON AIR** suit le routage signalé par le lecteur. **OFF AIR** 
 **Simulateur** lance une session de deux minutes avec quatre morceaux fictifs, des passages de master, des pauses et une boucle sur le deck 3 à 1 min 05. Utilise Pause ou le curseur pour examiner une transition. Cette page ne commande aucune sortie et ne coupe pas celles du moteur en direct. **Retour au direct** rouvre la régie. Pour obtenir une page autonome utilisable sans serveur, exécute `python3 scripts/build-demo.py` puis ouvre `target/DJ-Link-Simulateur.html`.
 
 Le bouton **Mixer** ajoute une rangée sous chaque forme d’onde pour le niveau, les positions HI/MID/LOW, Sound Color FX et Beat FX. Avec la source Ethernet actuelle, ces valeurs et le niveau audio master sont indisponibles. Le badge **Master** identifie le deck qui donne le tempo. **Mixer → Démo** affiche des exemples fictifs en lecture seule dans cette fenêtre, même sans XDJ-AZ. Les formes d’onde et les sorties MIDI/OSC continuent de suivre le moteur live. Fermer le Mixer désactive la démo. Les sources envisageables et les essais nécessaires sont détaillés dans l’[étude du mixeur XDJ-AZ](docs/etude-mixeur-xdj-az.md).
-
-## Version publiée pour Windows 11
-
-**[Télécharger DJLink-Windows.zip — bêta 3](https://github.com/GaspardMenou/djlink/releases/download/v1.0.0-beta.3/DJLink-Windows.zip)**
-
-Le tag de la bêta 3 précède les correctifs de cadence MIDI et de chargement des waves du 9 octobre 2026. Pour tester ces changements et le Mixer décrits ici, compile la version de travail avec les instructions [Windows](#windows).
-
-Extrais **tout le ZIP**, ouvre le dossier **DJLink** puis lance **DJLink.exe**. L’exécutable est dans l’archive des [Releases](https://github.com/GaspardMenou/djlink/releases/tag/v1.0.0-beta.3), pas dans les fichiers source du dépôt. Conserve les sous-dossiers à côté de l’EXE : ils contiennent Java et les ressources nécessaires.
 
 ## Construire sur Mac
 
@@ -58,12 +50,12 @@ Pour utiliser le moteur sans fenêtre macOS :
 
 ```sh
 python3 build.py
-java -Dorg.slf4j.simpleLogger.defaultLogLevel=warn -jar target/djlink-1.0.0.jar
+java -Dorg.slf4j.simpleLogger.defaultLogLevel=warn -jar target/djlink-1.1.0.jar
 ```
 
 ## Linux
 
-Depuis le dossier contenant l’archive Linux téléchargée, vérifie et décompresse le paquet.
+Télécharge aussi [l’empreinte SHA-256 Linux](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.4/DJLink-Linux-x86_64-beta4.tar.gz.sha256) dans le même dossier que l’archive. Vérifie puis décompresse le paquet.
 
 ```sh
 sha256sum -c DJLink-Linux-x86_64-beta4.tar.gz.sha256
@@ -79,7 +71,7 @@ L’option `--no-browser` démarre le moteur seul. `--check` vérifie la page et
 
 Le moteur Java et l’interface sont communs aux trois plateformes. Le lanceur Windows ouvre une fenêtre d’application Edge dédiée, avec son propre profil, sans barre d’adresse. Il ne ferme pas les autres fenêtres Edge. La version macOS utilise WebKit.
 
-Pour le **PC de régie Windows 11 x64**, télécharge [DJLink-Windows.zip](https://github.com/GaspardMenou/djlink/releases/download/v1.0.0-beta.3/DJLink-Windows.zip), extrais toute l’archive dans un dossier local puis lance **DJLink\DJLink.exe**. Java est inclus : aucun JDK ni Python à installer. Microsoft Edge doit être présent. Branche le PC sur le même switch que le XDJ-AZ et autorise l’application sur le réseau privé si le pare-feu le demande. Ferme les autres moniteurs PRO DJ LINK qui occupent les ports 50000–50002.
+Pour le **PC de régie Windows 11 x64**, télécharge [DJLink-Windows-beta4.zip](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.4/DJLink-Windows-beta4.zip), extrais toute l’archive dans un dossier local puis lance **DJLink\DJLink.exe**. Java est inclus : aucun JDK ni Python à installer. Microsoft Edge doit être présent. Branche le PC sur le même switch que le XDJ-AZ et autorise l’application sur le réseau privé si le pare-feu le demande. Ferme les autres moniteurs PRO DJ LINK qui occupent les ports 50000–50002.
 
 Pour compiler toi-même sur **Windows 10/11**, installe Python 3 et un JDK 17+ avec `javac`, `jlink` et `jpackage` dans PATH. Puis, dans PowerShell :
 
@@ -123,7 +115,7 @@ Sur le poste serveur, **Réseau → Boucles en direct** montre le format des sta
 Pour préparer une session depuis le journal du jour, avec un JDK 17+ et le JAR compilé, adapte le chemin du fichier et choisis un nom de sortie libre. Un fichier de sortie existant est remplacé.
 
 ```sh
-java -cp target/djlink-1.0.0.jar local.djlink.ReplayExport chemin/vers/network-AAAA-MM-JJ.jsonl session.json
+java -cp target/djlink-1.1.0.jar local.djlink.ReplayExport chemin/vers/network-AAAA-MM-JJ.jsonl session.json
 ```
 
 **Simulateur → Ouvrir une session** relit ensuite le JSON local. Par défaut, la dernière capture est choisie. Un numéro à partir de 1 en dernier argument sélectionne une autre session. Deux groupes séparés de plus de cinq secondes sont traités séparément. La limite est de 32 Mio en entrée, quatre minutes par session et 16 Mio pour l’import dans l’interface. Les états sont échantillonnés toutes les 100 ms. La relecture préserve les positions disponibles, sans inventer titres ou waves absents du journal. Les identifiants de morceau peuvent subsister dans l’export.

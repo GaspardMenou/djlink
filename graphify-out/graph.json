@@ -7,17 +7,17 @@
   },
   "nodes": [
     {
-      "id": "src_main_java_local_djlink_clockschedule_clockschedule",
-      "label": "ClockSchedule",
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection",
+      "label": "DeckStatusSelection",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
       "community": 0,
       "community_name": "DjLink",
       "file_type": "code",
-      "norm_label": "clockschedule",
-      "source_file": "src/main/java/local/djlink/ClockSchedule.java",
-      "source_location": "L4"
+      "norm_label": "deckstatusselection",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L9"
     },
     {
       "id": "src_main_java_local_djlink_djlink_cachedwave",
@@ -44,6 +44,32 @@
       "norm_label": "djlink",
       "source_file": "src/main/java/local/djlink/DjLink.java",
       "source_location": "L25"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_loopwindow",
+      "label": "LoopWindow",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": "loopwindow",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L255"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_networkstats",
+      "label": "NetworkStats",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": "networkstats",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L120"
     },
     {
       "id": "src_main_java_local_djlink_djlink_outputsource",
@@ -98,52 +124,13 @@
       "source_location": "L166"
     },
     {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection",
-      "label": "DeckStatusSelection",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": "deckstatusselection",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L9"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_loopwindow",
-      "label": "LoopWindow",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": "loopwindow",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L255"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_networkstats",
-      "label": "NetworkStats",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": "networkstats",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L120"
-    },
-    {
       "id": "src_test_java_local_djlink_selfcheck_selfcheck",
       "label": "SelfCheck",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
+      "community": 0,
+      "community_name": "DjLink",
       "file_type": "code",
       "norm_label": "selfcheck",
       "source_file": "src/test/java/local/djlink/SelfCheck.java",
@@ -221,7 +208,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "community": 13,
-      "community_name": "simulation-check.js",
+      "community_name": "RecordedSession",
       "file_type": "code",
       "norm_label": "recordedsession",
       "source_file": "src/main/resources/web/player.js",
@@ -234,24 +221,11 @@
       "_callable_class": true,
       "_origin": "ast",
       "community": 13,
-      "community_name": "simulation-check.js",
+      "community_name": "RecordedSession",
       "file_type": "code",
       "norm_label": "sessionplayer",
       "source_file": "src/main/resources/web/player.js",
       "source_location": "L44"
-    },
-    {
-      "id": "src_main_resources_web_simulation_djsimulation",
-      "label": "DjSimulation",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "djsimulation",
-      "source_file": "src/main/resources/web/simulation.js",
-      "source_location": "L3"
     },
     {
       "id": "src_main_java_local_djlink_linuxlauncher_linuxlauncher",
@@ -278,6 +252,19 @@
       "norm_label": "wavepalette",
       "source_file": "src/main/resources/web/palette.js",
       "source_location": "L2"
+    },
+    {
+      "id": "src_main_resources_web_simulation_djsimulation",
+      "label": "DjSimulation",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "community": 23,
+      "community_name": "DjSimulation",
+      "file_type": "code",
+      "norm_label": "djsimulation",
+      "source_file": "src/main/resources/web/simulation.js",
+      "source_location": "L3"
     },
     {
       "id": "src_main_java_local_djlink_windowslauncher_windowslauncher",
@@ -317,6 +304,19 @@
       "norm_label": "exchange",
       "source_file": "src/test/java/local/djlink/RegressionCheck.java",
       "source_location": "L612"
+    },
+    {
+      "id": "src_main_java_local_djlink_clockschedule_clockschedule",
+      "label": "ClockSchedule",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "community": 6,
+      "community_name": "RegressionCheck",
+      "file_type": "code",
+      "norm_label": "clockschedule",
+      "source_file": "src/main/java/local/djlink/ClockSchedule.java",
+      "source_location": "L4"
     },
     {
       "id": "src_main_java_local_djlink_replayexport_replayexport_apply_object_cdjstatus_l159",
@@ -449,8 +449,116 @@
       "source_location": "L2"
     },
     {
-      "id": "src_main_java_local_djlink_clockschedule_clockschedule_due",
-      "label": ".due()",
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_accept",
+      "label": ".accept()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".accept()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L32"
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_announcesmaster",
+      "label": ".announcesMaster()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".announcesmaster()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L65"
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_cessiontarget",
+      "label": ".cessionTarget()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".cessiontarget()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L69"
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_clear",
+      "label": ".clear()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".clear()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L16"
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_deckstatusselection",
+      "label": ".DeckStatusSelection()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".deckstatusselection()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L14"
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_islighting",
+      "label": ".isLighting()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".islighting()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L21"
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_lightingactive",
+      "label": ".lightingActive()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".lightingactive()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L25"
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_masterdeck",
+      "label": ".masterDeck()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".masterdeck()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L74"
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_observemaster",
+      "label": ".observeMaster()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".observemaster()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L85"
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_resumestandard",
+      "label": ".resumeStandard()",
       "_callable": true,
       "_origin": "ast",
       "community": 0,
@@ -459,34 +567,86 @@
       "metadata": {
         "unresolved_calls": [
           {
-            "callee": "round",
-            "receiver_type": "Math",
+            "callee": "hasNext",
+            "receiver_type": "var",
             "lang": "java",
-            "line": "L12"
+            "line": "L50"
           },
           {
-            "callee": "abs",
-            "receiver_type": "Math",
+            "callee": "next",
+            "receiver_type": "var",
             "lang": "java",
-            "line": "L18"
+            "line": "L51"
+          },
+          {
+            "callee": "getValue",
+            "receiver_type": "var",
+            "lang": "java",
+            "line": "L52"
+          },
+          {
+            "callee": "getKey",
+            "receiver_type": "var",
+            "lang": "java",
+            "line": "L53"
+          },
+          {
+            "callee": "remove",
+            "receiver_type": "var",
+            "lang": "java",
+            "line": "L55"
           }
         ]
       },
-      "norm_label": ".due()",
-      "source_file": "src/main/java/local/djlink/ClockSchedule.java",
-      "source_location": "L11"
+      "norm_label": ".resumestandard()",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L47"
     },
     {
-      "id": "src_main_java_local_djlink_clockschedule_clockschedule_reset",
-      "label": ".reset()",
+      "id": "src_main_java_local_djlink_djlink_djlink_applystatus",
+      "label": ".applyStatus()",
       "_callable": true,
       "_origin": "ast",
       "community": 0,
       "community_name": "DjLink",
       "file_type": "code",
-      "norm_label": ".reset()",
-      "source_file": "src/main/java/local/djlink/ClockSchedule.java",
-      "source_location": "L9"
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "currentTimeMillis",
+            "receiver_type": "System",
+            "lang": "java",
+            "line": "L515"
+          },
+          {
+            "callee": "offer",
+            "receiver_type": "ArrayBlockingQueue",
+            "lang": "java",
+            "line": "L515"
+          },
+          {
+            "callee": "equals",
+            "receiver_type": "Objects",
+            "lang": "java",
+            "line": "L518"
+          },
+          {
+            "callee": "copyOf",
+            "receiver_type": "List",
+            "lang": "java",
+            "line": "L529"
+          },
+          {
+            "callee": "toString",
+            "receiver_type": "Objects",
+            "lang": "java",
+            "line": "L535"
+          }
+        ]
+      },
+      "norm_label": ".applystatus()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L506"
     },
     {
       "id": "src_main_java_local_djlink_djlink_djlink_beatinterval",
@@ -509,74 +669,6 @@
       "norm_label": ".beatinterval()",
       "source_file": "src/main/java/local/djlink/DjLink.java",
       "source_location": "L541"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_djlink_clockloop",
-      "label": ".clockLoop()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 0,
-      "community_name": "DjLink",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "currentThread",
-            "receiver_type": "Thread",
-            "lang": "java",
-            "line": "L760"
-          },
-          {
-            "callee": "getAsLong",
-            "receiver_type": "LongSupplier",
-            "lang": "java",
-            "line": "L761"
-          },
-          {
-            "callee": "parkNanos",
-            "receiver_type": "LockSupport",
-            "lang": "java",
-            "line": "L762"
-          },
-          {
-            "callee": "min",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L762"
-          },
-          {
-            "callee": "max",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L762"
-          }
-        ]
-      },
-      "norm_label": ".clockloop()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L758"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_djlink_clockstep",
-      "label": ".clockStep()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 0,
-      "community_name": "DjLink",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "equals",
-            "receiver_type": "Objects",
-            "lang": "java",
-            "line": "L742"
-          }
-        ]
-      },
-      "norm_label": ".clockstep()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L735"
     },
     {
       "id": "src_main_java_local_djlink_djlink_djlink_closemidi",
@@ -811,6 +903,88 @@
       "source_location": "L292"
     },
     {
+      "id": "src_main_java_local_djlink_djlink_djlink_diagnosticstick",
+      "label": ".diagnosticsTick()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "now",
+            "receiver_type": "LocalDate",
+            "lang": "java",
+            "line": "L196"
+          },
+          {
+            "callee": "getAsLong",
+            "receiver_type": "LongSupplier",
+            "lang": "java",
+            "line": "L196"
+          },
+          {
+            "callee": "createDirectories",
+            "receiver_type": "Files",
+            "lang": "java",
+            "line": "L216"
+          },
+          {
+            "callee": "drainTo",
+            "receiver_type": "ArrayBlockingQueue",
+            "lang": "java",
+            "line": "L223"
+          },
+          {
+            "callee": "of",
+            "receiver_type": "Map",
+            "lang": "java",
+            "line": "L225"
+          },
+          {
+            "callee": "currentTimeMillis",
+            "receiver_type": "System",
+            "lang": "java",
+            "line": "L227"
+          },
+          {
+            "callee": "exists",
+            "receiver_type": "Files",
+            "lang": "java",
+            "line": "L241"
+          },
+          {
+            "callee": "size",
+            "receiver_type": "Files",
+            "lang": "java",
+            "line": "L241"
+          },
+          {
+            "callee": "move",
+            "receiver_type": "Files",
+            "lang": "java",
+            "line": "L242"
+          },
+          {
+            "callee": "writeString",
+            "receiver_type": "Files",
+            "lang": "java",
+            "line": "L243"
+          },
+          {
+            "callee": "of",
+            "receiver_type": "List",
+            "lang": "java",
+            "line": "L247"
+          }
+        ]
+      },
+      "norm_label": ".diagnosticstick()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L195"
+    },
+    {
       "id": "src_main_java_local_djlink_djlink_djlink_discover",
       "label": ".discover()",
       "_callable": true,
@@ -877,6 +1051,28 @@
       "norm_label": ".djlink()",
       "source_file": "src/main/java/local/djlink/DjLink.java",
       "source_location": "L83"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_djlink_fresh",
+      "label": ".fresh()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "getTimestamp",
+            "receiver_type": "DeviceUpdate",
+            "lang": "java",
+            "line": "L96"
+          }
+        ]
+      },
+      "norm_label": ".fresh()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L95"
     },
     {
       "id": "src_main_java_local_djlink_djlink_djlink_http",
@@ -1409,6 +1605,46 @@
       "source_location": "L442"
     },
     {
+      "id": "src_main_java_local_djlink_djlink_djlink_prunelogs",
+      "label": ".pruneLogs()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "newDirectoryStream",
+            "receiver_type": "Files",
+            "lang": "java",
+            "line": "L200"
+          },
+          {
+            "callee": "isRegularFile",
+            "receiver_type": "Files",
+            "lang": "java",
+            "line": "L203"
+          },
+          {
+            "callee": "parse",
+            "receiver_type": "LocalDate",
+            "lang": "java",
+            "line": "L206"
+          },
+          {
+            "callee": "delete",
+            "receiver_type": "Files",
+            "lang": "java",
+            "line": "L208"
+          }
+        ]
+      },
+      "norm_label": ".prunelogs()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L199"
+    },
+    {
       "id": "src_main_java_local_djlink_djlink_djlink_reply",
       "label": ".reply()",
       "_callable": true,
@@ -1777,6 +2013,284 @@
       "source_location": "L281"
     },
     {
+      "id": "src_main_java_local_djlink_djlink_loopwindow_bounds",
+      "label": ".bounds()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "getTimeWithinTrack",
+            "receiver_type": "BeatGrid",
+            "lang": "java",
+            "line": "L277"
+          }
+        ]
+      },
+      "norm_label": ".bounds()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L275"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_loopwindow_observe",
+      "label": ".observe()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "max",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L271"
+          }
+        ]
+      },
+      "norm_label": ".observe()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L258"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_loopwindow_wholebars",
+      "label": ".wholeBars()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".wholebars()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L274"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_networkstats_changestatusformat",
+      "label": ".changeStatusFormat()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".changestatusformat()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L150"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_networkstats_observe",
+      "label": ".observe()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "max",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L130"
+          },
+          {
+            "callee": "round",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L132"
+          },
+          {
+            "callee": "abs",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L135"
+          }
+        ]
+      },
+      "norm_label": ".observe()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L126"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_networkstats_observebeat",
+      "label": ".observeBeat()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "max",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L154"
+          },
+          {
+            "callee": "round",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L157"
+          }
+        ]
+      },
+      "norm_label": ".observebeat()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L151"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_networkstats_pause",
+      "label": ".pause()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": ".pause()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L149"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_networkstats_snapshot",
+      "label": ".snapshot()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "round",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L165"
+          }
+        ]
+      },
+      "norm_label": ".snapshot()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L163"
+    },
+    {
+      "id": "src_test_java_local_djlink_selfcheck_selfcheck_main",
+      "label": ".main()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "abs",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L50"
+          },
+          {
+            "callee": "equals",
+            "receiver_type": "Arrays",
+            "lang": "java",
+            "line": "L54"
+          },
+          {
+            "callee": "of",
+            "receiver_type": "HexFormat",
+            "lang": "java",
+            "line": "L54"
+          },
+          {
+            "callee": "nanoTime",
+            "receiver_type": "System",
+            "lang": "java",
+            "line": "L93"
+          }
+        ]
+      },
+      "norm_label": ".main()",
+      "source_file": "src/test/java/local/djlink/SelfCheck.java",
+      "source_location": "L38"
+    },
+    {
+      "id": "src_test_java_local_djlink_selfcheck_selfcheck_metadata",
+      "label": ".metadata()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "setAccessible",
+            "receiver_type": "var",
+            "lang": "java",
+            "line": "L34"
+          },
+          {
+            "callee": "newInstance",
+            "receiver_type": "var",
+            "lang": "java",
+            "line": "L35"
+          },
+          {
+            "callee": "of",
+            "receiver_type": "List",
+            "lang": "java",
+            "line": "L35"
+          }
+        ]
+      },
+      "norm_label": ".metadata()",
+      "source_file": "src/test/java/local/djlink/SelfCheck.java",
+      "source_location": "L22"
+    },
+    {
+      "id": "src_test_java_local_djlink_selfcheck_selfcheck_status",
+      "label": ".status()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "arraycopy",
+            "receiver_type": "System",
+            "lang": "java",
+            "line": "L11"
+          },
+          {
+            "callee": "of",
+            "receiver_type": "HexFormat",
+            "lang": "java",
+            "line": "L11"
+          },
+          {
+            "callee": "wrap",
+            "receiver_type": "ByteBuffer",
+            "lang": "java",
+            "line": "L15"
+          },
+          {
+            "callee": "getLoopbackAddress",
+            "receiver_type": "InetAddress",
+            "lang": "java",
+            "line": "L19"
+          }
+        ]
+      },
+      "norm_label": ".status()",
+      "source_file": "src/test/java/local/djlink/SelfCheck.java",
+      "source_location": "L9"
+    },
+    {
       "id": "build_build",
       "label": "build()",
       "_callable": true,
@@ -1871,628 +2385,6 @@
       "norm_label": "verify_base()",
       "source_file": "scripts/assemble-windows-beta4-test.py",
       "source_location": "L49"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_accept",
-      "label": ".accept()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".accept()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L32"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_announcesmaster",
-      "label": ".announcesMaster()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".announcesmaster()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L65"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_cessiontarget",
-      "label": ".cessionTarget()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".cessiontarget()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L69"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_clear",
-      "label": ".clear()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".clear()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L16"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_deckstatusselection",
-      "label": ".DeckStatusSelection()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".deckstatusselection()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L14"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_islighting",
-      "label": ".isLighting()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".islighting()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L21"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_lightingactive",
-      "label": ".lightingActive()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".lightingactive()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L25"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_masterdeck",
-      "label": ".masterDeck()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".masterdeck()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L74"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_observemaster",
-      "label": ".observeMaster()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".observemaster()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L85"
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection_deckstatusselection_resumestandard",
-      "label": ".resumeStandard()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "hasNext",
-            "receiver_type": "var",
-            "lang": "java",
-            "line": "L50"
-          },
-          {
-            "callee": "next",
-            "receiver_type": "var",
-            "lang": "java",
-            "line": "L51"
-          },
-          {
-            "callee": "getValue",
-            "receiver_type": "var",
-            "lang": "java",
-            "line": "L52"
-          },
-          {
-            "callee": "getKey",
-            "receiver_type": "var",
-            "lang": "java",
-            "line": "L53"
-          },
-          {
-            "callee": "remove",
-            "receiver_type": "var",
-            "lang": "java",
-            "line": "L55"
-          }
-        ]
-      },
-      "norm_label": ".resumestandard()",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
-      "source_location": "L47"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_djlink_applystatus",
-      "label": ".applyStatus()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "currentTimeMillis",
-            "receiver_type": "System",
-            "lang": "java",
-            "line": "L515"
-          },
-          {
-            "callee": "offer",
-            "receiver_type": "ArrayBlockingQueue",
-            "lang": "java",
-            "line": "L515"
-          },
-          {
-            "callee": "equals",
-            "receiver_type": "Objects",
-            "lang": "java",
-            "line": "L518"
-          },
-          {
-            "callee": "copyOf",
-            "receiver_type": "List",
-            "lang": "java",
-            "line": "L529"
-          },
-          {
-            "callee": "toString",
-            "receiver_type": "Objects",
-            "lang": "java",
-            "line": "L535"
-          }
-        ]
-      },
-      "norm_label": ".applystatus()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L506"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_djlink_diagnosticstick",
-      "label": ".diagnosticsTick()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "now",
-            "receiver_type": "LocalDate",
-            "lang": "java",
-            "line": "L196"
-          },
-          {
-            "callee": "getAsLong",
-            "receiver_type": "LongSupplier",
-            "lang": "java",
-            "line": "L196"
-          },
-          {
-            "callee": "createDirectories",
-            "receiver_type": "Files",
-            "lang": "java",
-            "line": "L216"
-          },
-          {
-            "callee": "drainTo",
-            "receiver_type": "ArrayBlockingQueue",
-            "lang": "java",
-            "line": "L223"
-          },
-          {
-            "callee": "of",
-            "receiver_type": "Map",
-            "lang": "java",
-            "line": "L225"
-          },
-          {
-            "callee": "currentTimeMillis",
-            "receiver_type": "System",
-            "lang": "java",
-            "line": "L227"
-          },
-          {
-            "callee": "exists",
-            "receiver_type": "Files",
-            "lang": "java",
-            "line": "L241"
-          },
-          {
-            "callee": "size",
-            "receiver_type": "Files",
-            "lang": "java",
-            "line": "L241"
-          },
-          {
-            "callee": "move",
-            "receiver_type": "Files",
-            "lang": "java",
-            "line": "L242"
-          },
-          {
-            "callee": "writeString",
-            "receiver_type": "Files",
-            "lang": "java",
-            "line": "L243"
-          },
-          {
-            "callee": "of",
-            "receiver_type": "List",
-            "lang": "java",
-            "line": "L247"
-          }
-        ]
-      },
-      "norm_label": ".diagnosticstick()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L195"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_djlink_fresh",
-      "label": ".fresh()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "getTimestamp",
-            "receiver_type": "DeviceUpdate",
-            "lang": "java",
-            "line": "L96"
-          }
-        ]
-      },
-      "norm_label": ".fresh()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L95"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_djlink_prunelogs",
-      "label": ".pruneLogs()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "newDirectoryStream",
-            "receiver_type": "Files",
-            "lang": "java",
-            "line": "L200"
-          },
-          {
-            "callee": "isRegularFile",
-            "receiver_type": "Files",
-            "lang": "java",
-            "line": "L203"
-          },
-          {
-            "callee": "parse",
-            "receiver_type": "LocalDate",
-            "lang": "java",
-            "line": "L206"
-          },
-          {
-            "callee": "delete",
-            "receiver_type": "Files",
-            "lang": "java",
-            "line": "L208"
-          }
-        ]
-      },
-      "norm_label": ".prunelogs()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L199"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_loopwindow_bounds",
-      "label": ".bounds()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "getTimeWithinTrack",
-            "receiver_type": "BeatGrid",
-            "lang": "java",
-            "line": "L277"
-          }
-        ]
-      },
-      "norm_label": ".bounds()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L275"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_loopwindow_observe",
-      "label": ".observe()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "max",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L271"
-          }
-        ]
-      },
-      "norm_label": ".observe()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L258"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_loopwindow_wholebars",
-      "label": ".wholeBars()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".wholebars()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L274"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_networkstats_changestatusformat",
-      "label": ".changeStatusFormat()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".changestatusformat()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L150"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_networkstats_observe",
-      "label": ".observe()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "max",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L130"
-          },
-          {
-            "callee": "round",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L132"
-          },
-          {
-            "callee": "abs",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L135"
-          }
-        ]
-      },
-      "norm_label": ".observe()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L126"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_networkstats_observebeat",
-      "label": ".observeBeat()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "max",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L154"
-          },
-          {
-            "callee": "round",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L157"
-          }
-        ]
-      },
-      "norm_label": ".observebeat()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L151"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_networkstats_pause",
-      "label": ".pause()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": ".pause()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L149"
-    },
-    {
-      "id": "src_main_java_local_djlink_djlink_networkstats_snapshot",
-      "label": ".snapshot()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "round",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L165"
-          }
-        ]
-      },
-      "norm_label": ".snapshot()",
-      "source_file": "src/main/java/local/djlink/DjLink.java",
-      "source_location": "L163"
-    },
-    {
-      "id": "src_test_java_local_djlink_selfcheck_selfcheck_main",
-      "label": ".main()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "abs",
-            "receiver_type": "Math",
-            "lang": "java",
-            "line": "L50"
-          },
-          {
-            "callee": "equals",
-            "receiver_type": "Arrays",
-            "lang": "java",
-            "line": "L54"
-          },
-          {
-            "callee": "of",
-            "receiver_type": "HexFormat",
-            "lang": "java",
-            "line": "L54"
-          },
-          {
-            "callee": "nanoTime",
-            "receiver_type": "System",
-            "lang": "java",
-            "line": "L93"
-          }
-        ]
-      },
-      "norm_label": ".main()",
-      "source_file": "src/test/java/local/djlink/SelfCheck.java",
-      "source_location": "L38"
-    },
-    {
-      "id": "src_test_java_local_djlink_selfcheck_selfcheck_metadata",
-      "label": ".metadata()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "setAccessible",
-            "receiver_type": "var",
-            "lang": "java",
-            "line": "L34"
-          },
-          {
-            "callee": "newInstance",
-            "receiver_type": "var",
-            "lang": "java",
-            "line": "L35"
-          },
-          {
-            "callee": "of",
-            "receiver_type": "List",
-            "lang": "java",
-            "line": "L35"
-          }
-        ]
-      },
-      "norm_label": ".metadata()",
-      "source_file": "src/test/java/local/djlink/SelfCheck.java",
-      "source_location": "L22"
-    },
-    {
-      "id": "src_test_java_local_djlink_selfcheck_selfcheck_status",
-      "label": ".status()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "metadata": {
-        "unresolved_calls": [
-          {
-            "callee": "arraycopy",
-            "receiver_type": "System",
-            "lang": "java",
-            "line": "L11"
-          },
-          {
-            "callee": "of",
-            "receiver_type": "HexFormat",
-            "lang": "java",
-            "line": "L11"
-          },
-          {
-            "callee": "wrap",
-            "receiver_type": "ByteBuffer",
-            "lang": "java",
-            "line": "L15"
-          },
-          {
-            "callee": "getLoopbackAddress",
-            "receiver_type": "InetAddress",
-            "lang": "java",
-            "line": "L19"
-          }
-        ]
-      },
-      "norm_label": ".status()",
-      "source_file": "src/test/java/local/djlink/SelfCheck.java",
-      "source_location": "L9"
     },
     {
       "id": "src_main_java_local_djlink_replayexport_replayexport_apply",
@@ -2796,7 +2688,7 @@
       "_callable": true,
       "_origin": "ast",
       "community": 13,
-      "community_name": "simulation-check.js",
+      "community_name": "RecordedSession",
       "file_type": "code",
       "norm_label": ".constructor()",
       "source_file": "src/main/resources/web/player.js",
@@ -2808,7 +2700,7 @@
       "_callable": true,
       "_origin": "ast",
       "community": 13,
-      "community_name": "simulation-check.js",
+      "community_name": "RecordedSession",
       "file_type": "code",
       "norm_label": ".stateat()",
       "source_file": "src/main/resources/web/player.js",
@@ -2820,7 +2712,7 @@
       "_callable": true,
       "_origin": "ast",
       "community": 13,
-      "community_name": "simulation-check.js",
+      "community_name": "RecordedSession",
       "file_type": "code",
       "norm_label": ".wavefor()",
       "source_file": "src/main/resources/web/player.js",
@@ -2832,7 +2724,7 @@
       "_callable": true,
       "_origin": "ast",
       "community": 13,
-      "community_name": "simulation-check.js",
+      "community_name": "RecordedSession",
       "file_type": "code",
       "norm_label": ".start()",
       "source_file": "src/main/resources/web/player.js",
@@ -2844,7 +2736,7 @@
       "_callable": true,
       "_origin": "ast",
       "community": 13,
-      "community_name": "simulation-check.js",
+      "community_name": "RecordedSession",
       "file_type": "code",
       "norm_label": ".time()",
       "source_file": "src/main/resources/web/player.js",
@@ -2856,47 +2748,11 @@
       "_callable": true,
       "_origin": "ast",
       "community": 13,
-      "community_name": "simulation-check.js",
+      "community_name": "RecordedSession",
       "file_type": "code",
       "norm_label": ".wavefor()",
       "source_file": "src/main/resources/web/player.js",
       "source_location": "L48"
-    },
-    {
-      "id": "src_main_resources_web_simulation_djsimulation_constructor",
-      "label": ".constructor()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": ".constructor()",
-      "source_file": "src/main/resources/web/simulation.js",
-      "source_location": "L4"
-    },
-    {
-      "id": "src_main_resources_web_simulation_djsimulation_stateat",
-      "label": ".stateAt()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": ".stateat()",
-      "source_file": "src/main/resources/web/simulation.js",
-      "source_location": "L10"
-    },
-    {
-      "id": "src_main_resources_web_simulation_djsimulation_wavefor",
-      "label": ".waveFor()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": ".wavefor()",
-      "source_file": "src/main/resources/web/simulation.js",
-      "source_location": "L59"
     },
     {
       "id": "src_main_java_local_djlink_linuxlauncher_linuxlauncher_check",
@@ -3273,6 +3129,42 @@
       "norm_label": "response()",
       "source_file": "src/test/wave-check.js",
       "source_location": "L7"
+    },
+    {
+      "id": "src_main_resources_web_simulation_djsimulation_constructor",
+      "label": ".constructor()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 23,
+      "community_name": "DjSimulation",
+      "file_type": "code",
+      "norm_label": ".constructor()",
+      "source_file": "src/main/resources/web/simulation.js",
+      "source_location": "L4"
+    },
+    {
+      "id": "src_main_resources_web_simulation_djsimulation_stateat",
+      "label": ".stateAt()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 23,
+      "community_name": "DjSimulation",
+      "file_type": "code",
+      "norm_label": ".stateat()",
+      "source_file": "src/main/resources/web/simulation.js",
+      "source_location": "L10"
+    },
+    {
+      "id": "src_main_resources_web_simulation_djsimulation_wavefor",
+      "label": ".waveFor()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 23,
+      "community_name": "DjSimulation",
+      "file_type": "code",
+      "norm_label": ".wavefor()",
+      "source_file": "src/main/resources/web/simulation.js",
+      "source_location": "L59"
     },
     {
       "id": "src_main_java_local_djlink_windowslauncher_windowslauncher_edge",
@@ -3851,6 +3743,46 @@
       "source_location": "L636"
     },
     {
+      "id": "src_main_java_local_djlink_clockschedule_clockschedule_due",
+      "label": ".due()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 6,
+      "community_name": "RegressionCheck",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "round",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L12"
+          },
+          {
+            "callee": "abs",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L18"
+          }
+        ]
+      },
+      "norm_label": ".due()",
+      "source_file": "src/main/java/local/djlink/ClockSchedule.java",
+      "source_location": "L11"
+    },
+    {
+      "id": "src_main_java_local_djlink_clockschedule_clockschedule_reset",
+      "label": ".reset()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 6,
+      "community_name": "RegressionCheck",
+      "file_type": "code",
+      "norm_label": ".reset()",
+      "source_file": "src/main/java/local/djlink/ClockSchedule.java",
+      "source_location": "L9"
+    },
+    {
       "id": "src_main_java_local_djlink_djlink_djlink_acceptbeat",
       "label": ".acceptBeat()",
       "_callable": true,
@@ -3959,6 +3891,74 @@
       "norm_label": ".capture()",
       "source_file": "src/main/java/local/djlink/DjLink.java",
       "source_location": "L176"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_djlink_clockloop",
+      "label": ".clockLoop()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 6,
+      "community_name": "RegressionCheck",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "currentThread",
+            "receiver_type": "Thread",
+            "lang": "java",
+            "line": "L760"
+          },
+          {
+            "callee": "getAsLong",
+            "receiver_type": "LongSupplier",
+            "lang": "java",
+            "line": "L761"
+          },
+          {
+            "callee": "parkNanos",
+            "receiver_type": "LockSupport",
+            "lang": "java",
+            "line": "L762"
+          },
+          {
+            "callee": "min",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L762"
+          },
+          {
+            "callee": "max",
+            "receiver_type": "Math",
+            "lang": "java",
+            "line": "L762"
+          }
+        ]
+      },
+      "norm_label": ".clockloop()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L758"
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_djlink_clockstep",
+      "label": ".clockStep()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 6,
+      "community_name": "RegressionCheck",
+      "file_type": "code",
+      "metadata": {
+        "unresolved_calls": [
+          {
+            "callee": "equals",
+            "receiver_type": "Objects",
+            "lang": "java",
+            "line": "L742"
+          }
+        ]
+      },
+      "norm_label": ".clockstep()",
+      "source_file": "src/main/java/local/djlink/DjLink.java",
+      "source_location": "L735"
     },
     {
       "id": "src_main_java_local_djlink_djlink_djlink_deck",
@@ -5203,6 +5203,21 @@
       "source_location": "L10"
     },
     {
+      "id": "_github_workflows_windows_windows_app",
+      "label": "Windows app \u00b7 GitHub Actions",
+      "_origin": "ast",
+      "author": null,
+      "captured_at": null,
+      "community": 11,
+      "community_name": "motion-check.js",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "windows app \u00b7 github actions",
+      "source_file": ".github/workflows/windows.yml",
+      "source_location": "L1-L48",
+      "source_url": null
+    },
+    {
       "id": "assets_icon_prompt_djlink_source_icon",
       "label": "DJLink.png \u00b7 ic\u00f4ne source",
       "_origin": "ast",
@@ -5230,21 +5245,6 @@
       "norm_label": "djlink.icns et djlink.ico",
       "source_file": "assets/icon-prompt.txt",
       "source_location": "L2",
-      "source_url": null
-    },
-    {
-      "id": "_github_workflows_windows_windows_app",
-      "label": "Windows app \u00b7 GitHub Actions",
-      "_origin": "ast",
-      "author": null,
-      "captured_at": null,
-      "community": 2,
-      "community_name": "wave-check.js",
-      "contributor": null,
-      "file_type": "document",
-      "norm_label": "windows app \u00b7 github actions",
-      "source_file": ".github/workflows/windows.yml",
-      "source_location": "L1-L48",
       "source_url": null
     },
     {
@@ -5304,6 +5304,17 @@
       "source_location": ""
     },
     {
+      "id": "beatgrid",
+      "label": "BeatGrid",
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": "beatgrid",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "com_sun_net_httpserver_httpexchange",
       "label": "com.sun.net.httpserver.HttpExchange",
       "_origin": "ast",
@@ -5348,15 +5359,15 @@
       "source_location": ""
     },
     {
-      "id": "src_main_java_local_djlink_clockschedule",
-      "label": "ClockSchedule.java",
+      "id": "org_deepsymmetry_beatlink_cdjstatus",
+      "label": "org.deepsymmetry.beatlink.CdjStatus",
       "_origin": "ast",
       "community": 0,
       "community_name": "DjLink",
       "file_type": "code",
-      "norm_label": "clockschedule.java",
-      "source_file": "src/main/java/local/djlink/ClockSchedule.java",
-      "source_location": "L1"
+      "norm_label": "org.deepsymmetry.beatlink.cdjstatus",
+      "source_file": "",
+      "source_location": ""
     },
     {
       "id": "src_main_java_local_djlink_djlink_java_datareference",
@@ -5366,6 +5377,17 @@
       "community_name": "DjLink",
       "file_type": "code",
       "norm_label": "datareference",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_main_java_local_djlink_djlink_java_deviceupdate",
+      "label": "DeviceUpdate",
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": "deviceupdate",
       "source_file": "",
       "source_location": ""
     },
@@ -5388,6 +5410,17 @@
       "community_name": "DjLink",
       "file_type": "code",
       "norm_label": "waveformdetail",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_test_java_local_djlink_selfcheck_java_trackmetadata",
+      "label": "TrackMetadata",
+      "_origin": "ast",
+      "community": 0,
+      "community_name": "DjLink",
+      "file_type": "code",
+      "norm_label": "trackmetadata",
       "source_file": "",
       "source_location": ""
     },
@@ -5502,59 +5535,103 @@
       "source_location": "L1"
     },
     {
-      "id": "beatgrid",
-      "label": "BeatGrid",
+      "id": "build_windows",
+      "label": "build-windows.ps1",
       "_origin": "ast",
       "community": 11,
-      "community_name": ".main",
+      "community_name": "motion-check.js",
       "file_type": "code",
-      "norm_label": "beatgrid",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "org_deepsymmetry_beatlink_cdjstatus",
-      "label": "org.deepsymmetry.beatlink.CdjStatus",
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": "org.deepsymmetry.beatlink.cdjstatus",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_main_java_local_djlink_deckstatusselection",
-      "label": "DeckStatusSelection.java",
-      "_origin": "ast",
-      "community": 11,
-      "community_name": ".main",
-      "file_type": "code",
-      "norm_label": "deckstatusselection.java",
-      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "norm_label": "build-windows.ps1",
+      "source_file": "build-windows.ps1",
       "source_location": "L1"
     },
     {
-      "id": "src_main_java_local_djlink_djlink_java_deviceupdate",
-      "label": "DeviceUpdate",
+      "id": "src_test_motion_check",
+      "label": "motion-check.js",
       "_origin": "ast",
       "community": 11,
-      "community_name": ".main",
+      "community_name": "motion-check.js",
       "file_type": "code",
-      "norm_label": "deviceupdate",
-      "source_file": "",
-      "source_location": ""
+      "norm_label": "motion-check.js",
+      "source_file": "src/test/motion-check.js",
+      "source_location": "L1"
     },
     {
-      "id": "src_test_java_local_djlink_selfcheck_java_trackmetadata",
-      "label": "TrackMetadata",
+      "id": "src_test_motion_check_assert",
+      "label": "assert",
       "_origin": "ast",
       "community": 11,
-      "community_name": ".main",
+      "community_name": "motion-check.js",
       "file_type": "code",
-      "norm_label": "trackmetadata",
-      "source_file": "",
-      "source_location": ""
+      "norm_label": "assert",
+      "source_file": "src/test/motion-check.js",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_test_motion_check_deck",
+      "label": "deck",
+      "_origin": "ast",
+      "community": 11,
+      "community_name": "motion-check.js",
+      "file_type": "code",
+      "norm_label": "deck",
+      "source_file": "src/test/motion-check.js",
+      "source_location": "L4"
+    },
+    {
+      "id": "src_test_motion_check_eased",
+      "label": "eased",
+      "_origin": "ast",
+      "community": 11,
+      "community_name": "motion-check.js",
+      "file_type": "code",
+      "norm_label": "eased",
+      "source_file": "src/test/motion-check.js",
+      "source_location": "L9"
+    },
+    {
+      "id": "src_test_motion_check_frozen",
+      "label": "frozen",
+      "_origin": "ast",
+      "community": 11,
+      "community_name": "motion-check.js",
+      "file_type": "code",
+      "norm_label": "frozen",
+      "source_file": "src/test/motion-check.js",
+      "source_location": "L17"
+    },
+    {
+      "id": "src_test_motion_check_jitter",
+      "label": "jitter",
+      "_origin": "ast",
+      "community": 11,
+      "community_name": "motion-check.js",
+      "file_type": "code",
+      "norm_label": "jitter",
+      "source_file": "src/test/motion-check.js",
+      "source_location": "L22"
+    },
+    {
+      "id": "src_test_motion_check_m",
+      "label": "m",
+      "_origin": "ast",
+      "community": 11,
+      "community_name": "motion-check.js",
+      "file_type": "code",
+      "norm_label": "m",
+      "source_file": "src/test/motion-check.js",
+      "source_location": "L3"
+    },
+    {
+      "id": "src_test_motion_check_motion",
+      "label": "Motion",
+      "_origin": "ast",
+      "community": 11,
+      "community_name": "motion-check.js",
+      "file_type": "code",
+      "norm_label": "motion",
+      "source_file": "src/test/motion-check.js",
+      "source_location": "L2"
     },
     {
       "id": "java_net_inetaddress",
@@ -5566,6 +5643,17 @@
       "norm_label": "java.net.inetaddress",
       "source_file": "",
       "source_location": ""
+    },
+    {
+      "id": "src_main_java_local_djlink_deckstatusselection",
+      "label": "DeckStatusSelection.java",
+      "_origin": "ast",
+      "community": 12,
+      "community_name": "ReplayExport.java",
+      "file_type": "code",
+      "norm_label": "deckstatusselection.java",
+      "source_file": "src/main/java/local/djlink/DeckStatusSelection.java",
+      "source_location": "L1"
     },
     {
       "id": "src_main_java_local_djlink_replayexport",
@@ -5583,110 +5671,11 @@
       "label": "player.js",
       "_origin": "ast",
       "community": 13,
-      "community_name": "simulation-check.js",
+      "community_name": "RecordedSession",
       "file_type": "code",
       "norm_label": "player.js",
       "source_file": "src/main/resources/web/player.js",
       "source_location": "L1"
-    },
-    {
-      "id": "src_main_resources_web_simulation",
-      "label": "simulation.js",
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "simulation.js",
-      "source_file": "src/main/resources/web/simulation.js",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_test_simulation_check",
-      "label": "simulation-check.js",
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "simulation-check.js",
-      "source_file": "src/test/simulation-check.js",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_test_simulation_check_assert",
-      "label": "assert",
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "assert",
-      "source_file": "src/test/simulation-check.js",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_test_simulation_check_djsimulation",
-      "label": "DjSimulation",
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "djsimulation",
-      "source_file": "src/test/simulation-check.js",
-      "source_location": "L2"
-    },
-    {
-      "id": "src_test_simulation_check_frames",
-      "label": "frames",
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "frames",
-      "source_file": "src/test/simulation-check.js",
-      "source_location": "L65"
-    },
-    {
-      "id": "src_test_simulation_check_initial",
-      "label": "initial",
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "initial",
-      "source_file": "src/test/simulation-check.js",
-      "source_location": "L5"
-    },
-    {
-      "id": "src_test_simulation_check_recordedsession",
-      "label": "RecordedSession",
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "recordedsession",
-      "source_file": "src/test/simulation-check.js",
-      "source_location": "L64"
-    },
-    {
-      "id": "src_test_simulation_check_replay",
-      "label": "replay",
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "replay",
-      "source_file": "src/test/simulation-check.js",
-      "source_location": "L66"
-    },
-    {
-      "id": "src_test_simulation_check_simulation",
-      "label": "simulation",
-      "_origin": "ast",
-      "community": 13,
-      "community_name": "simulation-check.js",
-      "file_type": "code",
-      "norm_label": "simulation",
-      "source_file": "src/test/simulation-check.js",
-      "source_location": "L4"
     },
     {
       "id": "com_google_gson_jsonobject",
@@ -5855,212 +5844,6 @@
       "source_location": "L2"
     },
     {
-      "id": "build_windows",
-      "label": "build-windows.ps1",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "build-windows.ps1",
-      "source_file": "build-windows.ps1",
-      "source_location": "L1"
-    },
-    {
-      "id": "check",
-      "label": "check.sh",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "metadata": {
-        "language": "bash",
-        "kind": "file"
-      },
-      "norm_label": "check.sh",
-      "source_file": "check.sh",
-      "source_location": "L1"
-    },
-    {
-      "id": "check_sh__entry",
-      "label": "check.sh script",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "metadata": {
-        "language": "bash",
-        "kind": "bash_entrypoint"
-      },
-      "norm_label": "check.sh script",
-      "source_file": "check.sh",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_test_browser_check",
-      "label": "browser-check.js",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "browser-check.js",
-      "source_file": "src/test/browser-check.js",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_test_browser_check_dir",
-      "label": "dir",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "dir",
-      "source_file": "src/test/browser-check.js",
-      "source_location": "L6"
-    },
-    {
-      "id": "src_test_browser_check_fs",
-      "label": "fs",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "fs",
-      "source_file": "src/test/browser-check.js",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_test_browser_check_os",
-      "label": "os",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "os",
-      "source_file": "src/test/browser-check.js",
-      "source_location": "L2"
-    },
-    {
-      "id": "src_test_browser_check_path",
-      "label": "path",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "path",
-      "source_file": "src/test/browser-check.js",
-      "source_location": "L3"
-    },
-    {
-      "id": "src_test_browser_check_pathtofileurl",
-      "label": "{pathToFileURL}",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "{pathtofileurl}",
-      "source_file": "src/test/browser-check.js",
-      "source_location": "L5"
-    },
-    {
-      "id": "src_test_browser_check_spawnsync",
-      "label": "{spawnSync}",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "{spawnsync}",
-      "source_file": "src/test/browser-check.js",
-      "source_location": "L4"
-    },
-    {
-      "id": "src_test_motion_check",
-      "label": "motion-check.js",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "motion-check.js",
-      "source_file": "src/test/motion-check.js",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_test_motion_check_assert",
-      "label": "assert",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "assert",
-      "source_file": "src/test/motion-check.js",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_test_motion_check_deck",
-      "label": "deck",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "deck",
-      "source_file": "src/test/motion-check.js",
-      "source_location": "L4"
-    },
-    {
-      "id": "src_test_motion_check_eased",
-      "label": "eased",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "eased",
-      "source_file": "src/test/motion-check.js",
-      "source_location": "L9"
-    },
-    {
-      "id": "src_test_motion_check_frozen",
-      "label": "frozen",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "frozen",
-      "source_file": "src/test/motion-check.js",
-      "source_location": "L17"
-    },
-    {
-      "id": "src_test_motion_check_jitter",
-      "label": "jitter",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "jitter",
-      "source_file": "src/test/motion-check.js",
-      "source_location": "L22"
-    },
-    {
-      "id": "src_test_motion_check_m",
-      "label": "m",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "m",
-      "source_file": "src/test/motion-check.js",
-      "source_location": "L3"
-    },
-    {
-      "id": "src_test_motion_check_motion",
-      "label": "Motion",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "file_type": "code",
-      "norm_label": "motion",
-      "source_file": "src/test/motion-check.js",
-      "source_location": "L2"
-    },
-    {
       "id": "src_test_wave_check",
       "label": "wave-check.js",
       "_origin": "ast",
@@ -6135,6 +5918,212 @@
       "file_type": "code",
       "norm_label": "browser-fixture.js",
       "source_file": "src/test/browser-fixture.js",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_test_browser_check",
+      "label": "browser-check.js",
+      "_origin": "ast",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "file_type": "code",
+      "norm_label": "browser-check.js",
+      "source_file": "src/test/browser-check.js",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_test_browser_check_dir",
+      "label": "dir",
+      "_origin": "ast",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "file_type": "code",
+      "norm_label": "dir",
+      "source_file": "src/test/browser-check.js",
+      "source_location": "L6"
+    },
+    {
+      "id": "src_test_browser_check_fs",
+      "label": "fs",
+      "_origin": "ast",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "file_type": "code",
+      "norm_label": "fs",
+      "source_file": "src/test/browser-check.js",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_test_browser_check_os",
+      "label": "os",
+      "_origin": "ast",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "file_type": "code",
+      "norm_label": "os",
+      "source_file": "src/test/browser-check.js",
+      "source_location": "L2"
+    },
+    {
+      "id": "src_test_browser_check_path",
+      "label": "path",
+      "_origin": "ast",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "file_type": "code",
+      "norm_label": "path",
+      "source_file": "src/test/browser-check.js",
+      "source_location": "L3"
+    },
+    {
+      "id": "src_test_browser_check_pathtofileurl",
+      "label": "{pathToFileURL}",
+      "_origin": "ast",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "file_type": "code",
+      "norm_label": "{pathtofileurl}",
+      "source_file": "src/test/browser-check.js",
+      "source_location": "L5"
+    },
+    {
+      "id": "src_test_browser_check_spawnsync",
+      "label": "{spawnSync}",
+      "_origin": "ast",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "file_type": "code",
+      "norm_label": "{spawnsync}",
+      "source_file": "src/test/browser-check.js",
+      "source_location": "L4"
+    },
+    {
+      "id": "check",
+      "label": "check.sh",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "metadata": {
+        "language": "bash",
+        "kind": "file"
+      },
+      "norm_label": "check.sh",
+      "source_file": "check.sh",
+      "source_location": "L1"
+    },
+    {
+      "id": "check_sh__entry",
+      "label": "check.sh script",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "metadata": {
+        "language": "bash",
+        "kind": "bash_entrypoint"
+      },
+      "norm_label": "check.sh script",
+      "source_file": "check.sh",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_test_simulation_check",
+      "label": "simulation-check.js",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "norm_label": "simulation-check.js",
+      "source_file": "src/test/simulation-check.js",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_test_simulation_check_assert",
+      "label": "assert",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "norm_label": "assert",
+      "source_file": "src/test/simulation-check.js",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_test_simulation_check_djsimulation",
+      "label": "DjSimulation",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "norm_label": "djsimulation",
+      "source_file": "src/test/simulation-check.js",
+      "source_location": "L2"
+    },
+    {
+      "id": "src_test_simulation_check_frames",
+      "label": "frames",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "norm_label": "frames",
+      "source_file": "src/test/simulation-check.js",
+      "source_location": "L65"
+    },
+    {
+      "id": "src_test_simulation_check_initial",
+      "label": "initial",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "norm_label": "initial",
+      "source_file": "src/test/simulation-check.js",
+      "source_location": "L5"
+    },
+    {
+      "id": "src_test_simulation_check_recordedsession",
+      "label": "RecordedSession",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "norm_label": "recordedsession",
+      "source_file": "src/test/simulation-check.js",
+      "source_location": "L64"
+    },
+    {
+      "id": "src_test_simulation_check_replay",
+      "label": "replay",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "norm_label": "replay",
+      "source_file": "src/test/simulation-check.js",
+      "source_location": "L66"
+    },
+    {
+      "id": "src_test_simulation_check_simulation",
+      "label": "simulation",
+      "_origin": "ast",
+      "community": 22,
+      "community_name": "simulation-check.js",
+      "file_type": "code",
+      "norm_label": "simulation",
+      "source_file": "src/test/simulation-check.js",
+      "source_location": "L4"
+    },
+    {
+      "id": "src_main_resources_web_simulation",
+      "label": "simulation.js",
+      "_origin": "ast",
+      "community": 23,
+      "community_name": "DjSimulation",
+      "file_type": "code",
+      "norm_label": "simulation.js",
+      "source_file": "src/main/resources/web/simulation.js",
       "source_location": "L1"
     },
     {
@@ -6490,6 +6479,17 @@
       "norm_label": "midimessage",
       "source_file": "",
       "source_location": ""
+    },
+    {
+      "id": "src_main_java_local_djlink_clockschedule",
+      "label": "ClockSchedule.java",
+      "_origin": "ast",
+      "community": 6,
+      "community_name": "RegressionCheck",
+      "file_type": "code",
+      "norm_label": "clockschedule.java",
+      "source_file": "src/main/java/local/djlink/ClockSchedule.java",
+      "source_location": "L1"
     },
     {
       "id": "src_test_java_local_djlink_regressioncheck_java_datareference",
@@ -6850,7 +6850,7 @@
       "node_kind": "heading",
       "norm_label": "api et verification",
       "source_file": "README.md",
-      "source_location": "L139"
+      "source_location": "L131"
     },
     {
       "id": "readme_boucles_et_relecture_hors_ligne",
@@ -6862,7 +6862,7 @@
       "node_kind": "heading",
       "norm_label": "boucles et relecture hors ligne",
       "source_file": "README.md",
-      "source_location": "L117"
+      "source_location": "L109"
     },
     {
       "id": "readme_construire_sur_mac",
@@ -6874,7 +6874,7 @@
       "node_kind": "heading",
       "norm_label": "construire sur mac",
       "source_file": "README.md",
-      "source_location": "L38"
+      "source_location": "L30"
     },
     {
       "id": "readme_diagnostic_r\u00e9seau_et_logs",
@@ -6886,7 +6886,7 @@
       "node_kind": "heading",
       "norm_label": "diagnostic reseau et logs",
       "source_file": "README.md",
-      "source_location": "L131"
+      "source_location": "L123"
     },
     {
       "id": "readme_dj_link",
@@ -6901,18 +6901,6 @@
       "source_location": "L1"
     },
     {
-      "id": "readme_installer_la_b\u00eata_4_depuis_github_actions",
-      "label": "Installer la b\u00eata 4 depuis GitHub Actions",
-      "_origin": "ast",
-      "community": 9,
-      "community_name": "DJ Link",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "installer la beta 4 depuis github actions",
-      "source_file": "README.md",
-      "source_location": "L5"
-    },
-    {
       "id": "readme_linux",
       "label": "Linux",
       "_origin": "ast",
@@ -6922,7 +6910,7 @@
       "node_kind": "heading",
       "norm_label": "linux",
       "source_file": "README.md",
-      "source_location": "L64"
+      "source_location": "L56"
     },
     {
       "id": "readme_lumi\u00e8re",
@@ -6934,7 +6922,7 @@
       "node_kind": "heading",
       "norm_label": "lumiere",
       "source_file": "README.md",
-      "source_location": "L94"
+      "source_location": "L86"
     },
     {
       "id": "readme_r\u00e9gie_b\u00eata_4",
@@ -6958,19 +6946,19 @@
       "node_kind": "heading",
       "norm_label": "sources et licence",
       "source_file": "README.md",
-      "source_location": "L153"
+      "source_location": "L145"
     },
     {
-      "id": "readme_version_publi\u00e9e_pour_windows_11",
-      "label": "Version publi\u00e9e pour Windows 11",
+      "id": "readme_t\u00e9l\u00e9charger_dj_link_1_1_0_b\u00eata_4",
+      "label": "T\u00e9l\u00e9charger DJ Link 1.1.0 b\u00eata 4",
       "_origin": "ast",
       "community": 9,
       "community_name": "DJ Link",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "version publiee pour windows 11",
+      "norm_label": "telecharger dj link 1.1.0 beta 4",
       "source_file": "README.md",
-      "source_location": "L30"
+      "source_location": "L5"
     },
     {
       "id": "readme_waves_boucles_et_r\u00e9seau",
@@ -6982,7 +6970,7 @@
       "node_kind": "heading",
       "norm_label": "waves, boucles et reseau",
       "source_file": "README.md",
-      "source_location": "L106"
+      "source_location": "L98"
     },
     {
       "id": "readme_windows",
@@ -6994,7 +6982,7 @@
       "node_kind": "heading",
       "norm_label": "windows",
       "source_file": "README.md",
-      "source_location": "L78"
+      "source_location": "L70"
     },
     {
       "id": "third_party",
@@ -7322,24 +7310,13 @@
       "type": "external"
     },
     {
-      "id": "hashmap",
-      "label": "hashmap",
+      "id": "ref_node_assert",
+      "label": "ref_node_assert",
       "community": 11,
-      "community_name": ".main",
+      "community_name": "motion-check.js",
       "external": true,
       "file_type": "concept",
-      "norm_label": "hashmap",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "map",
-      "label": "map",
-      "community": 11,
-      "community_name": ".main",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "map",
+      "norm_label": "ref_node_assert",
       "source_file": "",
       "type": "external"
     },
@@ -7351,6 +7328,17 @@
       "external": true,
       "file_type": "concept",
       "norm_label": "arraylist",
+      "source_file": "",
+      "type": "external"
+    },
+    {
+      "id": "atomiclong",
+      "label": "atomiclong",
+      "community": 12,
+      "community_name": "ReplayExport.java",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "atomiclong",
       "source_file": "",
       "type": "external"
     },
@@ -7406,6 +7394,17 @@
       "external": true,
       "file_type": "concept",
       "norm_label": "files",
+      "source_file": "",
+      "type": "external"
+    },
+    {
+      "id": "hashmap",
+      "label": "hashmap",
+      "community": 12,
+      "community_name": "ReplayExport.java",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "hashmap",
       "source_file": "",
       "type": "external"
     },
@@ -7487,6 +7486,17 @@
       "type": "external"
     },
     {
+      "id": "map",
+      "label": "map",
+      "community": 12,
+      "community_name": "ReplayExport.java",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "map",
+      "source_file": "",
+      "type": "external"
+    },
+    {
       "id": "set",
       "label": "set",
       "community": 12,
@@ -7531,39 +7541,6 @@
       "type": "external"
     },
     {
-      "id": "httpserver",
-      "label": "httpserver",
-      "community": 14,
-      "community_name": "LinuxLauncher.java",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "httpserver",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "ref_node_assert",
-      "label": "ref_node_assert",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "ref_node_assert",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "ref_node_child_process",
-      "label": "ref_node_child_process",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "ref_node_child_process",
-      "source_file": "",
-      "type": "external"
-    },
-    {
       "id": "ref_node_fs",
       "label": "ref_node_fs",
       "community": 2,
@@ -7571,39 +7548,6 @@
       "external": true,
       "file_type": "concept",
       "norm_label": "ref_node_fs",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "ref_node_os",
-      "label": "ref_node_os",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "ref_node_os",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "ref_node_path",
-      "label": "ref_node_path",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "ref_node_path",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "ref_node_url",
-      "label": "ref_node_url",
-      "community": 2,
-      "community_name": "wave-check.js",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "ref_node_url",
       "source_file": "",
       "type": "external"
     },
@@ -7619,6 +7563,50 @@
       "type": "external"
     },
     {
+      "id": "ref_node_child_process",
+      "label": "ref_node_child_process",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "ref_node_child_process",
+      "source_file": "",
+      "type": "external"
+    },
+    {
+      "id": "ref_node_os",
+      "label": "ref_node_os",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "ref_node_os",
+      "source_file": "",
+      "type": "external"
+    },
+    {
+      "id": "ref_node_path",
+      "label": "ref_node_path",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "ref_node_path",
+      "source_file": "",
+      "type": "external"
+    },
+    {
+      "id": "ref_node_url",
+      "label": "ref_node_url",
+      "community": 21,
+      "community_name": "browser-check.js",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "ref_node_url",
+      "source_file": "",
+      "type": "external"
+    },
+    {
       "id": "atomic",
       "label": "atomic",
       "community": 3,
@@ -7626,17 +7614,6 @@
       "external": true,
       "file_type": "concept",
       "norm_label": "atomic",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "atomiclong",
-      "label": "atomiclong",
-      "community": 3,
-      "community_name": "DjLink.java",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "atomiclong",
       "source_file": "",
       "type": "external"
     },
@@ -7758,6 +7735,17 @@
       "external": true,
       "file_type": "concept",
       "norm_label": "http",
+      "source_file": "",
+      "type": "external"
+    },
+    {
+      "id": "httpserver",
+      "label": "httpserver",
+      "community": 3,
+      "community_name": "DjLink.java",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "httpserver",
       "source_file": "",
       "type": "external"
     },
@@ -8157,7 +8145,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "scripts/assemble-windows-beta4-test.py",
-      "source_location": "L129",
+      "source_location": "L130",
       "weight": 1.0
     },
     {
@@ -8169,7 +8157,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "scripts/assemble-windows-beta4-test.py",
-      "source_location": "L132",
+      "source_location": "L133",
       "weight": 1.0
     },
     {
@@ -8181,7 +8169,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "scripts/assemble-windows-beta4-test.py",
-      "source_location": "L149",
+      "source_location": "L150",
       "weight": 1.0
     },
     {
@@ -14258,24 +14246,13 @@
     },
     {
       "source": "readme_dj_link",
-      "target": "readme_waves_boucles_et_r\u00e9seau",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "README.md",
-      "source_location": "L106",
-      "weight": 1.0
-    },
-    {
-      "source": "readme_dj_link",
       "target": "readme_boucles_et_relecture_hors_ligne",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L117",
+      "source_location": "L109",
       "weight": 1.0
     },
     {
@@ -14286,7 +14263,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L131",
+      "source_location": "L123",
       "weight": 1.0
     },
     {
@@ -14297,7 +14274,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L139",
+      "source_location": "L131",
       "weight": 1.0
     },
     {
@@ -14308,7 +14285,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L153",
+      "source_location": "L145",
       "weight": 1.0
     },
     {
@@ -14324,7 +14301,7 @@
     },
     {
       "source": "readme_dj_link",
-      "target": "readme_version_publi\u00e9e_pour_windows_11",
+      "target": "readme_construire_sur_mac",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -14335,18 +14312,7 @@
     },
     {
       "source": "readme_dj_link",
-      "target": "readme_construire_sur_mac",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "README.md",
-      "source_location": "L38",
-      "weight": 1.0
-    },
-    {
-      "source": "readme_dj_link",
-      "target": "readme_installer_la_b\u00eata_4_depuis_github_actions",
+      "target": "readme_t\u00e9l\u00e9charger_dj_link_1_1_0_b\u00eata_4",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -14363,7 +14329,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L64",
+      "source_location": "L56",
       "weight": 1.0
     },
     {
@@ -14374,7 +14340,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L78",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -14385,7 +14351,18 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L94",
+      "source_location": "L86",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_dj_link",
+      "target": "readme_waves_boucles_et_r\u00e9seau",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "README.md",
+      "source_location": "L98",
       "weight": 1.0
     },
     {
@@ -17311,7 +17288,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L121",
+      "source_location": "L113",
       "weight": 1.0
     },
     {
@@ -17322,7 +17299,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L155",
+      "source_location": "L147",
       "weight": 1.0
     },
     {
@@ -17344,7 +17321,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L92",
+      "source_location": "L84",
       "weight": 1.0
     },
     {
@@ -18650,5 +18627,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "f63283c68724627774729e8fdced60453caaf9bf"
+  "built_at_commit": "d4310dbda895110888a8557e800188b0091343df"
 }

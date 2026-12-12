@@ -41,7 +41,7 @@ if (-not (Test-Path (Join-Path $taskRuntime 'release') -PathType Leaf)) {
 }
 
 New-Item -ItemType Directory -Path $taskInput, $taskImageRoot | Out-Null
-Copy-Item 'target/djlink-1.0.0.jar' $taskInput
+Copy-Item 'target/djlink-1.1.0.jar' $taskInput
 Copy-Item 'README.md', 'LICENSE', 'THIRD_PARTY.md' $taskInput
 $taskAppDocs = Join-Path $taskInput 'docs'
 New-Item -ItemType Directory -Path $taskAppDocs | Out-Null
@@ -49,12 +49,12 @@ $taskSourceDocs = Get-ChildItem (Join-Path $PSScriptRoot 'docs') -Filter '*.md' 
 if (-not $taskSourceDocs) { throw 'Aucun document utilisateur trouvé dans docs/.' }
 Copy-Item $taskSourceDocs.FullName $taskAppDocs
 
-& $taskJpackage --type app-image --name DJLink --input $taskInput --main-jar djlink-1.0.0.jar --main-class local.djlink.WindowsLauncher --runtime-image $taskRuntime --dest $taskImageRoot --app-version 1.0.0 --vendor DJLink --icon (Join-Path $PSScriptRoot 'assets/DJLink.ico')
+& $taskJpackage --type app-image --name DJLink --input $taskInput --main-jar djlink-1.1.0.jar --main-class local.djlink.WindowsLauncher --runtime-image $taskRuntime --dest $taskImageRoot --app-version 1.1.0 --vendor DJLink --icon (Join-Path $PSScriptRoot 'assets/DJLink.ico')
 if ($LASTEXITCODE -ne 0) { throw "La création de l'image applicative Windows a échoué." }
 
 $taskRequiredFiles = @(
     (Join-Path $taskApp 'DJLink.exe'),
-    (Join-Path $taskApp 'app/djlink-1.0.0.jar'),
+    (Join-Path $taskApp 'app/djlink-1.1.0.jar'),
     (Join-Path $taskApp 'app/README.md'),
     (Join-Path $taskApp 'app/LICENSE'),
     (Join-Path $taskApp 'app/THIRD_PARTY.md'),

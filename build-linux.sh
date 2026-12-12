@@ -41,7 +41,7 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 artifact=DJLink-Linux-x86_64-beta4.tar.gz
-jar=djlink-1.0.0.jar
+jar=djlink-1.1.0.jar
 
 python3 "$repo/build.py"
 mkdir -- "$work/input"
@@ -51,7 +51,7 @@ cp -- "$repo/target/$jar" "$work/input/"
     --strip-debug --no-header-files --no-man-pages --output "$work/runtime"
 "$jdk_bin/jpackage" --type app-image --name DJLink --input "$work/input" --main-jar "$jar" \
     --main-class local.djlink.LinuxLauncher --runtime-image "$work/runtime" --dest "$work" \
-    --app-version 1.0.0 --vendor DJLink --icon "$repo/assets/DJLink.png"
+    --app-version 1.1.0 --vendor DJLink --icon "$repo/assets/DJLink.png"
 
 app=$work/DJLink
 cp -- "$repo/README.md" "$repo/LICENSE" "$repo/THIRD_PARTY.md" "$app/"

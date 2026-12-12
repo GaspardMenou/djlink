@@ -24,7 +24,7 @@ Le workflow **Windows app** conserve les vérifications Java/JavaScript, la simu
 Si le JAR local final est prêt, on peut préparer un ZIP d’essai en reprenant le lanceur et le runtime Windows x64 de `target/windows-metadata/DJLink-Windows.zip` :
 
 ```sh
-python3 scripts/assemble-windows-beta4-test.py --jar target/djlink-1.0.0.jar
+python3 scripts/assemble-windows-beta4-test.py --jar target/djlink-1.1.0.jar
 ```
 
 Le script exige que le SHA256 du ZIP source concorde avec le manifeste et l’empreinte locale attendue. Il vérifie les signatures PE x64, le lanceur jpackage et la version Java du runtime. Il remplace seulement le JAR et les documents courants d’application, conserve le runtime Windows source, puis relit le ZIP produit et écrit son propre `.sha256`. Le résultat est créé dans un nouveau dossier `target/beta4-local-windows-test-*`, nommé `DJLink-Windows-beta4-Mac-assembly-UNTESTED.zip`.

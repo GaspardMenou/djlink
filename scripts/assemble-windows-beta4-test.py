@@ -99,7 +99,7 @@ def check_jar(path: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--jar", type=Path, default=ROOT / "target/djlink-1.0.0.jar")
+    parser.add_argument("--jar", type=Path, default=ROOT / "target/djlink-1.1.0.jar")
     parser.add_argument("--base-zip", type=Path, default=BASE_ZIP)
     args = parser.parse_args()
     jar_path = args.jar.resolve()
@@ -124,6 +124,7 @@ def main() -> int:
     output_hash = output_zip.with_suffix(output_zip.suffix + ".sha256")
 
     replacements = {name: source.read_bytes() for name, source in REPLACE_PATHS.items()}
+    # The beta 3 launcher in the legacy base ZIP expects its original classpath.
     replacements["DJLink/app/djlink-1.0.0.jar"] = jar_path.read_bytes()
     replacements.update(documentation)
     with zipfile.ZipFile(base_path) as source, zipfile.ZipFile(output_zip, "x", compression=zipfile.ZIP_DEFLATED) as target:

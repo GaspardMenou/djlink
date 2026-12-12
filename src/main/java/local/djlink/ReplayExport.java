@@ -41,7 +41,7 @@ public final class ReplayExport {
 
     public static void main(String[] args) {
         if (args.length < 2 || args.length > 3) {
-            System.err.println("Usage : java -cp djlink-1.0.0.jar local.djlink.ReplayExport capture.jsonl sortie.json [session]");
+            System.err.println("Usage : java -cp djlink-1.1.0.jar local.djlink.ReplayExport capture.jsonl sortie.json [session]");
             System.exit(2);
         }
         try {

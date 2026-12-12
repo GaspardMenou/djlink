@@ -132,7 +132,7 @@ def build():
     subprocess.run(['javac', '--release', '17', '-encoding', 'UTF-8', '-cp', os.pathsep.join(map(str, dependencies)),
                     '-d', str(classes), *map(str, java_files)], check=True)
     shutil.copytree(ROOT / 'src/main/resources', classes, dirs_exist_ok=True)
-    output = ROOT / 'target/djlink-1.0.0.jar'
+    output = ROOT / 'target/djlink-1.1.0.jar'
     entries = {}
     for dependency in dependencies:
         with zipfile.ZipFile(dependency) as archive:
@@ -153,7 +153,7 @@ def build():
     entries['META-INF/sources/beat-link-8.0.0-sources.jar'] = sources.read_bytes()
     for name in ('LICENSE', 'THIRD_PARTY.md'):
         entries['META-INF/' + name] = (ROOT / name).read_bytes()
-    entries['META-INF/MANIFEST.MF'] = b'Manifest-Version: 1.0\nMain-Class: local.djlink.DjLink\n\n'
+    entries['META-INF/MANIFEST.MF'] = b'Manifest-Version: 1.0\nMain-Class: local.djlink.DjLink\nImplementation-Version: 1.1.0-beta.4\n\n'
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         for name, data in entries.items():
             archive.writestr(name, data)

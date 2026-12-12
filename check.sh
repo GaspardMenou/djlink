@@ -3,8 +3,8 @@ set -eu
 cd "$(dirname "$0")"
 python3 build.py
 mkdir -p target/checks
-javac --release 17 -encoding UTF-8 -cp target/djlink-1.0.0.jar -d target/checks src/test/java/local/djlink/*.java
-java -ea -cp target/checks:target/djlink-1.0.0.jar local.djlink.SelfCheck
+javac --release 17 -encoding UTF-8 -cp target/djlink-1.1.0.jar -d target/checks src/test/java/local/djlink/*.java
+java -ea -cp target/checks:target/djlink-1.1.0.jar local.djlink.SelfCheck
 if command -v node >/dev/null 2>&1; then
   for script in src/main/resources/web/*.js; do node --check "$script"; done
   node src/test/motion-check.js

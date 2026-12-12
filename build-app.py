@@ -26,7 +26,7 @@ if not runtime.exists():
     subprocess.run([str(java_home / 'bin/jlink'), '--add-modules',
                     'java.base,java.desktop,java.logging,java.sql,java.naming,java.net.http,jdk.httpserver,jdk.unsupported',
                     '--strip-debug', '--no-header-files', '--no-man-pages', '--output', str(runtime)], check=True)
-shutil.copyfile(ROOT / 'target/djlink-1.0.0.jar', resources / 'djlink.jar')
+shutil.copyfile(ROOT / 'target/djlink-1.1.0.jar', resources / 'djlink.jar')
 shutil.copyfile(ROOT / 'assets/DJLink.icns', resources / 'DJLink.icns')
 for name in ('README.md', 'THIRD_PARTY.md'):
     shutil.copyfile(ROOT / name, resources / name)
@@ -41,7 +41,7 @@ with (APP / 'Info.plist').open('wb') as out:
     plistlib.dump({'CFBundleName':'DJ Link', 'CFBundleDisplayName':'DJ Link',
                   'CFBundleExecutable':'DJLink', 'CFBundleIdentifier':'local.djlink.monitor',
                   'CFBundleIconFile':'DJLink.icns',
-                  'CFBundleVersion':'1', 'CFBundleShortVersionString':'1.0.0',
+                  'CFBundleVersion':'4', 'CFBundleShortVersionString':'1.1.0',
                   'CFBundlePackageType':'APPL', 'LSMinimumSystemVersion':'13.0', 'NSHighResolutionCapable':True,
                   'NSLocalNetworkUsageDescription':'Détecter le XDJ-AZ et recevoir les états PRO DJ LINK sur le réseau local.',
                   'NSAppTransportSecurity':{'NSAllowsLocalNetworking':True}}, out)
@@ -66,7 +66,7 @@ if args.archive:
         for binary in (contents / 'MacOS/DJLink', java):
             subprocess.run(['lipo', str(binary), '-verify_arch', arch], check=True)
         subprocess.run([str(java), '-version'], check=True)
-        if (contents / 'Resources/djlink.jar').read_bytes() != (ROOT / 'target/djlink-1.0.0.jar').read_bytes():
+        if (contents / 'Resources/djlink.jar').read_bytes() != (ROOT / 'target/djlink-1.1.0.jar').read_bytes():
             raise RuntimeError('Le moteur extrait du ZIP diffère du JAR compilé.')
         shutil.move(packaged, archive)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
