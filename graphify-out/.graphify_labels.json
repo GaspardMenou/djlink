@@ -10,17 +10,16 @@
   "8": "app.js",
   "9": "DJ Link",
   "10": "Equalizer motif: four cyan bars on a dark rounded square",
-  "11": "motion-check.js",
+  "11": ".main",
   "12": "ReplayExport.java",
-  "13": "RecordedSession",
-  "14": "LinuxLauncher.java",
+  "13": "simulation-check.js",
+  "14": "ReplayExport",
   "15": "WavePalette",
   "16": "build-linux.sh",
-  "17": "Override",
+  "17": "Données du mixeur XDJ-AZ dans DJLink",
   "18": "DJLink.png · icône source",
   "19": "wave-renderer.js",
   "20": "browser-fixture.js",
-  "21": "browser-check.js",
-  "22": "simulation-check.js",
-  "23": "DjSimulation"
+  "21": "Décision du 23 novembre 2026",
+  "22": "pull_request_template.md"
 }

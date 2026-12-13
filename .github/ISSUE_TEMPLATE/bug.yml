@@ -1,0 +1,55 @@
+name: Signaler un bug
+description: Décrire un problème reproductible dans DJ Link.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce formulaire est public. Garde les journaux, les captures réseau et les exports de session en local. Pour une faille potentielle, consulte la [procédure de sécurité](https://github.com/GaspardMenou/djlink/security/policy).
+  - type: input
+    id: version
+    attributes:
+      label: Version de DJ Link ou commit
+      placeholder: v1.1.0-beta.4
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Système, navigateur et matériel
+      description: Précise le firmware si tu le connais. Pour un problème visuel, indique la taille de fenêtre et le zoom.
+      placeholder: Windows 11, Edge, 1366 × 768, XDJ-AZ
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Comment le problème apparaît-il ?
+      options:
+        - Matériel connecté
+        - Simulateur
+        - Relecture d’une session
+        - Installation ou démarrage
+        - Autre
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire le problème
+      description: Pour le tempo, précise le deck master, la source choisie et la sortie MIDI ou OSC.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Résultat observé
+      description: Ajoute éventuellement une capture du simulateur ou un message d’erreur anonymisé.
+    validations:
+      required: true

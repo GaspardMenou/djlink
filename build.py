@@ -153,6 +153,17 @@ def build():
     entries['META-INF/sources/beat-link-8.0.0-sources.jar'] = sources.read_bytes()
     for name in ('LICENSE', 'THIRD_PARTY.md'):
         entries['META-INF/' + name] = (ROOT / name).read_bytes()
+    # These upstream binaries omit their license texts. Match the exact version
+    # so a dependency upgrade cannot silently reuse the previous notice.
+    for dependency in dependencies:
+        prefix = f'META-INF/licenses/{dependency.stem}/'
+        if any(name.startswith(prefix) and Path(name).name.lower().startswith(('license', 'copying'))
+               for name in entries):
+            continue
+        notice = ROOT / 'LICENSES' / (dependency.stem + '.txt')
+        if not notice.is_file() or not notice.stat().st_size:
+            raise FileNotFoundError(f'Licence de dépendance manquante : {notice}')
+        entries[prefix + 'LICENSE'] = notice.read_bytes()
     entries['META-INF/MANIFEST.MF'] = b'Manifest-Version: 1.0\nMain-Class: local.djlink.DjLink\nImplementation-Version: 1.1.0-beta.4\n\n'
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         for name, data in entries.items():

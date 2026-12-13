@@ -1,0 +1,16 @@
+# Guides DJ Link
+
+| Objectif | Guide |
+| --- | --- |
+| Installer l’application et démarrer sans matériel | [Premier démarrage](../README.md#premier-démarrage) |
+| Configurer les quatre decks, les couleurs et le zoom | [Affichage de la régie](../README.md#régie-bêta-4) |
+| Relier Daslight, grandMA2 ou une sortie OSC | [Lumière](../README.md#lumière) |
+| Vérifier le master, la reprise après coupure et les boucles sur XDJ-AZ | [Essai en régie](recette-regie.md) |
+| Rejouer une session et lire les diagnostics | [Boucles et relecture](../README.md#boucles-et-relecture-hors-ligne) · [Journaux](../README.md#diagnostic-réseau-et-logs) |
+| Comprendre les limites des niveaux audio et des contrôles d’EQ | [Étude du mixeur XDJ-AZ](etude-mixeur-xdj-az.md) |
+| Compiler l’application | [macOS](../README.md#construire-sur-mac) · [Linux](../README.md#linux) · [Windows](beta-4-windows.md) |
+| Examiner les sources et les licences | [Licence du projet](../LICENSE) · [Composants tiers](../THIRD_PARTY.md) |
+
+## Communauté
+
+[Obtenir de l’aide](https://github.com/GaspardMenou/djlink/blob/main/SUPPORT.md) · [Contribuer](https://github.com/GaspardMenou/djlink/blob/main/CONTRIBUTING.md) · [Code de conduite](https://github.com/GaspardMenou/djlink/blob/main/CODE_OF_CONDUCT.md) · [Sécurité](https://github.com/GaspardMenou/djlink/security/policy)

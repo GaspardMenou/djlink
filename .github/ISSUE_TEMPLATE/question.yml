@@ -1,0 +1,24 @@
+name: Poser une question
+description: Obtenir de l’aide pour installer ou utiliser DJ Link.
+title: "[Aide] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce formulaire est public. Garde les journaux, les captures réseau et les exports de session en local. Pour une faille potentielle, consulte la [procédure de sécurité](https://github.com/GaspardMenou/djlink/security/policy).
+  - type: textarea
+    id: question
+    attributes:
+      label: Que souhaites-tu faire et où bloques-tu ?
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Version de DJ Link, système et matériel
+      placeholder: Mac Apple Silicon, v1.1.0-beta.4, simulateur
+  - type: textarea
+    id: attempts
+    attributes:
+      label: Qu’as-tu déjà essayé ?
+      description: Précise ce que tu observes après chaque vérification utile.

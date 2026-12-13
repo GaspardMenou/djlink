@@ -2,6 +2,8 @@
 
 Application pour suivre un **XDJ-AZ en mode quatre decks** sur Ethernet et envoyer son tempo à une régie lumière. Détection automatique, titres et artistes, waves couleur, position de lecture, pitch, master, sync, boucles et cues lorsqu’ils sont transmis.
 
+[Premier démarrage](#premier-démarrage) · [Guides](docs/README.md) · [Aide](https://github.com/GaspardMenou/djlink/blob/main/SUPPORT.md) · [Contribuer](https://github.com/GaspardMenou/djlink/blob/main/CONTRIBUTING.md) · [Licence EPL-2.0](LICENSE)
+
 ## Télécharger DJ Link 1.1.0 bêta 4
 
 Choisis l’archive de ton système sur la [page de la version](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.4) ou utilise un lien direct ci-dessous. Java est inclus. Conserve le dossier complet après extraction.
@@ -14,6 +16,15 @@ Choisis l’archive de ton système sur la [page de la version](https://github.c
 | Linux x86_64 | [Archive Linux](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.4/DJLink-Linux-x86_64-beta4.tar.gz) | Lance `./DJLink/bin/DJLink` depuis un terminal. |
 
 Les fichiers `.sha256` servent à vérifier les téléchargements. Sur Mac, la signature locale ne comporte ni certificat Developer ID ni notarisation Apple. macOS peut bloquer cette version de test. Vérifie la provenance et l’empreinte de l’archive avant installation.
+
+## Premier démarrage
+
+1. **Sans lecteur**, ouvre **Simulateur** pour essayer les quatre decks, le zoom et les couleurs. À 1 min 05, le deck 3 entre en boucle. Utilise **Retour au direct** pour quitter la simulation.
+2. **Avec le XDJ-AZ**, branche le lecteur et l’ordinateur sur le même réseau de confiance. Ouvre DJ Link, charge un morceau analysé et vérifie le panneau **Réseau**.
+3. **Depuis un autre écran**, ouvre `http://ADRESSE_DU_SERVEUR:8080/` sur le même réseau. Le monitoring est accessible sans authentification. Réserve ce réseau à la régie.
+4. **Pour envoyer le tempo**, choisis une destination dans [Régie lumière](#lumière) sur le poste serveur. Les sorties sont coupées au lancement. Vérifie le résultat côté réception avant le spectacle.
+
+Pour une première installation, consulte la [fiche d’essai en régie](docs/recette-regie.md). Pour compiler le projet, choisis [macOS](#construire-sur-mac), [Linux](#linux) ou [Windows](#windows).
 
 ## Régie bêta 4
 
@@ -44,7 +55,7 @@ Branche le Mac et le XDJ-AZ au même réseau. Autorise **DJLink** dans Réglages
 
 La fenêtre utilise WebKit natif, avec un moteur Java local. L’app arrête le moteur qu’elle a démarré quand on la quitte. Si un moteur DJ Link tourne déjà sur 8080, elle le réutilise sans l’arrêter. Elle relance son propre moteur en cas d’arrêt inattendu.
 
-Le monitoring reste accessible à **http://localhost:8080** et, sur le LAN, à `http://ADRESSE_DU_MAC:8080`. Les réglages de sortie se modifient uniquement depuis localhost sur le Mac serveur. Le monitoring est destiné à un réseau local de confiance, sans authentification.
+Sur le poste serveur, le monitoring et les réglages sont accessibles via **http://localhost:8080**.
 
 Pour utiliser le moteur sans fenêtre macOS :
 
@@ -126,7 +137,7 @@ Le bouton **Réseau** ouvre les compteurs par deck : âge du dernier état, inte
 
 Un résumé est enregistré en JSONL toutes les cinq secondes ; les événements et captures sont vidés sur disque toutes les 250 ms, hors du thread de réception UDP. Les logs contiennent les timings et les numéros de deck, sans titres ni adresses. Dans l’app : `~/Library/Application Support/DJLink/logs`. Avec le moteur en ligne de commande : `data/`, ou le dossier défini par `-Ddjlink.dataDir=...`. Un fichier par jour, rotation à 10 Mo avec une archive précédente par jour. Les logs réseau du jour et des 29 jours précédents sont conservés ; les fichiers plus anciens sont supprimés au démarrage du writer et au changement de date, selon la date locale du serveur. Les fichiers étrangers, dossiers, liens symboliques et fichiers datés dans le futur sont conservés. Une capture temporaire des paquets traités peut être demandée depuis le loopback par `POST /api/capture` avec `{"seconds":20}` (5–60 secondes). Elle enregistre les octets et timestamps reçus dans le log local pour analyser la cadence ; elle n’observe pas les datagrammes qui n’atteignent pas l’app et ne prouve donc pas à elle seule leur perte sur le réseau. Les captures peuvent contenir des identifiants de morceau ; elles restent locales. La file contient au maximum 1 024 événements et ne bloque jamais la réception. Une capture continue si la file déborde : chaque paquet rejeté est compté dans `captureDroppedPackets`, affiché dans le diagnostic local comme cumul depuis le démarrage du moteur et enregistré par un événement `capture_drop` (`dropped`, `total`). Une erreur disque reste affichée ; un seul lot en échec est conservé pour réessai. Un échec après une écriture partielle peut répéter des lignes lors du réessai.
 
-Les logs sont exclus du dépôt et ne sont pas téléchargeables sur le réseau ; leur chemin est affiché uniquement depuis le Mac serveur.
+Les logs sont exclus du dépôt et ne sont pas téléchargeables sur le réseau. Leur chemin est affiché uniquement depuis le poste serveur.
 
 ## API et vérification
 
@@ -142,8 +153,14 @@ Vérifications sans framework : décodage AZ/USB 2, BPM, source master, pause et
 
 Depuis la racine du dépôt, `node src/test/browser-check.js` vérifie aussi la page avec quatre decks simulés sur 17 formats de 320 × 740 à 2 560 × 1 440, avec titres longs, couleur personnalisée, états ON AIR, boucle et vérification de la place du quatrième deck en grille. Le test utilise Edge sur Windows et Chrome sur macOS. La variable `BROWSER` permet de choisir le chemin d’un autre exécutable Chromium. Le workflow Windows exécute ce test en plus de la suite Java/JavaScript.
 
+## Participer au projet
+
+- [Obtenir de l’aide](https://github.com/GaspardMenou/djlink/blob/main/SUPPORT.md) ou [signaler un bug, poser une question et proposer une amélioration](https://github.com/GaspardMenou/djlink/issues/new/choose).
+- [Préparer une contribution](https://github.com/GaspardMenou/djlink/blob/main/CONTRIBUTING.md) et lire le [code de conduite](https://github.com/GaspardMenou/djlink/blob/main/CODE_OF_CONDUCT.md).
+- [Signaler un problème de sécurité](https://github.com/GaspardMenou/djlink/security/policy). Ne publie aucune capture de régie brute dans une issue.
+
 ## Sources et licence
 
-Projet indépendant d’AlphaTheta et de TimecodeLink, sous **EPL-2.0**. Voir [THIRD_PARTY.md](THIRD_PARTY.md) pour les dépendances et les correctifs apportés à Beat Link. Les bibliothèques conservent leurs licences respectives.
+DJ Link est un projet indépendant d’AlphaTheta et de TimecodeLink, distribué sous [Eclipse Public License 2.0](LICENSE). Les [sources de chaque version](https://github.com/GaspardMenou/djlink/tags) sont disponibles sur GitHub. Les bibliothèques conservent leurs licences respectives. Consulte [les notices et les correctifs Beat Link](THIRD_PARTY.md) ainsi que les [textes complémentaires](https://github.com/GaspardMenou/djlink/tree/main/LICENSES).
 
 Références : [Beat Link](https://github.com/Deep-Symmetry/beat-link), [analyse PRO DJ LINK](https://djl-analysis.deepsymmetry.org/djl-analysis/vcdj.html), [Daslight 5](https://www.daslight.com/en/daslight5), [grandMA2 MIDI Remotes](https://help.malighting.com/grandMA2/en/help/key_remote_control_input.html).

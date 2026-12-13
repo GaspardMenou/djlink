@@ -12,21 +12,29 @@ DJ Link utilise [Beat Link 8.0.0](https://github.com/Deep-Symmetry/beat-link), c
 
 Le handshake Lighting reprend les structures publiques de `VirtualRekordbox` de Beat Link. Les champs d’adresse, de MAC et d’identifiant sont calculés à l’exécution. Les classes modifiées et ces structures restent régies par EPL-2.0. La génération s’arrête si le code source ne correspond pas exactement aux correctifs attendus.
 
-Le projet est distribué sous EPL-2.0 (voir LICENSE). Les sources modifiées et l’archive de sources Beat Link sont aussi conservées dans META-INF/sources du JAR. Les notices présentes dans chaque dépendance sont recopiées sous META-INF/licenses, sans écrasement entre bibliothèques.
+## Licences des composants distribués
 
-Autres bibliothèques téléchargées depuis Maven Central (leurs licences propres continuent de s’appliquer) :
+La [licence EPL-2.0 de DJ Link](LICENSE) couvre le projet. Les dépendances gardent leurs propres conditions. Les [sources de DJ Link par version](https://github.com/GaspardMenou/djlink/tags) et le [script de construction](https://github.com/GaspardMenou/djlink/blob/main/build.py) permettent de retrouver les versions et les transformations appliquées. Pour reproduire une distribution, utilise le tag de la version concernée.
 
-| Bibliothèque | Version | Licence |
+| Composant | Version | Licence ou notice de la version utilisée |
 | --- | --- | --- |
-| electro | 0.1.4 | EPL-2.0 |
-| crate-digger | 0.2.1 | EPL-2.0 |
-| commons-math3 | 3.6.1 | Apache-2.0 |
-| remotetea-oncrpc | 1.1.4 | LGPL-2.1 |
-| kaitai-struct-runtime | 0.10 | MIT |
-| sqlite-jdbc (willena) | 3.49.0.0 | Apache-2.0 / BSD pour les composants SQLite |
-| apiguardian-api | 1.1.2 | Apache-2.0 |
-| slf4j-api, slf4j-simple | 1.7.36 | MIT |
-| Gson | 2.13.2 | Apache-2.0 |
+| Beat Link | 8.0.0 | [EPL-2.0](https://github.com/Deep-Symmetry/beat-link/blob/v8.0.0/LICENSE.md), avec les adaptations décrites dans ce document |
+| Electro | 0.1.4 | [EPL-1.0](https://github.com/Deep-Symmetry/electro/blob/v0.1.4/LICENSE), copyright © 2018 Deep Symmetry, LLC |
+| Crate Digger | 0.2.1 | [EPL-2.0](https://github.com/Deep-Symmetry/crate-digger/blob/v0.2.1/LICENSE), avec la mention de licences secondaires propre à cette bibliothèque |
+| Apache Commons Math | 3.6.1 | Apache-2.0, fichiers `META-INF/LICENSE.txt` et `META-INF/NOTICE.txt` du JAR |
+| Remote Tea ONC/RPC | 1.1.4 | GNU Library General Public License, version 2 de juin 1991, fichier `META-INF/LICENSE.txt` du JAR. [Sources de la version](https://repo.maven.apache.org/maven2/org/acplt/remotetea/remotetea-oncrpc/1.1.4/remotetea-oncrpc-1.1.4-sources.jar) |
+| Kaitai Struct Java Runtime | 0.10 | [MIT](https://github.com/kaitai-io/kaitai_struct_java_runtime/blob/0.10/LICENSE), copyright © 2015–2022 Kaitai Project |
+| SQLite JDBC (Willena) | 3.49.0.0 | Apache-2.0 et notice BSD de David Crawshaw dans `LICENSE.zentus` |
+| API Guardian | 1.1.2 | Apache-2.0, fichier `META-INF/LICENSE` du JAR |
+| SLF4J API | 1.7.36 | [MIT, QOS.ch](https://github.com/qos-ch/slf4j/blob/v_1.7.36/slf4j-api/src/main/java/org/slf4j/Logger.java) |
+| SLF4J Simple | 1.7.36 | [MIT, QOS.ch](https://github.com/qos-ch/slf4j/blob/v_1.7.36/slf4j-simple/src/main/java/org/slf4j/impl/SimpleLogger.java) |
+| Gson | 2.13.2 | [Apache-2.0](https://github.com/google/gson/blob/gson-parent-2.13.2/LICENSE) |
+
+**Écarts de métadonnées.** Les POM inclus dans Beat Link 8.0.0 et Crate Digger 0.2.1 indiquent EPL-1.0. Le tableau reprend les licences des tags amont cités, qui indiquent EPL-2.0. Le texte de Crate Digger précise les conditions applicables à ses licences secondaires. Ce choix ne modifie pas la licence du code DJ Link.
+
+**Contenu des archives.** Le JAR contient les sources Beat Link modifiées et l’archive source d’origine dans `META-INF/sources/`. Les notices présentes dans les JAR amont sont conservées sous `META-INF/licenses/<bibliothèque-version>/`. Depuis la mise à jour documentaire du 13 décembre 2026, la construction y ajoute aussi les [textes complémentaires](https://github.com/GaspardMenou/djlink/tree/main/LICENSES) absents des JAR amont. Les archives de la bêta 4 publiées le 12 décembre ne contiennent pas encore ces compléments.
+
+**Java embarqué.** Les workflows GitHub Actions utilisent Eclipse Temurin 17. Le runtime créé par `jlink` fournit ses propres textes dans `runtime/legal/` sur Windows et Mac et dans `lib/runtime/legal/` sur Linux. Le fichier `release` du runtime identifie la distribution et sa version. Voir les [sources de Temurin 17](https://github.com/adoptium/temurin17-binaries/releases) pour la version correspondante.
 
 Références du protocole : [états détaillés](https://djl-analysis.deepsymmetry.org/djl-analysis/vcdj.html), [requêtes de métadonnées](https://djl-analysis.deepsymmetry.org/djl-analysis/track_metadata.html).
 
@@ -84,11 +92,11 @@ Sur la minute capturée le 27 novembre à 23:08:44, les JAR de DJlink construits
 
 ### CI Windows et distribution
 
-Le `main` distant et le commit local pointaient vers `64ffacc`. Le workflow Windows de ce commit a réussi le 15 octobre 2026. La release publiée la plus récente est `v1.0.0-beta.3`, du 2 octobre, sur `915e486`, trois commits avant `main`. Les changements de la copie de travail doivent encore passer sur Windows. [Run Windows](https://github.com/GaspardMenou/djlink/actions/runs/38710027932) · [Release bêta 3](https://github.com/GaspardMenou/djlink/releases/tag/v1.0.0-beta.3)
+Le `main` distant et le commit local pointaient vers `64ffacc`. Le workflow Windows de ce commit a réussi le 15 octobre 2026. Lors de cette vérification du 27 novembre, la release la plus récente était `v1.0.0-beta.3`, du 2 octobre, sur `915e486`, trois commits avant `main`. Les changements de la copie de travail restaient à vérifier sur Windows. [Run Windows](https://github.com/GaspardMenou/djlink/actions/runs/38710027932) · [Release bêta 3](https://github.com/GaspardMenou/djlink/releases/tag/v1.0.0-beta.3)
 
 Garder les versions des actions pour la recette du Mixer. `checkout` est au dernier niveau relevé, 7.0.1. Une mise à jour séparée de `setup-java` de 6.0.1 à 6.3.0 demande de choisir si les annotations du compilateur restent actives. `setup-python` 7.1.0 ajoute notamment la sélection d’un miroir, facultative pour le Python 3.12 actuel en 7.0.0. L’évolution d’`upload-artifact` 7.0.1 vers 7.0.2 concerne notamment les reprises de téléchargement sur HTTP 429. [checkout](https://github.com/actions/checkout/releases/tag/v7.0.1) · [setup-java](https://github.com/actions/setup-java/releases/tag/v6.3.0) · [setup-python](https://github.com/actions/setup-python/releases/tag/v7.1.0) · [upload-artifact](https://github.com/actions/upload-artifact/releases/tag/v7.0.2)
 
-## Bêta 4 locale du 12 décembre 2026
+## Bêta 4 du 12 décembre 2026
 
 La version stable retenue reste [Beat Link 8.0.0](https://github.com/Deep-Symmetry/beat-link/releases/tag/v8.0.0). La [comparaison avec le commit 75d1ef63](https://github.com/Deep-Symmetry/beat-link/compare/v8.0.0...75d1ef631b512a3afaccfe59b989bee1705591ed) compte 44 commits. Depuis la préversion du 27 octobre, le seul changement de main est une [mise à jour du plugin Maven de publication](https://github.com/Deep-Symmetry/beat-link/commit/75d1ef631b512a3afaccfe59b989bee1705591ed). Les apports suivants de Deep Symmetry sont adaptés aux sources stables dans `build.py` sous EPL-2.0.
 
