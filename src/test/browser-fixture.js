@@ -3,7 +3,26 @@
   const failures = [];
   const check = (condition, message) => { if (!condition) failures.push(message); };
   const el = id => document.getElementById(id);
-  const decks = Array.from({length:4}, (_, i) => ({number:i+1, online:true, statusAvailable:true,
+  if (location.search === '?simulation=1') {
+    try {
+      const setup = el('sim-setup'), seek = el('sim-seek');
+      for (const count of [4,2,6,4]) {
+        setup.value = String(count);
+        setup.dispatchEvent(new Event('change'));
+        el('sim-play').click();
+        seek.value = (count - 1) * 30000;
+        seek.dispatchEvent(new Event('input'));
+        check(document.querySelectorAll('.deck:not([hidden])').length === count, 'visible simulated decks ' + count);
+        check(el('badge-' + count).textContent === 'Master', 'simulated master ' + count);
+        check(el('badge-1').textContent === (count === 4 ? 'XDJ-AZ' : 'CDJ-3000'), 'simulated model');
+        check(document.documentElement.scrollWidth <= innerWidth + 1, 'simulator overflow');
+      }
+      check(window.fixtureRequests === 0, 'simulation contacted the live engine');
+    } catch (error) { failures.push(error.message); }
+    window.parent.postMessage({simulation:true, result:failures.length ? failures.join(', ') : 'PASS'}, '*');
+    return;
+  }
+  const decks = Array.from({length:4}, (_, i) => ({number:i+1, model:'XDJ-AZ', address:'127.0.0.1', online:true, statusAvailable:true,
     trackId:100+i, sourcePlayer:i+1, source:'USB_2_SLOT', trackType:'REKORDBOX', title:`Track ${i+1}`,
     artist:'Test artist', bpm:120+i, pitch:0, position:60000, duration:180, playing:true, beat:1, beatAt:1,
     master:i===0, ended:false, synced:i!==0, onAir:i<2, reverse:false,
@@ -98,7 +117,7 @@
     const settle = () => new Promise(resolve => setTimeout(resolve, 55));
     await settle();
     const dimensions = mode => {
-      const rows = [...document.querySelectorAll('.mixer-row')].map(row => {
+      const rows = [...document.querySelectorAll('.deck:not([hidden]) .mixer-row')].map(row => {
         const box = row.getBoundingClientRect();
         const children = [...row.querySelectorAll('.mixer-level,.mixer-eq,.mixer-fx')].map(child => {
           const rect = child.getBoundingClientRect();
@@ -110,7 +129,7 @@
         deck4:document.querySelectorAll('.deck')[3].getBoundingClientRect().bottom, rows};
     };
     const checkGeometry = mode => {
-      for (const [i, deck] of [...document.querySelectorAll('.deck')].entries()) {
+      for (const [i, deck] of [...document.querySelectorAll('.deck:not([hidden])')].entries()) {
         const box = deck.getBoundingClientRect();
         const head = deck.querySelector('.deck-head').getBoundingClientRect();
         const header = [...deck.querySelector('.deck-head').children].map(node=>node.getBoundingClientRect());
@@ -159,6 +178,36 @@
     await new Promise(resolve => setTimeout(resolve, 100));
     check(el('wave-1').width > 0 && el('overview-4').width > 0, 'wave canvases');
     check(document.documentElement.scrollWidth <= innerWidth + 1, `horizontal overflow ${document.documentElement.scrollWidth}/${innerWidth}`);
+    const visibleDecks = () => [...document.querySelectorAll('[data-deck]:not([hidden])')].map(b => b.dataset.deck).join();
+    check(visibleDecks() === '1,2,3,4', 'AZ switches');
+    const cdjs = {...sample, sourceGeneration:'cdjs', selectedDeck:6, decks:Array.from({length:6}, (_, i) => ({
+      ...decks[i%4], number:i+1, sourcePlayer:i+1, model:i%2 ? 'CDJ-3000X' : 'CDJ-3000', address:'192.0.2.'+(i+1),
+      master:i===5, title:'CDJ '+(i+1), sourceGeneration:'deck-'+i
+    }))};
+    render(cdjs);
+    await settle();
+    check(visibleDecks() === '1,2,3,4,5,6' && el('connection').textContent.includes('6 CDJ'), 'six CDJs');
+    if (innerWidth >= 940) {
+      check(el('title-6').closest('.deck').getBoundingClientRect().bottom <= innerHeight+1, 'six CDJs fit');
+      check(el('wave-6').clientHeight >= 38, 'sixth wave too short');
+    }
+    check(el('network-rows').textContent.includes('CDJ-3000X') && el('network-rows').textContent.includes('192.0.2.6'), 'player identity');
+    check(el('badge-6').textContent === 'Master' && el('master-label').textContent.includes('Deck 6'), 'sixth master');
+    check(el('loop-1').textContent.includes('CDJ') && !el('loop-1').textContent.includes('AZ'), 'CDJ loop');
+    el('deck-select').value = '6'; check(el('deck-select').value === '6', 'sixth routing option');
+    el('mixer-toggle').click(); el('mixer-demo').click(); await settle();
+    checkGeometry('six players');
+    check(document.documentElement.scrollWidth <= innerWidth + 1, 'six player horizontal overflow');
+    el('mixer-toggle').click();
+    const pair = structuredClone(cdjs);
+    for (const deck of pair.decks.slice(1,5)) Object.assign(deck, {model:null,online:false,statusAvailable:false,sourceGeneration:'gone'});
+    render(pair);
+    check(visibleDecks() === '1,6' && !el('title-6').closest('.deck').hidden, 'non-contiguous player numbers');
+    Object.assign(pair.decks[5], {model:null,online:false,statusAvailable:false,conflict:true,sourceGeneration:'conflict',title:null});
+    render(pair);
+    check(!el('notice').hidden && el('notice').textContent.includes('(6)') && el('network-open').textContent.includes('conflit'), 'player number conflict');
+    render(sample);
+    check(visibleDecks() === '1,2,3,4' && el('title-6').closest('.deck').hidden && el('notice').hidden, 'AZ restored');
   } catch (error) { failures.push(error.stack || String(error)); }
   document.body.dataset.browserCheck = failures.length ? `FAIL: ${failures.join('; ')}` : 'PASS';
   if (window.parent !== window) window.parent.postMessage({result:document.body.dataset.browserCheck, measurements:document.body.dataset.measurements}, '*');

@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1014"><title>DJ Link — régie live</title>
-  <link rel="stylesheet" href="/style.css?v=7"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js" defer></script><script src="/player.js" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script><script src="/app.js?v=6" defer></script>
+  <link rel="stylesheet" href="/style.css?v=8"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js" defer></script><script src="/player.js" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script><script src="/app.js?v=7" defer></script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="DJ Link, accueil"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>DJ Link</span></a>
-    <div class="connection"><span class="led" id="led"></span><span id="connection">Recherche du XDJ-AZ</span></div>
+    <div class="connection"><span class="led" id="led"></span><span id="connection">Recherche de lecteurs</span></div>
     <div class="header-actions"><time id="time">--:--:--</time>
       <a class="quiet" id="mode" href="?simulation=1">Simulateur</a>
       <button id="network-open" class="quiet" type="button">Réseau</button>
@@ -18,9 +18,14 @@
   </header>
   <main>
     <h1 class="visually-hidden">Monitoring DJ Link</h1>
-    <div id="notice" class="notice" role="status">Branche le PC au même réseau que le XDJ-AZ. La connexion se fait automatiquement.</div>
+    <div id="notice" class="notice" role="status">Relie cet ordinateur et les lecteurs XDJ-AZ, CDJ-3000 ou CDJ-3000X au même réseau Ethernet.</div>
     <section id="sim-controls" hidden aria-label="Simulation locale">
-      <strong id="sim-name">Mix de démonstration</strong>
+      <select id="sim-setup" aria-label="Configuration du simulateur">
+        <option value="4">XDJ-AZ · 4 decks</option>
+        <option value="2">2 CDJ · 3000 et 3000X</option>
+        <option value="6">6 CDJ · 3000 et 3000X</option>
+      </select>
+      <strong id="sim-name" hidden>Capture locale</strong>
       <button class="quiet" type="button" id="sim-play">Pause</button>
       <input id="sim-seek" type="range" min="0" max="120000" step="100" value="0" aria-label="Parcourir la session">
       <output id="sim-time" for="sim-seek"></output>
@@ -30,7 +35,7 @@
       <span id="sim-error" role="alert" hidden></span>
     </section>
     <div class="workspace">
-      <section class="monitor" aria-label="Monitoring des quatre decks">
+      <section class="monitor" aria-label="Monitoring des decks">
         <div class="monitor-toolbar">
           <div class="layouts" role="group" aria-label="Disposition">
             <button type="button" id="layout-grid" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z"/></svg>Grille</button>
@@ -47,6 +52,8 @@
             <button type="button" data-deck="2" aria-label="Deck 2" aria-pressed="true">2</button>
             <button type="button" data-deck="3" aria-label="Deck 3" aria-pressed="true">3</button>
             <button type="button" data-deck="4" aria-label="Deck 4" aria-pressed="true">4</button>
+            <button type="button" data-deck="5" aria-label="Deck 5" aria-pressed="true" hidden>5</button>
+            <button type="button" data-deck="6" aria-label="Deck 6" aria-pressed="true" hidden>6</button>
           </div>
           <div class="toolbar-options">
             <label class="toggle-label"><input id="show-empty" type="checkbox">Déplier à vide</label>
@@ -56,22 +63,22 @@
           </div>
           <div class="shared-zoom">
             <label for="wave-zoom">Zoom</label>
-            <button id="zoom-out" type="button" aria-label="Dézoomer les quatre waves">−</button>
+            <button id="zoom-out" type="button" aria-label="Dézoomer les waves">−</button>
             <input id="wave-zoom" type="range" min="0" max="6" step="0.05" value="2" aria-describedby="zoom-value">
-            <button id="zoom-in" type="button" aria-label="Zoomer les quatre waves">+</button>
+            <button id="zoom-in" type="button" aria-label="Zoomer les waves">+</button>
             <output id="zoom-value" for="wave-zoom">8 s</output>
           </div>
         </div>
         <p id="mixer-status" class="mixer-status" hidden>Lecture seule · Mixer et master audio indisponibles en live. La liaison Ethernet ne fournit pas ces mesures.</p><div class="decks" id="decks"></div>
         <p id="all-hidden" hidden>Choisis un numéro de deck pour l’afficher.</p>
-        <div class="network-line"><div><span id="packet-count">En attente de données</span><span id="device">Détection automatique du XDJ-AZ</span><span id="network">PRO DJ LINK · recherche du matériel</span></div><a id="raw-state" href="/api/state" target="_blank" rel="noopener">Données JSON ↗</a></div>
+        <div class="network-line"><div><span id="packet-count">En attente de données</span><span id="device">Détection automatique</span><span id="network">PRO DJ LINK · recherche du matériel</span></div><a id="raw-state" href="/api/state" target="_blank" rel="noopener">Données JSON ↗</a></div>
       </section>
       <dialog id="routing-dialog" aria-label="Synchronisation lumière"><form method="dialog" class="dialog-close"><button class="quiet" aria-label="Fermer les réglages lumière">Fermer ×</button></form><aside class="routing" aria-label="Synchronisation lumière">
         <div class="section-head"><h2>Vers la lumière</h2><span class="port-indicator" id="output-indicator">Sorties coupées</span></div>
         <div class="tempo-display"><span>Tempo envoyé</span><div><strong id="master-bpm">—</strong><span>BPM</span></div><p id="master-label">En attente du tempo master</p><div class="beat-strip" id="master-beats" aria-label="Temps dans la mesure"><i></i><i></i><i></i><i></i></div></div>
         <form id="output-form">
           <label for="deck-select">Source du tempo</label>
-          <select id="deck-select"><option value="0">Auto · deck master</option><option value="1">Deck 1</option><option value="2">Deck 2</option><option value="3">Deck 3</option><option value="4">Deck 4</option></select>
+          <select id="deck-select"><option value="0">Auto · deck master</option><option value="1">Deck 1</option><option value="2">Deck 2</option><option value="3">Deck 3</option><option value="4">Deck 4</option><option value="5">Deck 5</option><option value="6">Deck 6</option></select>
           <div class="route-heading"><h3>MIDI</h3><button type="button" id="refresh-midi" class="text-button">Actualiser les ports</button></div>
           <label for="midi-port">Destination MIDI</label><select id="midi-port"><option value="-1">Désactivé</option></select>
           <label for="midi-mode">Format de sortie</label><select id="midi-mode"><option value="clock">Daslight 5 · MIDI Clock</option><option value="tap">grandMA2 · note par beat</option><option value="both">MIDI Clock + note par beat</option></select>
@@ -98,7 +105,7 @@
       <label>Forts<input type="color" value="#fff292"></label>
     </div>
   </dialog>
-  <dialog id="network-dialog" aria-label="Diagnostic réseau"><form method="dialog" class="dialog-close"><button class="quiet" aria-label="Fermer le diagnostic réseau">Fermer ×</button></form><h2>Diagnostic PRO DJ LINK</h2><p id="network-summary">En attente de données.</p><div class="table-scroll"><table><thead><tr><th>Deck</th><th>Âge</th><th>Intervalle</th><th>Gigue</th><th>Retard max.</th><th>Retards</th><th>Trous de séquence</th><th>Beat · retard max.</th><th>Beats tardifs</th><th>Beats absents (est.)</th></tr></thead><tbody id="network-rows"></tbody></table></div><p>Les retards mesurent les interruptions du flux. Les trous de séquence ne sont affichés que si le compteur du lecteur progresse de façon exploitable ; ils ne prouvent pas à eux seuls une perte sur le câble. Les beats absents sont une estimation croisant le tempo annoncé et les sauts de phase, hors boucles non confirmées ou non multiples de quatre beats.</p>    <hr>
+  <dialog id="network-dialog" aria-label="Diagnostic réseau"><form method="dialog" class="dialog-close"><button class="quiet" aria-label="Fermer le diagnostic réseau">Fermer ×</button></form><h2>Diagnostic PRO DJ LINK</h2><p id="network-summary">En attente de données.</p><div class="table-scroll"><table><thead><tr><th>Deck</th><th>Lecteur</th><th>Âge</th><th>Intervalle</th><th>Gigue</th><th>Retard max.</th><th>Retards</th><th>Trous de séquence</th><th>Beat · retard max.</th><th>Beats tardifs</th><th>Beats absents (est.)</th></tr></thead><tbody id="network-rows"></tbody></table></div><p>Les retards mesurent les interruptions du flux. Les trous de séquence ne sont affichés que si le compteur du lecteur progresse de façon exploitable ; ils ne prouvent pas à eux seuls une perte sur le câble. Les beats absents sont une estimation croisant le tempo annoncé et les sauts de phase, hors boucles non confirmées ou non multiples de quatre beats.</p>    <hr>
     <label class="loop-option"><input id="direct-loops" type="checkbox">Boucles du lecteur uniquement</label>
     <p>Si le lecteur annonce une boucle sans ses bornes, le voyant reste actif. Cette option masque les estimations marquées ≈.</p>
     <div id="capture-panel" hidden>

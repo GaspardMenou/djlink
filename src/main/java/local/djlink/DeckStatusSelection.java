@@ -13,9 +13,9 @@ final class DeckStatusSelection {
 
     DeckStatusSelection(Map<Integer, CdjStatus> statuses) { this.statuses = statuses; }
 
-    void clear() {
-        standardFallbacks.clear();
-        master = 0;
+    void remove(int deck) {
+        standardFallbacks.remove(deck);
+        if (master == deck) master = 0;
     }
 
     static boolean isLighting(CdjStatus status) {

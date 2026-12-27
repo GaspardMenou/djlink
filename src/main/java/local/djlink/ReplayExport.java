@@ -84,7 +84,8 @@ public final class ReplayExport {
         AtomicLong clock = new AtomicLong(SIMULATED_START);
         InetAddress source = InetAddress.getLoopbackAddress();
         DjLink app = new DjLink(input.toAbsolutePath().getParent(), reference -> null, clock::get);
-        app.selectTarget(source.getHostAddress());
+        int count = Math.max(4, packets.stream().mapToInt(Packet::deck).max().orElseThrow());
+        app.selectNetwork(PlayerNetwork.replay(source.getHostAddress(), count));
         try {
             long end = (duration + NANOS_PER_MS - 1) / NANOS_PER_MS;
             int next = 0;
@@ -144,7 +145,7 @@ public final class ReplayExport {
             int deck = row.get("deck").getAsInt();
             String bytes = row.get("bytes").getAsString();
             Long position = row.has("position") && !row.get("position").isJsonNull() ? row.get("position").getAsLong() : null;
-            if ((!kind.equals("status") && !kind.equals("beat")) || deck < 1 || deck > 4
+            if ((!kind.equals("status") && !kind.equals("beat")) || deck < 1 || deck > PlayerNetwork.MAX_DECK
                 || bytes.length() < 22 || bytes.length() > 4096) throw new IllegalArgumentException();
             return new Packet(line, received, kind, deck, bytes, position);
         } catch (JsonParseException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException | NullPointerException e) {
@@ -184,9 +185,13 @@ public final class ReplayExport {
         state.addProperty("now", at);
         for (var item : state.getAsJsonArray("decks")) {
             JsonObject deck = item.getAsJsonObject();
+            deck.remove("address");
+            deck.remove("sourceGeneration");
             boolean available = deck.get("statusAvailable").getAsBoolean();
             deck.addProperty("online", available);
-            Long position = available ? positions.get(app.statuses.get(deck.get("number").getAsInt())) : null;
+            CdjStatus status = app.statuses.get(deck.get("number").getAsInt());
+            deck.addProperty("model", available ? status.getDeviceName() : null);
+            Long position = available ? positions.get(status) : null;
             if (position == null) deck.add("position", JsonNull.INSTANCE);
             else deck.addProperty("position", position);
         }

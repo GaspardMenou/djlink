@@ -1,6 +1,8 @@
 # DJ Link
 
-Application pour suivre un **XDJ-AZ en mode quatre decks** sur Ethernet et envoyer son tempo à une régie lumière. Détection automatique, titres et artistes, waves couleur, position de lecture, pitch, master, sync, boucles et cues lorsqu’ils sont transmis.
+DJ Link suit les lecteurs **XDJ-AZ, CDJ-3000 et CDJ-3000X** sur Ethernet et envoie le tempo à une régie lumière. Il affiche titres, artistes, waves couleur, position de lecture, pitch, master, sync, boucles et cues lorsque le lecteur les transmet.
+
+**CDJ-3000 et CDJ-3000X** · Prise en charge expérimentale dans les sources, testée avec des paquets simulés. Les archives de la bêta 4 ci-dessous sont antérieures à cette adaptation. Pour essayer les CDJ, compile les sources de `main` et suis le [guide CDJ](#brancher-les-cdj).
 
 [Premier démarrage](#premier-démarrage) · [Guides](docs/README.md) · [Aide](https://github.com/GaspardMenou/djlink/blob/main/SUPPORT.md) · [Contribuer](https://github.com/GaspardMenou/djlink/blob/main/CONTRIBUTING.md) · [Licence EPL-2.0](LICENSE)
 
@@ -19,24 +21,44 @@ Les fichiers `.sha256` servent à vérifier les téléchargements. Sur Mac, la s
 
 ## Premier démarrage
 
-1. **Sans lecteur**, ouvre **Simulateur** pour essayer les quatre decks, le zoom et les couleurs. À 1 min 05, le deck 3 entre en boucle. Utilise **Retour au direct** pour quitter la simulation.
-2. **Avec le XDJ-AZ**, branche le lecteur et l’ordinateur sur le même réseau de confiance. Ouvre DJ Link, charge un morceau analysé et vérifie le panneau **Réseau**.
+1. **Sans lecteur**, ouvre **Simulateur**. La version compilée depuis les sources propose un XDJ-AZ à quatre decks ou une régie de deux ou six CDJ. Utilise **Retour au direct** pour quitter la simulation.
+2. **Avec les lecteurs**, branche les platines et l’ordinateur sur le même réseau Ethernet de confiance. Ouvre DJ Link, charge un morceau analysé et vérifie le panneau **Réseau**.
 3. **Depuis un autre écran**, ouvre `http://ADRESSE_DU_SERVEUR:8080/` sur le même réseau. Le monitoring est accessible sans authentification. Réserve ce réseau à la régie.
 4. **Pour envoyer le tempo**, choisis une destination dans [Régie lumière](#lumière) sur le poste serveur. Les sorties sont coupées au lancement. Vérifie le résultat côté réception avant le spectacle.
 
 Pour une première installation, consulte la [fiche d’essai en régie](docs/recette-regie.md). Pour compiler le projet, choisis [macOS](#construire-sur-mac), [Linux](#linux) ou [Windows](#windows).
 
-## Régie bêta 4
+## Brancher les CDJ
 
-**Grille** place les quatre decks en carré à partir de 940 px de largeur. **Bandes** permet de comparer les morceaux sur toute la largeur. L’interface garde le choix en mémoire et adapte la hauteur des waves à la fenêtre et aux decks affichés. Une fenêtre plus étroite passe sur une colonne. Les boutons 1 à 4 masquent ou réaffichent chaque deck. Les decks vides sont réduits au démarrage.
+1. Relie les ports LAN des platines et l’ordinateur au même switch PRO DJ LINK. Donne à chaque platine un **Player No.** distinct de 1 à 6, correspondant à sa voie de mixage. Ferme les autres moniteurs qui utilisent les ports UDP 50000 à 50002.
+2. Lance le moteur compilé. Dans **Réseau**, vérifie le modèle et l’adresse de chaque platine. Les numéros restent ceux de la régie, même avec seulement les lecteurs 1 et 6. Si un numéro est en double, DJ Link signale le conflit et suspend le suivi du deck concerné.
+3. Charge un morceau analysé sur une clé USB compatible avec le lecteur. Dans **Régie lumière**, choisis le master automatique ou un deck fixe. Vérifie le tempo et la position avant d’activer MIDI ou OSC. Contrôle le résultat sur le récepteur pendant l’[essai en régie](docs/recette-regie.md#essai-des-cdj-3000-et-cdj-3000x).
+
+En mode LINK, la platine qui joue fournit le tempo et celle qui héberge le morceau fournit le catalogue. Le panneau peut donc afficher le BPM avant le titre ou la wave. La position précise dépend des paquets reçus. Le catalogue OneLibrary du 3000X et les sources en streaming restent à vérifier sur matériel. Les requêtes Lighting visent uniquement le XDJ-AZ.
+
+L’API `/api/state` conserve les quatre premières entrées et s’étend jusqu’au plus grand numéro détecté, au maximum six. Utilise `number`, `model`, `address` et `conflict` pour identifier la platine, `sourcePlayer` pour l’origine du morceau et `statusAvailable` pour la fraîcheur de l’état. Le champ `target` récapitule les adresses. Pour vérifier une réponse de `/api/waveform/N`, compare son champ `sourceGeneration` à celui du deck N.
+
+[Branchements AlphaTheta du CDJ-3000X](https://downloads.support.alphatheta.com/manuals/dj-players/CDJ-3000X/CDJ-3000X_DRI1956B_manual.pdf#page=32) · [Historique du CDJ-3000](https://downloads.support.alphatheta.com/firmwares/dj-players/CDJ-3000/CDJ-3000-Firmware-Change-History-Ver322-en.pdf) · [Position précise dans Beat Link](https://deepsymmetry.org/beatlink/apidocs/org.deepsymmetry.beatlink/org/deepsymmetry/beatlink/PrecisePosition.html)
+
+## Affichage de la régie
+
+**Grille** place les decks sur deux colonnes à partir de 940 px de largeur. **Bandes** permet de comparer les morceaux sur toute la largeur. L’interface garde le choix en mémoire et adapte la hauteur des waves à la fenêtre et aux decks affichés. Une fenêtre plus étroite passe sur une colonne. Les boutons numérotés masquent ou réaffichent chaque deck. Les decks vides sont réduits au démarrage.
 
 Le voyant rouge **ON AIR** suit le routage signalé par le lecteur. **OFF AIR** indique un routage inactif et **AIR —** une information inconnue. Ce voyant est indépendant de la lecture, du tempo master et du niveau sonore.
 
 **Couleurs** permet de conserver la wave d’origine, de teinter chaque deck ou de choisir une palette. **Personnalisé** règle les couleurs des pics faibles, moyens et forts dans la vue détaillée et la vue d’ensemble. Le réglage est local au navigateur. Le zoom commun va de **0,5 à 32 secondes** avec le curseur, les boutons +/− ou Ctrl + molette.
 
-**Simulateur** lance une session de deux minutes avec quatre morceaux fictifs, des passages de master, des pauses et une boucle sur le deck 3 à 1 min 05. Utilise Pause ou le curseur pour examiner une transition. Cette page ne commande aucune sortie et ne coupe pas celles du moteur en direct. **Retour au direct** rouvre la régie. Pour obtenir une page autonome utilisable sans serveur, exécute `python3 scripts/build-demo.py` puis ouvre `target/DJ-Link-Simulateur.html`.
+**Simulateur** propose trois configurations avec des morceaux fictifs. Le master passe au deck suivant toutes les 30 secondes. Utilise **Pause** ou le curseur pour examiner une transition.
 
-Le bouton **Mixer** ajoute une rangée sous chaque forme d’onde pour le niveau, les positions HI/MID/LOW, Sound Color FX et Beat FX. Avec la source Ethernet actuelle, ces valeurs et le niveau audio master sont indisponibles. Le badge **Master** identifie le deck qui donne le tempo. **Mixer → Démo** affiche des exemples fictifs en lecture seule dans cette fenêtre, même sans XDJ-AZ. Les formes d’onde et les sorties MIDI/OSC continuent de suivre le moteur live. Fermer le Mixer désactive la démo. Les sources envisageables et les essais nécessaires sont détaillés dans l’[étude du mixeur XDJ-AZ](docs/etude-mixeur-xdj-az.md).
+| Configuration | Durée | À observer |
+| --- | --- | --- |
+| XDJ-AZ · 4 decks | 2 min | Boucle du deck 3 à 1 min 05 |
+| 2 CDJ · 3000 et 3000X | 1 min | Passage du master au CDJ-3000X à 30 s |
+| 6 CDJ · 3000 et 3000X | 3 min | Decks 5 et 6 au master à 2 min puis 2 min 30 |
+
+Changer de configuration relance la démo. Cette page ne commande aucune sortie et ne coupe pas celles du moteur en direct. **Retour au direct** rouvre la régie. Pour obtenir une page autonome utilisable sans serveur, exécute `python3 scripts/build-demo.py` puis ouvre `target/DJ-Link-Simulateur.html`.
+
+Le bouton **Mixer** ajoute une rangée sous chaque forme d’onde pour le niveau, les positions HI/MID/LOW, Sound Color FX et Beat FX. Avec la source Ethernet actuelle, ces valeurs et le niveau audio master sont indisponibles. Le badge **Master** identifie le deck qui donne le tempo. **Mixer → Démo** affiche des exemples fictifs en lecture seule dans cette fenêtre, même sans lecteur. Les formes d’onde et les sorties MIDI/OSC continuent de suivre le moteur live. Fermer le Mixer désactive la démo. Les sources envisageables et les essais nécessaires sont détaillés dans l’[étude du mixeur XDJ-AZ](docs/etude-mixeur-xdj-az.md).
 
 ## Construire sur Mac
 
@@ -51,7 +73,7 @@ Pour créer aussi un ZIP avec contrôle de la signature locale, de l’architect
 
 On peut ensuite ouvrir directement **DJ Link.app**, ou utiliser **Lancer DJ Link.command**. L’app contient son runtime Java et ne nécessite plus le JDK pour fonctionner. La construction produit une app pour l’architecture du Mac qui la compile. Il s’agit d’une app locale, sans signature Developer ID ni notarisation.
 
-Branche le Mac et le XDJ-AZ au même réseau. Autorise **DJLink** dans Réglages Système → Confidentialité et sécurité → Réseau local si macOS le demande. Les requêtes Lighting sont retentées après une erreur d’envoi, même si l’autorisation arrive après le démarrage. Le mode quatre decks du XDJ-AZ est conservé. Ferme les autres moniteurs PRO DJ LINK qui occupent les ports UDP 50000–50002. Aucune adresse du lecteur n’est codée dans le projet. Si plusieurs AZ sont présents, l’app garde celui déjà sélectionné, sinon le premier dans l’ordre des adresses.
+Branche le Mac et les lecteurs au même réseau. Autorise **DJLink** dans Réglages Système → Confidentialité et sécurité → Réseau local si macOS le demande. Les requêtes Lighting sont retentées après une erreur d’envoi, même si l’autorisation arrive après le démarrage. Le mode quatre decks du XDJ-AZ est conservé. Ferme les autres moniteurs PRO DJ LINK qui occupent les ports UDP 50000–50002. Aucune adresse du lecteur n’est codée dans le projet. Si plusieurs AZ sont présents, l’app garde celui déjà sélectionné, sinon le premier dans l’ordre des adresses.
 
 La fenêtre utilise WebKit natif, avec un moteur Java local. L’app arrête le moteur qu’elle a démarré quand on la quitte. Si un moteur DJ Link tourne déjà sur 8080, elle le réutilise sans l’arrêter. Elle relance son propre moteur en cas d’arrêt inattendu.
 
@@ -82,7 +104,7 @@ L’option `--no-browser` démarre le moteur seul. `--check` vérifie la page et
 
 Le moteur Java et l’interface sont communs aux trois plateformes. Le lanceur Windows ouvre une fenêtre d’application Edge dédiée, avec son propre profil, sans barre d’adresse. Il ne ferme pas les autres fenêtres Edge. La version macOS utilise WebKit.
 
-Pour le **PC de régie Windows 11 x64**, télécharge [DJLink-Windows-beta4.zip](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.4/DJLink-Windows-beta4.zip), extrais toute l’archive dans un dossier local puis lance **DJLink\DJLink.exe**. Java est inclus : aucun JDK ni Python à installer. Microsoft Edge doit être présent. Branche le PC sur le même switch que le XDJ-AZ et autorise l’application sur le réseau privé si le pare-feu le demande. Ferme les autres moniteurs PRO DJ LINK qui occupent les ports 50000–50002.
+Pour le **PC de régie Windows 11 x64**, télécharge [DJLink-Windows-beta4.zip](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.4/DJLink-Windows-beta4.zip), extrais toute l’archive dans un dossier local puis lance **DJLink\DJLink.exe**. Java est inclus : aucun JDK ni Python à installer. Microsoft Edge doit être présent. Branche le PC sur le même switch que les lecteurs et autorise l’application sur le réseau privé si le pare-feu le demande. Ferme les autres moniteurs PRO DJ LINK qui occupent les ports 50000–50002.
 
 Pour compiler toi-même sur **Windows 10/11**, installe Python 3 et un JDK 17+ avec `javac`, `jlink` et `jpackage` dans PATH. Puis, dans PowerShell :
 
@@ -108,7 +130,7 @@ Le tempo automatique suit le deck master annoncé. Pause, perte de données pend
 
 ## Waves, boucles et réseau
 
-Les données viennent de PRO DJ LINK et du dbserver du lecteur. Le handshake Lighting permet de demander les états du mode quatre decks. La prise en charge de l’AZ est expérimentale.
+Les données viennent de PRO DJ LINK et du dbserver du lecteur. Les CDJ envoient les états standard. Le XDJ-AZ utilise aussi les requêtes Lighting pour ses quatre decks internes.
 
 - Les bornes exactes de boucle sont utilisées lorsqu’elles sont transmises. Sinon, deux retours identiques dans la grille permettent d’estimer les bornes en beats entiers : **≈ et cadre pointillé**. Les boucles manuelles non alignées et celles inférieures à un beat ne sont pas déterminées précisément par cette estimation.
 - Le compteur `h:m:s.ms` affiche une position de morceau. Il est signalé comme estimé lorsqu’il provient de la grille ; ce n’est pas une sortie SMPTE. Les hot cues ne sont affichés que lorsqu’ils sont réellement fournis.
@@ -119,7 +141,7 @@ Les données viennent de PRO DJ LINK et du dbserver du lecteur. Le handshake Lig
 
 ## Boucles et relecture hors ligne
 
-Le statut de boucle est affiché dès sa réception. **AZ** indique des bornes fournies par le lecteur, **≈** une estimation et **Boucle active** une boucle dont les bornes sont inconnues. L’option **Réseau → Boucles du lecteur uniquement** masque les estimations et suspend leur utilisation pour le lissage dans cette fenêtre. Elle laisse les données de l’API et les autres écrans inchangés.
+Le statut de boucle est affiché dès sa réception. **AZ** ou **CDJ** indique des bornes fournies par le lecteur, **≈** une estimation et **Boucle active** une boucle dont les bornes sont inconnues. L’option **Réseau → Boucles du lecteur uniquement** masque les estimations et suspend leur utilisation pour le lissage dans cette fenêtre. Elle laisse les données de l’API et les autres écrans inchangés.
 
 Sur le poste serveur, **Réseau → Boucles en direct** montre le format des statuts, leur taille et les bornes reçues. **Capturer 20 s** enregistre localement les statuts et beats traités. La colonne des octets modifiés compare deux statuts successifs du même morceau et du même format lors d’un changement de boucle. Les écarts sont exprimés en hexadécimal. Un changement simultané peut aussi venir d’un compteur. Ce diagnostic couvre les paquets que le moteur reçoit. [Essai sur AZ](docs/recette-regie.md)
 
@@ -141,7 +163,7 @@ Les logs sont exclus du dépôt et ne sont pas téléchargeables sur le réseau.
 
 ## API et vérification
 
-Avant de diffuser une nouvelle archive Windows, suivre la [fiche d’essai en régie](docs/recette-regie.md) sur le XDJ-AZ et le PC cible.
+Avant de diffuser une nouvelle archive Windows, suivre la [fiche d’essai en régie](docs/recette-regie.md) avec les modèles concernés et le PC cible.
 
 `GET /api/state`, `/api/bpm`, `/api/waveform/1` à `/4`, `/api/midi`. `POST /api/settings` accepte du JSON depuis le loopback avec Host/Origin localhost:8080 ou 127.0.0.1:8080. Les paramètres sont validés et ne sont pas conservés entre deux démarrages. Les réponses de statut et de wave incluent `sourceGeneration`, un identifiant opaque renouvelé au changement de lecteur et au redémarrage du moteur ; les références de morceau incluent aussi `trackType`. `captureDroppedPackets`, le chemin des logs et les détails de capture sont réservés au loopback.
 
@@ -151,7 +173,7 @@ Avant de diffuser une nouvelle archive Windows, suivre la [fiche d’essai en r�
 
 Vérifications sans framework : décodage AZ/USB 2, BPM, source master, pause et données périmées, encodage OSC, validation des entrées, estimation de boucle, reset de morceau, conservation des titres après réponse vide et lissage (jitter, seek, reverse, wrap et interruption). Les régressions vérifient aussi la cadence de clock avec réveils retardés, les resets de source, les récupérations de wave en arrière-plan, les réponses de navigateur arrivant dans le désordre, les diagnostics avec pitch, les débordements de capture, les erreurs disque, la rétention de 30 jours et les contrôles HTTP de Host/Origin/loopback. Ces vérifications utilisent des récepteurs MIDI et paquets simulés, sans envoyer au matériel. Node.js est facultatif pour le moteur mais nécessaire pour exécuter la vérification JavaScript.
 
-Depuis la racine du dépôt, `node src/test/browser-check.js` vérifie aussi la page avec quatre decks simulés sur 17 formats de 320 × 740 à 2 560 × 1 440, avec titres longs, couleur personnalisée, états ON AIR, boucle et vérification de la place du quatrième deck en grille. Le test utilise Edge sur Windows et Chrome sur macOS. La variable `BROWSER` permet de choisir le chemin d’un autre exécutable Chromium. Le workflow Windows exécute ce test en plus de la suite Java/JavaScript.
+Depuis la racine du dépôt, `node src/test/browser-check.js` vérifie aussi la page avec quatre decks simulés sur 17 formats de 320 × 740 à 2 560 × 1 440, avec titres longs, couleur personnalisée, états ON AIR, boucle et vérification de la place du quatrième deck en grille. Il vérifie également les numéros discontinus et les conflits de lecteurs avec jusqu’à six CDJ simulés. Le test utilise Edge sur Windows et Chrome sur macOS. La variable `BROWSER` permet de choisir le chemin d’un autre exécutable Chromium. Le workflow Windows exécute ce test en plus de la suite Java/JavaScript.
 
 ## Participer au projet
 

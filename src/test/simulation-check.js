@@ -59,6 +59,24 @@ for (let number = 1; number <= 4; number++) {
   assert.ok(colors.size >= 4);
 }
 assert.notDeepEqual(simulation.waveFor(1).samples.slice(0, 500), simulation.waveFor(2).samples.slice(0, 500));
+assert.throws(() => new DjSimulation(3), RangeError);
+for (const count of [2,6]) {
+  const cdjs = new DjSimulation(count);
+  assert.equal(cdjs.durationMs, count * 30000);
+  assert.deepEqual(cdjs.stateAt(cdjs.durationMs), cdjs.stateAt(0));
+  assert.equal(cdjs.waveFor(count + 1), null);
+  for (let n = 1; n <= count; n++) {
+    const s = cdjs.stateAt((n-1)*30000);
+    const d = s.decks[n-1];
+    assert.equal(s.decks.length,count);
+    assert.equal(s.selectedDeck,n);
+    assert.ok(d.master && d.playing && d.onAir);
+    assert.equal(d.model, n%2 ? 'CDJ-3000' : 'CDJ-3000X');
+    assert.equal(d.sourcePlayer, n%2 ? n : n-1);
+    assert.ok(!s.midiActive && !s.settings.osc && s.outputBpm === null);
+    assert.ok(cdjs.waveFor(n).samples.some(sample => sample[0] > 0));
+  }
+}
 console.log('Simulation checks passed');
 
 const RecordedSession = require('../main/resources/web/player.js');
@@ -70,4 +88,10 @@ assert.equal(replay.stateAt(150).settings.osc, false);
 assert.equal(replay.waveFor(1), null);
 assert.throws(() => new RecordedSession({version:1,frames:frames.reverse()}));
 assert.throws(() => new RecordedSession({version:1,frames:[]}));
+const six = new DjSimulation(6).stateAt(150000);
+const recorded = () => new RecordedSession({version:1,frames:[{at:0,state:six}]}).stateAt(0);
+assert.equal(recorded().selectedDeck, 6);
+assert.equal(recorded().decks[5].model, 'CDJ-3000X');
+six.decks.push({...six.decks[0],number:7});
+assert.throws(recorded);
 console.log('Replay checks passed');

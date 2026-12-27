@@ -72,6 +72,10 @@ def build():
     generated = ROOT / 'target/generated-sources'
     # Narrow compatibility fixes to the upstream EPL-2.0 sources, kept in the jar.
     patches = {
+        # Beat Link PR #103: CDJ-3000X also accepts flexible dbserver requests.
+        'org/deepsymmetry/beatlink/DeviceFinder.java': [(
+            'Set.of("CDJ-3000", "XDJ-AZ")',
+            'Set.of("CDJ-3000", "CDJ-3000X", "XDJ-AZ")')],
         'org/deepsymmetry/beatlink/VirtualCdj.java': [(
             '            case CDJ_STATUS:',
             '            case DEVICE_REKORDBOX_LIGHTING_HELLO_BYTES:\n            case CDJ_STATUS:'), (
@@ -110,9 +114,11 @@ def build():
         'org/deepsymmetry/beatlink/data/CrateDigger.java': [(
             '    public synchronized void start() throws Exception {',
             '    public synchronized void start() throws Exception {\n'
-            '        // XDJ-AZ uses Device Library Plus IDs; DeviceSQL IDs can identify unrelated tracks.\n'
+            '        // Use dbserver throughout mixed networks. DeviceSQL IDs can identify unrelated OneLibrary tracks.\n'
             '        if (DeviceFinder.getInstance().isRunning() && DeviceFinder.getInstance().getCurrentDevices().stream()\n'
-            '                .anyMatch(device -> device.getDeviceName().equalsIgnoreCase("XDJ-AZ"))) return;')],
+            '                .anyMatch(device -> device.getDeviceName().equalsIgnoreCase("XDJ-AZ") ||\n'
+            '                        device.getDeviceName().equalsIgnoreCase("CDJ-3000") ||\n'
+            '                        device.getDeviceName().equalsIgnoreCase("CDJ-3000X"))) return;')],
     }
     with zipfile.ZipFile(sources) as archive:
         for name, replacements in patches.items():

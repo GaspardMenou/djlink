@@ -38,6 +38,18 @@ async function cacheChecks() {
   assert.equal(cache.waves.get(1).trackId, 90);
   await cache.load({...deck,statusAvailable:false}); assert.equal(cache.waves.get(1).trackId, 90, 'A short dropout retains the current wave');
   await cache.load({...deck,trackId:0}); assert.equal(cache.waves.size, 0);
+  const cdj = {...deck,number:6,sourceGeneration:'cdj-a'};
+  const first = cache.load(cdj);
+  const other = cache.load(deck);
+  cache.clearDeck(6);
+  assert.equal(requests[7].options.signal.aborted, true);
+  assert.equal(requests[8].options.signal.aborted, false, 'Changing player 6 leaves player 1 alone');
+  const next = cache.load({...cdj,sourceGeneration:'cdj-b'});
+  requests[9].resolve(response('cdj-b',88,6)); await next;
+  requests[7].resolve(response('cdj-a',88,5)); await first;
+  requests[8].resolve(response('restart',88,1)); await other;
+  assert.equal(cache.waves.get(6).samples[0][0], 6);
+  assert.equal(cache.waves.get(1).samples[0][0], 1);
 }
 async function renderChecks() {
   const elements = new Map();
@@ -69,6 +81,11 @@ async function renderChecks() {
   context.sample = dropout; vm.runInContext('render(sample)', context);
   assert.equal(dropout.decks[0].title, 'Old title', 'Same-device dropouts still retain track information');
   assert.equal(vm.runInContext('motions.get(1)', context), sameSourceMotion);
+  const swap = data('A2');
+  swap.decks[0] = {...swap.decks[0],sourceGeneration:'other-cdj',statusAvailable:false,title:null,position:null};
+  context.sample = swap; vm.runInContext('render(sample)', context);
+  assert.equal(swap.decks[0].title, null, 'Replacing one player clears its prior track');
+  assert.notEqual(vm.runInContext('motions.get(1)', context), sameSourceMotion);
   context.sample = data('restart'); vm.runInContext('render(sample)', context);
   assert.notEqual(vm.runInContext('motions.get(1)', context), sameSourceMotion);
 }

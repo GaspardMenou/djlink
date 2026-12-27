@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         editItem.submenu = editMenu; menu.addItem(editItem); NSApp.mainMenu = menu
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1420, height: 940),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "DJ Link — XDJ-AZ"
+        window.title = "DJ Link — PRO DJ LINK"
         window.minSize = NSSize(width: 640, height: 480)
         web = WKWebView(); web.navigationDelegate = self; web.uiDelegate = self
         web.configuration.preferences.isElementFullscreenEnabled = true
@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let decks = json["decks"] as? [Any], decks.count == 4, json["settings"] != nil else { return false }
+              let decks = json["decks"] as? [Any], (4...6).contains(decks.count), json["settings"] != nil else { return false }
         return true
     }
 

@@ -43,7 +43,7 @@ with (APP / 'Info.plist').open('wb') as out:
                   'CFBundleIconFile':'DJLink.icns',
                   'CFBundleVersion':'4', 'CFBundleShortVersionString':'1.1.0',
                   'CFBundlePackageType':'APPL', 'LSMinimumSystemVersion':'13.0', 'NSHighResolutionCapable':True,
-                  'NSLocalNetworkUsageDescription':'Détecter le XDJ-AZ et recevoir les états PRO DJ LINK sur le réseau local.',
+                  'NSLocalNetworkUsageDescription':'Détecter les XDJ-AZ, CDJ-3000 et CDJ-3000X et recevoir leurs états PRO DJ LINK.',
                   'NSAppTransportSecurity':{'NSAllowsLocalNetworking':True}}, out)
 print('Application prête :', APP.parent)
 

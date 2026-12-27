@@ -16,6 +16,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 
 final class RegressionCheck {
+    static final PlayerNetwork LOCAL = PlayerNetwork.replay("127.0.0.1", 4);
     static CdjStatus status(int deck, int id, int bpm, boolean playing, int player, int slot, int type, long now) throws Exception {
         byte[] p = SelfCheck.status(deck, playing, deck == 1).getPacketBytes();
         p[0x28] = (byte)player; p[0x29] = (byte)slot; p[0x2a] = (byte)type;
@@ -55,6 +56,7 @@ final class RegressionCheck {
     static void run() throws Exception {
         Path root = Files.createTempDirectory("djlink-check-");
         try {
+            PlayerNetworkCheck.run(root);
             clock(root); statusPriority(root); masterHandoff(root); loopReports(root); midiFailure(root); outputLoopback(root);
             tracks(root); waveforms(root); diagnostics(); capturesAndLogs(root); replayExport(root); http(root);
         } finally {
@@ -69,7 +71,7 @@ final class RegressionCheck {
         AtomicLong now = new AtomicLong(10_000_000_000L);
         DjLink app = app(root, now);
         try {
-            app.selectTarget("127.0.0.1");
+            app.selectNetwork(LOCAL);
             byte[] data = status(1, 88, 120, true, 1, 14, 6, now.get()).getPacketBytes();
             app.captureUntil = Long.MAX_VALUE;
             app.acceptStatus(new CdjStatus(new DatagramPacket(data, 292, InetAddress.getByName("127.0.0.1"), 50002)));
@@ -105,7 +107,7 @@ final class RegressionCheck {
             public void send(MidiMessage message, long timestamp) { messages.add(message.getStatus()); }
             public void close() { }
         };
-        app.selectTarget("127.0.0.1");
+        app.selectNetwork(LOCAL);
         ClockSchedule schedule = new ClockSchedule();
         try {
             for (int barBeat = 0; barBeat < 12; barBeat++) {
@@ -158,7 +160,7 @@ final class RegressionCheck {
             assert schedule.source.deck() == 2 && Collections.frequency(messages, ShortMessage.START) == starts + 1;
             app.midiReceiver = null;
             assert app.clockStep(schedule, now.get()) == 0 && !app.clockRunning;
-            app.selectTarget(""); assert !app.clockRunning;
+            app.selectNetwork(PlayerNetwork.EMPTY); assert !app.clockRunning;
             assert app.clockStep(schedule, now.get()) == 0;
         } finally { close(app); }
     }
@@ -171,7 +173,7 @@ final class RegressionCheck {
         app.midiReceiver = midi;
         ClockSchedule schedule = new ClockSchedule();
         try {
-            app.selectTarget("127.0.0.1");
+            app.selectNetwork(LOCAL);
             app.acceptStatus(status(88, 120, start));
             app.acceptStatus(announcement(status(2, 99, 128, true, 1, 7, 1, start), 0x0a, false, 0xff));
             assert app.state().get("lightingMode").equals(true);
@@ -203,8 +205,8 @@ final class RegressionCheck {
             app.acceptStatus(status(89, 134, now.get()));
             now.addAndGet(500_000_000);
             app.acceptStatus(announcement(status(90, 136, now.get()), 0x0a, true, 0xff));
-            app.selectTarget("");
-            app.selectTarget("127.0.0.1");
+            app.selectNetwork(PlayerNetwork.EMPTY);
+            app.selectNetwork(LOCAL);
             now.addAndGet(stale);
             assert app.selectedDeck(now.get()) == 0 && !app.state().get("connected").equals(true);
         } finally { close(app); }
@@ -216,7 +218,7 @@ final class RegressionCheck {
         app.settings.midiMode = "tap";
         app.midiReceiver = new TestMidiReceiver();
         try {
-            app.selectTarget("127.0.0.1");
+            app.selectNetwork(LOCAL);
             app.acceptStatus(master(status(88, 120, now.get()), true));
             app.acceptStatus(master(status(2, 99, 130, true, 1, 7, 1, now.get()), false));
             assert app.selectedDeck(now.get()) == 1;
@@ -268,7 +270,7 @@ final class RegressionCheck {
         DjLink app = app(root.resolve("midi-failure"), now);
         ClockSchedule schedule = new ClockSchedule();
         try {
-            app.selectTarget("127.0.0.1");
+            app.selectNetwork(LOCAL);
             app.acceptStatus(status(88, 120, now.get()));
 
             TestMidiReceiver startFailure = new TestMidiReceiver();
@@ -321,7 +323,7 @@ final class RegressionCheck {
             listener.setSoTimeout(2000);
             app.settings.osc = true; app.settings.oscHost = "127.0.0.1"; app.settings.oscPort = listener.getLocalPort();
             app.settings.midiMode = "tap"; app.settings.channel = 2; app.settings.note = 60;
-            app.selectTarget("127.0.0.1"); app.acceptStatus(status(88, 120, now.get()));
+            app.selectNetwork(LOCAL); app.acceptStatus(status(88, 120, now.get()));
             app.acceptBeat(beat(1, 120, 0, 3, now.get()));
             byte[] data = new byte[256]; DatagramPacket packet = new DatagramPacket(data, data.length); listener.receive(packet);
             assert Arrays.equals(Arrays.copyOf(data, packet.getLength()), DjLink.oscMessage("/djlink/beat", 3));
@@ -378,7 +380,7 @@ final class RegressionCheck {
     static void tracks(Path root) throws Exception {
         AtomicLong now = new AtomicLong(10_000_000_000L);
         DjLink app = app(root.resolve("tracks"), now);
-        app.selectTarget("127.0.0.1");
+        app.selectNetwork(LOCAL);
         try {
             app.acceptStatus(status(88, 120, now.get()));
             now.addAndGet(1000); Beat old = beat(1, 120, 0, 1, now.get()); app.acceptBeat(old);
@@ -405,7 +407,7 @@ final class RegressionCheck {
             now.addAndGet(1000); Beat same = beat(1, 140, 0, 1, now.get()); app.acceptBeat(same);
             now.addAndGet(1000); app.acceptStatus(status(99, 140, now.get()));
             assert app.beats.get(1) == same : "An ordinary status update retains the current track's beat";
-            String generation = app.sourceGeneration; app.selectTarget(""); app.selectTarget("127.0.0.1");
+            String generation = app.sourceGeneration; app.selectNetwork(PlayerNetwork.EMPTY); app.selectNetwork(LOCAL);
             assert !generation.equals(app.sourceGeneration) && app.statuses.isEmpty();
         } finally { close(app); }
     }
@@ -424,7 +426,7 @@ final class RegressionCheck {
         }, now::get);
         ExecutorService worker = Executors.newSingleThreadExecutor(), requests = Executors.newFixedThreadPool(8);
         try {
-            app.selectTarget("127.0.0.1"); app.acceptStatus(status(88, 120, now.get()));
+            app.selectNetwork(LOCAL); app.acceptStatus(status(88, 120, now.get()));
             Future<?> fetching = worker.submit(app::waveformTick);
             assert entered.await(1, TimeUnit.SECONDS);
             List<Future<Integer>> responses = new ArrayList<>();
@@ -445,7 +447,7 @@ final class RegressionCheck {
             assert ((List<?>)app.waveform(1).get("samples")).size() <= 12_000;
             app.waveformTick(); assert calls.get() == 2 : "Cached data does not refetch";
             String generation = app.sourceGeneration;
-            app.selectTarget(""); app.selectTarget("127.0.0.1"); app.acceptStatus(status(89, 120, now.get()));
+            app.selectNetwork(PlayerNetwork.EMPTY); app.selectNetwork(LOCAL); app.acceptStatus(status(89, 120, now.get()));
             assert app.waveform(1).get("available").equals(false);
             app.waveformTick();
             assert !generation.equals(app.waveform(1).get("sourceGeneration"));
@@ -455,7 +457,7 @@ final class RegressionCheck {
         AtomicInteger failed = new AtomicInteger();
         DjLink retry = new DjLink(root.resolve("retry"), ref -> { failed.incrementAndGet(); return null; }, now::get);
         try {
-            retry.selectTarget("127.0.0.1"); retry.acceptStatus(status(88, 120, now.get())); retry.waveformTick();
+            retry.selectNetwork(LOCAL); retry.acceptStatus(status(88, 120, now.get())); retry.waveformTick();
             long first = now.get(); now.set(first + 2_999_999_999L);
             retry.acceptStatus(status(88, 120, now.get())); retry.waveformTick(); assert failed.get() == 1;
             now.set(first + 3_000_000_000L); retry.waveformTick(); assert failed.get() == 2;
@@ -468,10 +470,10 @@ final class RegressionCheck {
         }, now::get);
         ExecutorService switchWorker = Executors.newSingleThreadExecutor();
         try {
-            switching.selectTarget("127.0.0.1"); switching.acceptStatus(status(88, 120, now.get()));
+            switching.selectNetwork(LOCAL); switching.acceptStatus(status(88, 120, now.get()));
             Future<?> fetching = switchWorker.submit(switching::waveformTick);
             assert waiting.await(1, TimeUnit.SECONDS);
-            switching.selectTarget("192.0.2.1"); switching.selectTarget("127.0.0.1");
+            switching.selectNetwork(PlayerNetwork.replay("192.0.2.1", 4)); switching.selectNetwork(LOCAL);
             switching.acceptStatus(status(88, 120, now.get())); finish.countDown(); fetching.get(1, TimeUnit.SECONDS);
             assert switching.waveform(1).get("available").equals(false) : "A to B to A rejects the old device generation";
         } finally { finish.countDown(); switchWorker.shutdownNow(); close(switching); }

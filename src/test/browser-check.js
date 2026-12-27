@@ -10,7 +10,8 @@ try {
   fs.copyFileSync('src/test/browser-fixture.js', path.join(dir, 'fixture.js'));
   let html = fs.readFileSync(`${web}/index.html`, 'utf8').replaceAll('src="/', 'src="').replaceAll('href="/style.css', 'href="style.css');
   // Hold MIDI discovery open while the first state arrives. No real network requests.
-  const preload = `<script>window.fixturePosts = 0; window.fetch = (url, options) => {
+  const preload = `<script>window.fixturePosts = 0; window.fixtureRequests = 0; window.fetch = (url, options) => {
+    window.fixtureRequests++;
     if (options?.method === 'POST') window.fixturePosts++;
     if (url === '/api/midi') return new Promise(resolve => { window.sendPorts = resolve; });
     if (url === '/api/state') return new Promise(resolve => { window.sendState = resolve; });
@@ -26,11 +27,16 @@ try {
     [1280,620], [1366,650], [1024,650], [940,800], [768,1024], [390,844], [320,740]
   ]) {
     try {
-      const parent = `<html><body><iframe width="${width}" height="${height}" style="border:0" src="index.html"></iframe><script>addEventListener('message', e => { document.body.dataset.browserCheck = e.data.result; document.body.dataset.measurements = e.data.measurements; });</script></body></html>`;
+      const parent = `<html><body><iframe width="${width}" height="${height}" style="border:0" src="index.html"></iframe><iframe width="${width}" height="${height}" style="border:0" src="index.html?simulation=1"></iframe><script>addEventListener('message', e => {
+        if (e.data.simulation) document.body.dataset.simulationCheck = e.data.result;
+        else { document.body.dataset.browserCheck = e.data.result; document.body.dataset.measurements = e.data.measurements; }
+      });</script></body></html>`;
       const parentPath = path.join(dir, `parent-${width}-${height}.html`); fs.writeFileSync(parentPath, parent);
       const result = spawnSync(browser, ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${path.join(dir, `profile-${width}-${height}`)}`, '--window-size=1500,1000', '--virtual-time-budget=1500', '--dump-dom', pathToFileURL(parentPath).href], {encoding:'utf8', timeout:30000});
       const marker = result.stdout?.match(/data-browser-check="([^"]+)"/);
       if (result.status !== 0 || !marker || marker[1] !== 'PASS') throw new Error(`${width}px: ${result.error?.message || result.signal || marker?.[1] || result.stderr || 'no result'}`);
+      const simulation = result.stdout.match(/data-simulation-check="([^"]+)"/);
+      if (simulation?.[1] !== 'PASS') throw new Error(`Simulator: ${simulation?.[1] || 'no result'}`);
       const measurement = result.stdout.match(/data-measurements="([^"]+)/);
       const measured = JSON.parse(measurement[1].replaceAll('&quot;', '"'));
       if (measured[0].width !== width) throw new Error(`Requested ${width}px, got ${measured[0].width}px`);

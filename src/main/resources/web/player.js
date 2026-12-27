@@ -6,7 +6,8 @@ class RecordedSession {
       throw new Error('Format de session inconnu');
     let previous = -1;
     this.frames = frames.map(({at, state}) => {
-      if (!Number.isSafeInteger(at) || at <= previous || at > 3_600_000 || !Array.isArray(state?.decks) || state.decks.length !== 4)
+      if (!Number.isSafeInteger(at) || at <= previous || at > 3_600_000 || !Array.isArray(state?.decks)
+          || state.decks.length < 4 || state.decks.length > 6)
         throw new Error('Chronologie invalide');
       previous = at;
       const decks = state.decks.map((d,i) => {
@@ -16,7 +17,7 @@ class RecordedSession {
           deck[key] = typeof d[key] === 'boolean' ? d[key] : null;
         for (const key of ['trackId','sourcePlayer','position','pitch','beat','beatNumber','beatAt','duration','bpm','loopStart','loopEnd','loopBeats'])
           deck[key] = Number.isFinite(d[key]) ? d[key] : null;
-        for (const key of ['trackType','source','key','title','artist'])
+        for (const key of ['model','trackType','source','key','title','artist'])
           deck[key] = typeof d[key] === 'string' ? d[key].slice(0,200) : null;
         return deck;
       });
@@ -42,7 +43,6 @@ class RecordedSession {
 }
 
 class SessionPlayer {
-  session = new DjSimulation();
   offset = 0;
   paused = false;
   waveFor(number) { return this.session.waveFor(number); }
@@ -66,12 +66,13 @@ class SessionPlayer {
       $('sim-time').textContent = formatTime(t) + ' / ' + formatTime(this.session.durationMs);
       $('sim-play').textContent = this.paused ? 'Reprendre' : 'Pause';
     };
-    const load = (session,name) => {
+    const setup = $('sim-setup');
+    const load = session => {
       this.session = session;
       this.offset = 0; this.origin = performance.now(); this.paused = false;
       seek.max = session.durationMs - 1;
-      $('sim-name').textContent = name;
-      $('sim-reset').hidden = session instanceof DjSimulation;
+      setup.hidden = session instanceof RecordedSession;
+      $('sim-name').hidden = $('sim-reset').hidden = !setup.hidden;
       $('sim-error').hidden = true;
       draw(true);
     };
@@ -87,15 +88,16 @@ class SessionPlayer {
       const file = event.target.files[0]; if (!file) return;
       try {
         if (file.size > 16 * 1024 * 1024) throw new Error();
-        load(new RecordedSession(JSON.parse(await file.text())), 'Capture locale');
+        load(new RecordedSession(JSON.parse(await file.text())));
       } catch {
         $('sim-error').hidden = false;
         $('sim-error').textContent = 'Session invalide. Choisis un export JSON de ReplayExport de 16 Mo maximum.';
       } finally { event.target.value = ''; }
     };
-    const demo = () => load(new DjSimulation(), 'Mix de démonstration');
+    const demo = () => load(new DjSimulation(Number(setup.value)));
     $('sim-reset').onclick = demo;
-    load(this.session, 'Mix de démonstration');
+    setup.onchange = demo;
+    demo();
     setInterval(() => { if (!this.paused && !document.hidden) draw(); }, 100);
   }
 }

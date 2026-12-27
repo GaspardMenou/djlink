@@ -76,8 +76,10 @@ public final class LinuxLauncher {
             var response = get(client, home.resolve("/api/state"));
             if (response.statusCode() != 200) return false;
             var state = DjLink.JSON.fromJson(response.body(), JsonObject.class);
-            return state != null && state.has("sourceGeneration") && state.has("settings")
-                && state.has("decks") && state.get("decks").isJsonArray() && state.getAsJsonArray("decks").size() == 4;
+            if (state == null || !state.has("sourceGeneration") || !state.has("settings")
+                || !state.has("decks") || !state.get("decks").isJsonArray()) return false;
+            int count = state.getAsJsonArray("decks").size();
+            return count >= 4 && count <= PlayerNetwork.MAX_DECK;
         } catch (IOException | RuntimeException e) {
             return false;
         }

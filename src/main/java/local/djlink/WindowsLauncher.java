@@ -19,7 +19,8 @@ public final class WindowsLauncher {
                 .send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) return false;
             var json = DjLink.JSON.fromJson(response.body(), com.google.gson.JsonObject.class);
-            return json.has("settings") && json.getAsJsonArray("decks").size() == 4;
+            int count = json.getAsJsonArray("decks").size();
+            return json.has("settings") && count >= 4 && count <= PlayerNetwork.MAX_DECK;
         } catch (Exception e) { return false; }
     }
 

@@ -124,7 +124,7 @@ main{padding:0 var(--gutter);margin:auto}
 .deck-switches button{width:31px;color:#8b97a4;background:transparent}
 .deck-switches button[aria-pressed=true]{color:var(--text);background:#25303d;border-color:#49586b}
 .toolbar-options{gap:18px}
-.zoom-label select{min-height:30px;margin:0;padding:4px 8px;width:auto;background:var(--surface);border-color:var(--line)}
+.zoom-label select,#sim-setup{min-height:30px;margin:0;padding:4px 8px;width:auto;background:var(--surface);border-color:var(--line)}
 .shared-zoom{margin-left:auto;gap:8px}
 .shared-zoom button{font-size:18px;width:29px;min-height:29px;padding:0;line-height:1}
 .shared-zoom input{width:clamp(84px,9vw,180px);accent-color:var(--blue)}
@@ -353,4 +353,10 @@ input[type=range]{cursor:pointer}
   .decks:not(.rows) .deck-bpm{font-size:clamp(38px,4.5cqw,52px)}
   .rows:not(.single){--head:66px}
   .rows .track-title{font-size:23px}
+}
+/* Five or six players share three rows on laptop screens. */
+@media(min-width:940px) and (max-height:920px){
+  .decks.many:not(.rows):not(.mixer-visible){--minimum:154px;--head:52px;--overview:15px}
+  .decks.many:not(.rows):not(.mixer-visible) .wave-area{gap:3px;padding-bottom:4px;grid-template-rows:19px minmax(0,1fr) var(--overview) 15px}
+  .decks.many:not(.rows) .onair{height:38px}
 }

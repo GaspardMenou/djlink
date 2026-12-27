@@ -1,15 +1,17 @@
 const $ = id => document.getElementById(id);
-const colors = ['#52d9ff', '#b69cff', '#ffbc68', '#5be3bc'];
+const colors = ['#52d9ff', '#b69cff', '#ffbc68', '#5be3bc', '#ff91ba', '#cdf67c'];
 const simulation = location.search === '?simulation=1' || document.documentElement?.hasAttribute('data-offline');
 let player;
 let state, initialized = false, transportOnline = false;
-const motions = new Map(Array.from({length:4}, (_, i) => [i + 1, new DeckMotion()]));
+const motions = new Map();
 const waveCache = new WaveCache(), waves = waveCache.waves;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const bpm = value => value == null ? '—' : value.toFixed(1);
 const zoomSeconds = () => 32 / 2 ** Number($('wave-zoom').value);
-for (let n = 1; n <= 4; n++) {
+for (let n = 1; n <= colors.length; n++) {
+  motions.set(n, new DeckMotion());
   const article = document.createElement('article');
+  article.hidden = n > 4;
   article.className = 'deck'; article.style.setProperty('--deck-color', colors[n - 1]);
   article.innerHTML = `
     <div class="deck-head">
@@ -117,39 +119,72 @@ function loopLabel(d) {
   if (!d.looping) return 'Pas de boucle';
   if (d.loopStart == null || d.loopEnd == null) return d.slipping ? '↻ Boucle Slip' : '↻ Boucle active';
   const label = d.loopBeats ? d.loopBeats + ' beats' : ((d.loopEnd-d.loopStart)/1000).toFixed(2) + ' s';
-  return '↻ ' + (d.loopInferred ? '≈ ' : simulation ? '' : 'AZ · ') + label;
+  const origin = d.model === 'XDJ-AZ' ? 'AZ' : d.model?.startsWith('CDJ-') ? 'CDJ' : 'Lecteur';
+  return '↻ ' + (d.loopInferred ? '≈ ' : simulation ? '' : origin + ' · ') + label;
 }
 function renderNetwork(s) {
   renderLoopDiagnostics(s);
   const stats = s.decks.map(d => d.network).filter(Boolean);
   const irregular = stats.some(n => n.ageMs > 500 || n.jitterMs > Math.max(40, n.intervalMs * .5));
-  $('network-open').textContent = !s.connected ? 'Réseau · attente' : irregular ? 'Réseau · irrégulier' : 'Réseau · stable';
-  $('network-open').classList.toggle('network-warning', irregular);
+  const conflicts = s.decks.filter(d => d.conflict).map(d => d.number);
+  $('network-open').textContent = conflicts.length ? 'Réseau · conflit' : !s.connected ? 'Réseau · attente' : irregular ? 'Réseau · irrégulier' : 'Réseau · stable';
+  $('network-open').classList.toggle('network-warning', irregular || conflicts.length > 0);
   $('network-summary').textContent = `${s.lightingError ? `Erreur d’envoi : ${s.lightingError} · ` : ''}${s.connected ? 'Signal reçu' : 'Signal en attente'} · lissage ${$('smoothing').selectedOptions[0].textContent} · extrapolation limitée à 1 seconde.`;
-  $('network-rows').innerHTML = s.decks.map(d => { const n = d.network; return `<tr><th>${d.number}</th>${n ? `<td>${n.ageMs} ms</td><td>${n.intervalMs} ms</td><td>${n.jitterMs} ms</td><td>${n.maxGapMs} ms</td><td>${n.latePackets}</td><td>${n.sequenceAvailable ? n.sequenceSkips : 'Non disponible'}</td><td>${n.beatCount ? `${n.beatMaxGapMs} ms` : '—'}</td><td>${n.lateBeats}</td><td>${n.beatPhaseSkipsEstimate}</td>` : '<td colspan="9">Aucun état reçu</td>'}</tr>`; }).join('');
+  $('network-rows').innerHTML = s.decks.map(d => {
+    const n = d.network;
+    const device = d.conflict ? 'Numéro en double' : d.model ? esc(d.model) + '<br>' + esc(d.address) : '—';
+    return `<tr><th>${d.number}</th><td>${device}</td>${n ? `<td>${n.ageMs} ms</td><td>${n.intervalMs} ms</td><td>${n.jitterMs} ms</td><td>${n.maxGapMs} ms</td><td>${n.latePackets}</td><td>${n.sequenceAvailable ? n.sequenceSkips : 'Non disponible'}</td><td>${n.beatCount ? `${n.beatMaxGapMs} ms` : '—'}</td><td>${n.lateBeats}</td><td>${n.beatPhaseSkipsEstimate}</td>` : '<td colspan="9">Aucun état reçu</td>'}</tr>`;
+  }).join('');
   $('network-log-path').textContent = s.logError ? `Erreur de log : ${s.logError}` : s.logDirectory ? `Logs locaux : ${s.logDirectory}` : 'Consulte les logs depuis l’application sur le PC serveur.';
   if (s.captureDroppedPackets != null) $('network-log-path').textContent += ` · Capture : ${s.captureDroppedPackets} paquets non enregistrés depuis le démarrage du moteur.`;
-  const online = s.decks.some(d => d.online);
+  const online = s.decks.filter(d => d.online);
+  const cdjs = online.filter(d => d.model?.startsWith('CDJ-'));
+  const az = online.some(d => d.model === 'XDJ-AZ');
+  const count = cdjs.length + Number(az);
+  const name = count > 1 ? `${count} ${az ? 'lecteurs' : 'CDJ'}` : online[0]?.model || 'Lecteur';
   $('led').classList.toggle('online', s.connected);
-  $('connection').textContent = s.connected ? 'XDJ-AZ connecté' : online ? 'XDJ-AZ détecté' : 'Recherche du XDJ-AZ';
+  $('connection').textContent = count > 1 ? `${name} détectés` : s.connected ? name + ' connecté' : online.length ? name + ' détecté' : 'Recherche de lecteurs';
   $('device').textContent = s.target ? s.target : 'Détection automatique';
-  const noticeChanged = $('notice').hidden !== s.connected;
-  $('notice').hidden = s.connected;
-  $('notice').textContent = s.lightingError ? `Accès réseau : ${s.lightingError}. Sur Mac, vérifie Confidentialité et sécurité → Réseau local → DJLink. Les requêtes sont retentées automatiquement.` : s.linkMessage.includes('impossible') ? s.linkMessage : online
-    ? 'XDJ-AZ détecté. Attente des états de lecture ; les BPM de beat peuvent déjà apparaître.'
-    : 'Branche le PC au même réseau que le XDJ-AZ. Ferme les autres apps PRO DJ LINK pour libérer les ports 50000–50002.';
+  const hideNotice = s.connected && !conflicts.length && !s.lightingError;
+  const noticeChanged = $('notice').hidden !== hideNotice;
+  $('notice').hidden = hideNotice;
+  $('notice').textContent = conflicts.length
+    ? `Numéro de lecteur en double (${conflicts.join(', ')}). Attribue un Player No. différent à chaque platine. DJ Link ignore les decks en conflit.`
+    : s.lightingError ? `Accès réseau du XDJ-AZ : ${s.lightingError}. Sur Mac, vérifie Confidentialité et sécurité → Réseau local → DJLink.`
+    : s.linkMessage.includes('impossible') ? s.linkMessage : online.length
+    ? 'En attente des états de lecture. Les BPM de beat peuvent déjà apparaître.'
+    : 'Relie les CDJ-3000, CDJ-3000X ou XDJ-AZ et cet ordinateur au même réseau Ethernet. Libère les ports UDP 50000–50002.';
   if (noticeChanged) sizeDecks();
   $('packet-count').textContent = `${s.received.toLocaleString('fr-FR')} paquets reçus`;
   $('network').textContent = s.target ? `PRO DJ LINK · ${s.target} · ${s.linkMessage}` : s.linkMessage;
 }
+function syncDecks(decks) {
+  const detected = !simulation && decks.some(d => d.model || d.conflict);
+  let changed = false;
+  for (const button of document.querySelectorAll('[data-deck]')) {
+    const n = Number(button.dataset.deck), d = decks[n-1];
+    const available = !!d && (!detected || !!d.model || d.conflict);
+    if (button.hidden === !available) continue;
+    button.hidden = !available;
+    $(`title-${n}`).closest('.deck').hidden = !available || button.getAttribute('aria-pressed') !== 'true';
+    changed = true;
+  }
+  if (changed) { updateLayout(); sizeDecks(); }
+}
 function render(s) {
   const changedSource = waveCache.setGeneration(s.sourceGeneration);
   const previous = changedSource ? null : state;
-  if (changedSource) for (let n = 1; n <= 4; n++) motions.set(n, new DeckMotion());
+  syncDecks(s.decks);
+  for (const n of motions.keys()) {
+    if (changedSource || previous?.decks[n-1]?.sourceGeneration !== s.decks[n-1]?.sourceGeneration) {
+      motions.set(n, new DeckMotion());
+      waveCache.clearDeck(n);
+    }
+  }
   const receivedAt = performance.now(); transportOnline = true;
   for (const d of s.decks) {
     const last = previous?.decks.find(p => p.number === d.number);
-    if (!d.statusAvailable && last) for (const key of ['trackId','trackType','source','sourcePlayer','title','artist','duration','key','pitch','cues','loopStart','loopEnd','loopBeats','loopInferred','looping']) d[key] = last[key];
+    if (!d.statusAvailable && last && last.sourceGeneration === d.sourceGeneration) for (const key of ['trackId','trackType','source','sourcePlayer','title','artist','duration','key','pitch','cues','loopStart','loopEnd','loopBeats','loopInferred','looping']) d[key] = last[key];
     if (directLoops && d.loopInferred) {
       d.position = d.unwrappedPosition ?? d.position;
       d.loopStart = d.loopEnd = d.loopBeats = null;
@@ -163,7 +198,7 @@ function render(s) {
     $(`title-${n}`).closest('.deck').classList.toggle('unloaded', !d.trackId || (d.ended && !d.title));
     $(`title-${n}`).closest('.deck').classList.toggle('looping', d.statusAvailable && (d.looping === true || d.emergencyLoop === true));
     $(`title-${n}`).closest('.deck').classList.toggle('stale', !d.statusAvailable);
-    const title = d.title || (d.ended ? 'Deck à l’arrêt' : d.trackId ? `Morceau #${d.trackId}` : d.online ? 'Deck vide' : 'En attente du deck');
+    const title = d.conflict ? 'Numéro en double' : d.title || (d.ended ? 'Deck à l’arrêt' : d.trackId ? `Morceau #${d.trackId}` : d.online ? 'Deck vide' : 'En attente du deck');
     $(`title-${n}`).textContent = title;
     $(`title-${n}`).title = title;
     $(`title-${n}`).classList.toggle('empty', !d.title);
@@ -171,7 +206,8 @@ function render(s) {
     $(`artist-${n}`).textContent = artist;
     $(`artist-${n}`).title = artist;
     $(`bpm-${n}`).textContent = bpm(d.bpm);
-    $(`badge-${n}`).textContent = d.master ? 'Master' : d.statusAvailable ? 'Connecté' : d.online ? 'Signal en attente' : 'Signal perdu';
+    $(`badge-${n}`).textContent = d.master ? 'Master' : d.statusAvailable ? d.model || 'Connecté' : d.online ? 'Signal en attente' : 'Signal perdu';
+    $(`badge-${n}`).title = [d.model, d.address].filter(Boolean).join(' · ');
     $(`badge-${n}`).classList.toggle('is-master', d.master);
     $(`play-${n}`).textContent = d.playing === true ? d.reverse ? '◀ Reverse' : '▶ Lecture' : d.playing === false ? d.ended ? 'Fin' : 'Pause' : 'État inconnu';
     $(`play-${n}`).classList.toggle('playing', d.playing === true);
@@ -201,7 +237,7 @@ function render(s) {
   }
   const source = s.decks.find(d => d.number === s.selectedDeck);
   $('master-bpm').textContent = bpm(s.outputBpm);
-  $('master-label').textContent = !source ? 'En attente du tempo master' : `Deck ${source.number}${s.settings.deck === 0 ? ' · master automatique' : ' · source manuelle'}${s.outputBpm == null ? ' · sortie en attente' : ''}`;
+  $('master-label').textContent = !source ? (s.settings.deck ? `Deck ${s.settings.deck} · sortie en attente` : 'En attente du tempo master') : `Deck ${source.number}${s.settings.deck === 0 ? ' · master automatique' : ' · source manuelle'}${s.outputBpm == null ? ' · sortie en attente' : ''}`;
   markBeat('master-beats', source?.beat, s.outputBpm != null && source?.beatAt != null);
   const enabled = s.midiActive || s.settings.osc;
   $('output-indicator').textContent = s.outputError ? 'Erreur de sortie' : enabled ? s.outputBpm != null ? 'Sorties actives' : 'En attente' : 'Sorties coupées';
@@ -238,7 +274,7 @@ async function poll() {
     $('output-indicator').classList.remove('active', 'output-error');
     $('live-output').classList.remove('output-error');
     $('routing-open').classList.remove('output-active');
-    for (let n = 1; n <= 4; n++) {
+    for (const n of motions.keys()) {
       motions.get(n).sample({statusAvailable:false}, performance.now());
       $(`title-${n}`).closest('.deck').classList.add('stale'); $(`title-${n}`).closest('.deck').classList.remove('looping');
       $(`bpm-${n}`).textContent = '—'; $(`badge-${n}`).textContent = 'Connexion perdue'; $(`badge-${n}`).classList.remove('is-master'); $(`play-${n}`).textContent = 'État inconnu'; $(`play-${n}`).classList.remove('playing'); $(`air-${n}`).textContent = 'AIR —'; $(`air-${n}`).classList.remove('active');
@@ -309,7 +345,7 @@ function updateMixer() {
   $('decks').classList.toggle('mixer-demo', mixerDemo);
   document.querySelectorAll('.mixer-row').forEach(row => {
     const number = Number(row.dataset.mixerDeck);
-    const demo = mixerDemoValues[number];
+    const demo = mixerDemoValues[1 + (number - 1) % 4];
     row.hidden = !mixerVisible;
     row.querySelector('.mixer-demo-label').hidden = !mixerDemo;
     row.querySelector('.mixer-value').textContent = mixerDemo ? `${demo.level} dBFS` : 'Indisponible';
@@ -353,6 +389,7 @@ function updateLayout() {
   $('all-hidden').hidden = count > 0;
   $('decks').classList.toggle('rows', layout === 'rows');
   $('decks').classList.toggle('single', count === 1);
+  $('decks').classList.toggle('many', count > 4);
   $('decks').style.setProperty('--count', Math.max(1, count));
   $('decks').style.setProperty('--grid-rows', Math.max(1, Math.ceil(count / 2)));
   for (const name of ['grid','rows']) $('layout-' + name).setAttribute('aria-pressed', String(layout === name));

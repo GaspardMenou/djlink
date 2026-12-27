@@ -1,6 +1,6 @@
 # DJ Link en régie — essai avant diffusion
 
-Essai à réaliser en répétition sur le XDJ-AZ et le PC Windows de régie. Utiliser un moniteur MIDI et un récepteur OSC de test pour comparer les messages effectivement reçus aux compteurs de DJ Link. Laisser le Mixer en mode live.
+Essai à réaliser en répétition avec les platines et le poste de régie. Pour les CDJ, utiliser la [version compilée avec la prise en charge des CDJ](../README.md#brancher-les-cdj). Utiliser un moniteur MIDI et un récepteur OSC de test pour comparer les messages effectivement reçus aux compteurs de DJ Link. Laisser le Mixer en mode live.
 
 Noter la date, la version du firmware, le système, la version exacte du logiciel (tag ou commit et modifications locales), le nom du port MIDI et le mode de liaison. Pour une archive Windows, relever aussi son empreinte avec `Get-FileHash .\DJLink-Windows-beta4.zip`.
 
@@ -16,6 +16,21 @@ Noter la date, la version du firmware, le système, la version exacte du logicie
 Pour chaque anomalie, conserver l’heure, les decks concernés, le résultat observé côté réception et l’extrait correspondant du journal local. Si un deck reste muet après reconnexion, comparer les statuts standard et Lighting de ce deck. Les captures brutes restent locales.
 
 **Décision de diffusion proposée.** Reporter la publication si la source de tempo est erronée, si des impulsions persistent après perte de la source ou si la reprise change de destination sans intervention. Consigner séparément les essais non réalisés.
+
+## Essai des CDJ-3000 et CDJ-3000X
+
+Commencer avec les sorties coupées. Relever le modèle, le firmware et le Player No. de chaque platine. Essayer chaque modèle seul, puis les deux ensemble. Les tests logiciels utilisent des données synthétiques. Ce protocole reste à valider sur matériel.
+
+| Étape | Contrôle en régie |
+| --- | --- |
+| Détection | Brancher les lecteurs par Ethernet. Vérifier modèle, adresse et numéro dans **Réseau**. Si la configuration le permet, inclure les numéros 5 et 6. |
+| Catalogue | Charger un titre analysé depuis une clé locale sur chaque modèle. Comparer titre, artiste, durée, wave et cues. Refaire le test en chargeant la clé de l’autre platine via LINK. Vérifier `sourcePlayer` dans `/api/state`. Utiliser une bibliothèque compatible avec le firmware de chaque lecteur. |
+| Transport | Tester lecture, pause, saut à un hot cue, marche arrière et boucle courte. Comparer la position à l’écran de la platine. Relever si la position est reçue, estimée ou absente. Contrôler les bornes dans **Réseau → Boucles en direct**. |
+| Tempo | Reprendre les essais de tempo et de passage du master ci-dessus. Forcer ensuite un deck, changer le master et vérifier que le récepteur suit toujours le deck choisi. |
+| Départ et retour | Utiliser des pistes locales indépendantes. Éteindre normalement la platine secondaire, puis la rallumer. Le master doit conserver son tempo sans nouveau START. Couper ensuite la source forcée et vérifier l’arrêt de la clock à expiration des états. |
+| Réseau mixte avec AZ | Si le matériel le permet, activer le mode PRO DJ LINK de l’AZ et utiliser les lecteurs externes sur les numéros 3 et 4. Contrôler la provenance de chaque état et le passage de master. Refaire l’essai sur les quatre decks internes de l’AZ seul. |
+
+Conserver les captures localement. Éviter de débrancher le réseau pendant un partage de morceaux, conformément au [manuel AlphaTheta, page 32](https://downloads.support.alphatheta.com/manuals/dj-players/CDJ-3000X/CDJ-3000X_DRI1956B_manual.pdf#page=32).
 
 ## Essai ciblé des boucles sur XDJ-AZ
 

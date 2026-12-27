@@ -4,7 +4,8 @@
 
 | Besoin | Où aller |
 | --- | --- |
-| Installer DJ Link | [Versions et téléchargements](https://github.com/GaspardMenou/djlink/releases) |
+| Essayer les CDJ-3000 et CDJ-3000X | [Compiler et brancher les CDJ](README.md#brancher-les-cdj) · [Simuler deux ou six platines](README.md#affichage-de-la-régie) |
+| Installer la bêta 4 pour XDJ-AZ | [Versions et téléchargements](https://github.com/GaspardMenou/djlink/releases) |
 | Poser une question | [Rechercher une réponse](https://github.com/GaspardMenou/djlink/issues?q=is%3Aissue), puis [ouvrir une question](https://github.com/GaspardMenou/djlink/issues/new?template=question.yml) |
 | Signaler un dysfonctionnement | [Formulaire de bug](https://github.com/GaspardMenou/djlink/issues/new?template=bug.yml) |
 | Demander une amélioration | [Proposition](https://github.com/GaspardMenou/djlink/issues/new?template=feature.yml) |
@@ -12,7 +13,7 @@
 
 ## Vérifications rapides
 
-**Le lecteur est introuvable.** Vérifie que le poste et le XDJ-AZ sont sur le même réseau de confiance et que l’application peut accéder au réseau local. Ferme les autres moniteurs susceptibles d’occuper les ports UDP 50000 à 50002. Consulte ensuite le panneau **Réseau**.
+**Le lecteur est introuvable.** Vérifie que le poste et les lecteurs sont sur le même réseau Ethernet de confiance et que l’application peut accéder au réseau local. Ferme les autres moniteurs susceptibles d’occuper les ports UDP 50000 à 50002. Consulte ensuite le panneau **Réseau**. Pour les [CDJ-3000 et CDJ-3000X](README.md#brancher-les-cdj), vérifie la version installée et attribue un numéro distinct à chaque platine.
 
 **Un téléphone ne voit pas la régie.** Vérifie d’abord que [la page locale](http://localhost:8080/) s’ouvre sur le poste serveur. Sur le téléphone connecté au même réseau, utilise `http://ADRESSE_DU_SERVEUR:8080/`. Les sorties se règlent depuis le poste serveur.
 

@@ -11,9 +11,13 @@ class WaveCache {
     this.generation = generation;
     return true;
   }
+  clearDeck(n) {
+    this.pending.get(n)?.controller.abort();
+    this.pending.delete(n); this.current.delete(n); this.waves.delete(n); this.retries.delete(n);
+  }
   async load(d) {
     if (!d.statusAvailable) return;
-    const n = d.number, generation = this.generation;
+    const n = d.number, generation = d.sourceGeneration ?? this.generation;
     const key = `${generation}:${d.trackId}:${d.sourcePlayer}:${d.source}:${d.trackType}`;
     this.current.set(n, key);
     const old = this.pending.get(n);
@@ -26,7 +30,7 @@ class WaveCache {
     const request = {key, controller:new AbortController()};
     this.pending.set(n, request);
     const timer = setTimeout(() => request.controller.abort(), 5000);
-    const active = () => this.generation === generation && this.current.get(n) === key && this.pending.get(n) === request;
+    const active = () => this.current.get(n) === key && this.pending.get(n) === request;
     try {
       const response = await this.fetchWave(`/api/waveform/${n}`, {signal:request.controller.signal});
       if (!response.ok) throw new Error('Waveform indisponible');

@@ -17,8 +17,8 @@ body:
     id: environment
     attributes:
       label: Système, navigateur et matériel
-      description: Précise le firmware si tu le connais. Pour un problème visuel, indique la taille de fenêtre et le zoom.
-      placeholder: Windows 11, Edge, 1366 × 768, XDJ-AZ
+      description: Indique les modèles, leurs numéros de lecteur et le firmware si tu le connais. Pour un problème visuel, indique la taille de fenêtre et le zoom.
+      placeholder: Windows 11, Edge, 1366 × 768, CDJ-3000 (1) et CDJ-3000X (2)
     validations:
       required: true
   - type: dropdown
@@ -37,7 +37,7 @@ body:
     id: steps
     attributes:
       label: Étapes pour reproduire le problème
-      description: Pour le tempo, précise le deck master, la source choisie et la sortie MIDI ou OSC.
+      description: Pour le tempo, précise le deck master, la source choisie et la sortie MIDI ou OSC. Pour le catalogue, indique quelle platine héberge la clé USB.
     validations:
       required: true
   - type: textarea

@@ -16,7 +16,7 @@ body:
     id: setup
     attributes:
       label: Version de DJ Link, système et matériel
-      placeholder: Mac Apple Silicon, v1.1.0-beta.4, simulateur
+      placeholder: Mac Apple Silicon, branche main, simulateur 6 CDJ
   - type: textarea
     id: attempts
     attributes:

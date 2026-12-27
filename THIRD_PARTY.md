@@ -8,7 +8,8 @@ DJ Link utilise [Beat Link 8.0.0](https://github.com/Deep-Symmetry/beat-link), c
 - `CdjStatus.TrackSourceSlot` conserve la valeur `7` de la seconde clé USB du XDJ-AZ en mode quatre decks.
 - `TimeFinder` vérifie l’absence de position avant de lire `precise`.
 - `ConnectionManager` conserve le port du catalogue tant qu’un autre deck partage la même adresse et relance sa découverte lorsqu’il manque.
-- `CrateDigger` désactive son démarrage automatique en présence du XDJ-AZ pour éviter les associations erronées avec des identifiants DeviceSQL.
+- `DeviceFinder` accepte les requêtes de catalogue du moniteur pour le CDJ-3000X comme pour le CDJ-3000. Ce changement du 27 décembre 2026 reprend la liste de la [contribution Beat Link nº 103](https://github.com/Deep-Symmetry/beat-link/pull/103). Le moniteur utilise l’attribution automatique de Beat Link à partir du numéro 7.
+- `CrateDigger` désactive son démarrage automatique en présence du XDJ-AZ, du CDJ-3000 ou du CDJ-3000X. DJ Link utilise le serveur de métadonnées des platines sur tout le réseau pour éviter de confondre les identifiants DeviceSQL et OneLibrary, y compris si un 3000X rejoint une installation déjà active. La lecture directe de la base OneLibrary ne fait pas partie du portage.
 
 Le handshake Lighting reprend les structures publiques de `VirtualRekordbox` de Beat Link. Les champs d’adresse, de MAC et d’identifiant sont calculés à l’exécution. Les classes modifiées et ces structures restent régies par EPL-2.0. La génération s’arrête si le code source ne correspond pas exactement aux correctifs attendus.
 

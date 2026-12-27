@@ -22,10 +22,13 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 
+import static local.djlink.PlayerNetwork.MAX_DECK;
+
 public final class DjLink {
     static final Gson JSON = new GsonBuilder().serializeNulls().create();
-    volatile String target = "";
+    volatile PlayerNetwork network = PlayerNetwork.EMPTY;
     volatile String sourceGeneration = UUID.randomUUID().toString();
+    final Map<Integer, String> deckGenerations = new HashMap<>();
     final Object inputLock = new Object();
     volatile boolean closed;
     boolean listenersRegistered;
@@ -46,7 +49,7 @@ public final class DjLink {
     final Map<Integer, Long> beatNotBefore = new HashMap<>();
     final AtomicLong received = new AtomicLong();
     volatile String lightingError = "";
-    volatile String linkMessage = "Recherche du XDJ-AZ…";
+    volatile String linkMessage = "Recherche des lecteurs PRO DJ LINK…";
     final ConcurrentMap<Integer, NetworkStats> diagnostics = new ConcurrentHashMap<>();
     final ArrayBlockingQueue<Map<String, Object>> networkEvents = new ArrayBlockingQueue<>(1024);
     final AtomicLong captureDroppedPackets = new AtomicLong();
@@ -99,22 +102,47 @@ public final class DjLink {
     static boolean validTempo(double bpm) { return Double.isFinite(bpm) && bpm >= 20 && bpm <= 400; }
 
     void discover() {
-        if (!DeviceFinder.getInstance().isRunning()) return;
-        List<String> addresses = DeviceFinder.getInstance().getCurrentDevices().stream()
-            .filter(d -> d.getDeviceName().equalsIgnoreCase("XDJ-AZ"))
-            .map(d -> d.getAddress().getHostAddress()).distinct().sorted().toList();
-        String current = target;
-        selectTarget(addresses.contains(current) ? current : addresses.isEmpty() ? "" : addresses.get(0));
+        DeviceFinder finder = DeviceFinder.getInstance();
+        selectNetwork(finder.isRunning() ? PlayerNetwork.discover(finder.getCurrentDevices(), network.azAddress())
+                                         : PlayerNetwork.EMPTY);
     }
 
-    void selectTarget(String next) {
+    private String generationFor(int deck) {
+        return deckGenerations.getOrDefault(deck, sourceGeneration);
+    }
+
+    void selectNetwork(PlayerNetwork next) {
+        boolean stop;
         synchronized (inputLock) {
-            if (next.equals(target)) return;
-            statuses.clear(); statusSelection.clear(); loopChanges.clear(); diagnostics.clear(); requestedWaves.clear(); waveRetries.clear();
-            knownMetadata.clear(); loops.clear(); beats.clear(); beatTimes.clear(); beatNotBefore.clear();
-            target = next; sourceGeneration = UUID.randomUUID().toString();
+            if (next.equals(network)) return;
+            Set<Integer> changed = new HashSet<>();
+            boolean shared = false;
+            for (int n = 1; n <= MAX_DECK; n++) {
+                if (!Objects.equals(network.playerFor(n), next.playerFor(n))) changed.add(n);
+                else if (next.playerFor(n) != null) shared = true;
+            }
+            stop = changed.contains(selectedDeck(settings.deck, nanoTime.getAsLong()));
+            if (!shared) {
+                sourceGeneration = UUID.randomUUID().toString();
+                deckGenerations.clear();
+            }
+            for (int n : changed) {
+                statusSelection.remove(n);
+                statuses.remove(n); loopChanges.remove(n); diagnostics.remove(n);
+                beats.remove(n); beatTimes.remove(n); beatNotBefore.remove(n); loops.remove(n);
+            }
+            for (int n = 1; n <= MAX_DECK; n++) {
+                CdjStatus status = statuses.get(n);
+                // A track can be loaded over LINK from a different player's USB.
+                if (changed.contains(n) || (status != null && changed.contains(status.getTrackSourcePlayer()))) {
+                    knownMetadata.remove(n); requestedWaves.remove(n); waveRetries.remove(n);
+                    if (shared) deckGenerations.put(n, UUID.randomUUID().toString());
+                }
+            }
+            if (!network.azAddress().equals(next.azAddress())) lightingError = "";
+            network = next;
         }
-        stopClock();
+        if (stop) stopClock();
     }
 
     static final class NetworkStats {
@@ -227,7 +255,7 @@ public final class DjLink {
                         "timestamp", System.currentTimeMillis()));
                     if (lastSummaryAt == 0 || now - lastSummaryAt >= 5_000_000_000L) {
                         lastSummaryAt = now;
-                        for (int number = 1; number <= 4; number++) {
+                        for (int number = 1; number <= MAX_DECK; number++) {
                             NetworkStats stats = diagnostics.get(number); if (stats == null) continue;
                             Map<String, Object> record = new LinkedHashMap<>(stats.snapshot(now));
                             record.put("event", "summary"); record.put("deck", number);
@@ -298,9 +326,12 @@ public final class DjLink {
         Beat beat = beats.get(number);
         boolean statusFresh = fresh(status, now);
         boolean beatFresh = fresh(beat, now);
-        boolean online = DeviceFinder.getInstance().isRunning() && DeviceFinder.getInstance().getCurrentDevices().stream()
-            .anyMatch(a -> a.getDeviceNumber() == number && a.getAddress().getHostAddress().equals(target));
-        d.put("online", online);
+        PlayerNetwork.Player player = network.playerFor(number);
+        d.put("online", network.players().containsKey(number) || statusFresh);
+        d.put("model", player == null ? null : player.model());
+        d.put("address", player == null ? null : player.address());
+        d.put("conflict", network.conflicts().contains(number));
+        d.put("sourceGeneration", generationFor(number));
         d.put("statusAvailable", statusFresh);
         d.put("statusBytes", statusFresh ? status.getPacketBytes().length : null);
         d.put("statusFormat", statusFresh ? (DeckStatusSelection.isLighting(status) ? "Lighting" : "Standard") : null);
@@ -346,7 +377,10 @@ public final class DjLink {
         d.put("positionPrecise", false);
         if (statusFresh && TimeFinder.getInstance().isRunning()) {
             TrackPositionUpdate p = TimeFinder.getInstance().getLatestPositionFor(number);
-            if (p != null && now - p.timestamp < STALE_MS * 1_000_000L) {
+            DeviceUpdate update = TimeFinder.getInstance().getLatestUpdateFor(number);
+            if (p != null && update != null && network.accepts(update)
+                && p.timestamp >= beatNotBefore.getOrDefault(number, Long.MIN_VALUE)
+                && now - p.timestamp < STALE_MS * 1_000_000L) {
                 long position = TimeFinder.getInstance().getTimeFor(number);
                 if (position >= 0 && inferred) d.put("unwrappedPosition", position);
                 if (position >= 0) d.put("position", loop == null ? position : wrapPosition(position, loop[0], loop[1]));
@@ -394,9 +428,9 @@ public final class DjLink {
     void metadataTick() {
         MetadataFinder finder = MetadataFinder.getInstance();
         if (!finder.isRunning()) return;
-        for (int number = 1; number <= 4; number++) {
+        for (int number = 1; number <= MAX_DECK; number++) {
             CdjStatus status; String generation;
-            synchronized (inputLock) { status = statuses.get(number); generation = sourceGeneration; }
+            synchronized (inputLock) { status = statuses.get(number); generation = generationFor(number); }
             if (!fresh(status, nanoTime.getAsLong()) || status.getRekordboxId() == 0) continue;
             try {
                 TrackMetadata metadata = finder.getLatestMetadataFor(number);
@@ -406,7 +440,7 @@ public final class DjLink {
                     metadata = finder.requestMetadataFrom(status);
                 }
                 synchronized (inputLock) {
-                    if (generation.equals(sourceGeneration) && matchesMetadata(statuses.get(number), metadata))
+                    if (generation.equals(generationFor(number)) && matchesMetadata(statuses.get(number), metadata))
                         knownMetadata.put(number, metadata);
                 }
             } catch (Exception e) {
@@ -446,6 +480,8 @@ public final class DjLink {
             CdjStatus status = statuses.get(n);
             DataReference track = trackReference(status);
             double bpm = fresh(status, now) && status.isPlaying() && track != null ? tempo(status, beats.get(n), now) : 0;
+            // Only changing the playing device or its track should reset the clock.
+            // A linked USB change invalidates metadata and waves independently.
             return new OutputSource(n, track, sourceGeneration, bpm, beatTimes.getOrDefault(n, 0L));
         }
     }
@@ -453,15 +489,16 @@ public final class DjLink {
     double outputTempo(long now) { return outputSource(now, settings).bpm(); }
 
     Map<String, Object> state() {
-        discover();
         long now = nanoTime.getAsLong();
         Settings cfg = settings;
         Map<String, Object> s = new LinkedHashMap<>();
         List<Map<String, Object>> decks = new ArrayList<>();
         synchronized (inputLock) {
             resumeStandardStatuses(now);
-            for (int i = 1; i <= 4; i++) decks.add(deckSnapshot(i, now));
-            s.put("target", target);
+            int count = network.deckCount();
+            for (int i = 1; i <= count; i++) decks.add(deckSnapshot(i, now));
+            s.put("target", network.players().values().stream().map(PlayerNetwork.Player::address).distinct().sorted()
+                .collect(java.util.stream.Collectors.joining(", ")));
             s.put("sourceGeneration", sourceGeneration);
             s.put("lightingMode", statusSelection.lightingActive(now));
             s.put("loopChanges", Map.copyOf(loopChanges));
@@ -490,10 +527,9 @@ public final class DjLink {
     }
 
     void acceptStatus(CdjStatus cdj) {
-        if (!cdj.getAddress().getHostAddress().equals(target) || cdj.getDeviceNumber() < 1 || cdj.getDeviceNumber() > 4) return;
-        capture(cdj, "status");
         synchronized (inputLock) {
-            if (!cdj.getAddress().getHostAddress().equals(target)) return;
+            if (!network.accepts(cdj)) return;
+            capture(cdj, "status");
             if (statusSelection.accept(cdj)) applyStatus(cdj, cdj.getTimestamp());
         }
     }
@@ -544,10 +580,9 @@ public final class DjLink {
 
     void acceptBeat(Beat beat) {
         int n = beat.getDeviceNumber();
-        if (!beat.getAddress().getHostAddress().equals(target) || n < 1 || n > 4) return;
-        capture(beat, "beat");
         synchronized (inputLock) {
-            if (!beat.getAddress().getHostAddress().equals(target)) return;
+            if (!network.accepts(beat)) return;
+            capture(beat, "beat");
             resumeStandardStatuses(beat.getTimestamp());
             if (beat.getTimestamp() < beatNotBefore.getOrDefault(n, Long.MIN_VALUE)) return;
             CdjStatus source = statuses.get(n);
@@ -571,47 +606,55 @@ public final class DjLink {
 
     void connect() {
         try {
+            linkMessage = "Recherche des lecteurs PRO DJ LINK…";
             DeviceFinder.getInstance().start();
-            while (target.isEmpty()) { discover(); Thread.sleep(250); }
+            discover();
+            while (network.players().isEmpty() && network.azAddress().isEmpty()) { Thread.sleep(250); discover(); }
+            VirtualCdj monitor = VirtualCdj.getInstance();
             if (!listenersRegistered) {
-            MetadataFinder.getInstance().addTrackMetadataListener(update -> {
-                synchronized (inputLock) {
-                    if (matchesMetadata(statuses.get(update.player), update.metadata)) knownMetadata.put(update.player, update.metadata);
-                }
-            });
-            BeatFinder.getInstance().addBeatListener(this::acceptBeat);
-            VirtualCdj.getInstance().setDeviceName("DJ Link Monitor");
-            Set<Integer> occupied = new HashSet<>();
-            DeviceFinder.getInstance().getCurrentDevices().forEach(d -> occupied.add(d.getDeviceNumber()));
-            if (!occupied.contains(5)) VirtualCdj.getInstance().setDeviceNumber((byte)5);
-            else if (!occupied.contains(6)) VirtualCdj.getInstance().setDeviceNumber((byte)6);
-            VirtualCdj.getInstance().addUpdateListener(update -> {
-                if (update instanceof CdjStatus cdj) acceptStatus(cdj);
-            });
-            listenersRegistered = true;
+                MetadataFinder.getInstance().addTrackMetadataListener(update -> {
+                    synchronized (inputLock) {
+                        if (matchesMetadata(statuses.get(update.player), update.metadata)) knownMetadata.put(update.player, update.metadata);
+                    }
+                });
+                BeatFinder.getInstance().addBeatListener(this::acceptBeat);
+                monitor.setDeviceName("DJ Link Monitor");
+                monitor.addUpdateListener(update -> {
+                    if (update instanceof CdjStatus cdj) acceptStatus(cdj);
+                });
+                listenersRegistered = true;
             }
             BeatFinder.getInstance().start();
-            while (true) {
-                linkMessage = "Connexion PRO DJ LINK…";
-                if (VirtualCdj.getInstance().start()) {
-                    MetadataFinder.getInstance().start();
-                    // AZ IDs are Device Library Plus IDs. DeviceSQL/NFS lookup would show unrelated tracks.
-                    WaveformFinder.getInstance().setFindDetails(true);
-                    WaveformFinder.getInstance().setPreferredStyle(WaveformFinder.WaveformStyle.RGB);
-                    WaveformFinder.getInstance().start();
-                    TimeFinder.getInstance().start();
-                    Thread lighting = new Thread(this::lightingLoop, "az-lighting"); lighting.setDaemon(true); lighting.start();
-                    linkMessage = "Écoute PRO DJ LINK active";
-                    break;
-                }
+            linkMessage = "Connexion PRO DJ LINK…";
+            // Beat Link self-assigns a free number starting at 7, leaving 1–6 for real players.
+            if (!monitor.start((byte)0)) {
                 linkMessage = "Aucune annonce reçue. Vérifie le réseau et le mode PRO DJ LINK.";
-                Thread.sleep(3000);
+                return;
+            }
+            discover();
+            MetadataFinder.getInstance().start();
+            WaveformFinder.getInstance().setFindDetails(true);
+            WaveformFinder.getInstance().setPreferredStyle(WaveformFinder.WaveformStyle.RGB);
+            WaveformFinder.getInstance().start();
+            TimeFinder.getInstance().start();
+            linkMessage = "Écoute PRO DJ LINK active";
+            Thread lighting = null;
+            while (monitor.isRunning()) {
+                discover();
+                if (lighting == null && !network.azAddress().isEmpty()) {
+                    lighting = new Thread(this::lightingLoop, "az-lighting");
+                    lighting.setDaemon(true);
+                    lighting.start();
+                }
+                Thread.sleep(250);
             }
         } catch (Exception e) {
             if (VirtualCdj.getInstance().isRunning()) VirtualCdj.getInstance().stop();
             linkMessage = "Connexion impossible : " + e.getMessage()
                 + ". Libère les ports 50000–50002 ; nouvelle tentative automatique dans 3 secondes.";
             System.err.println(linkMessage);
+        } finally {
+            selectNetwork(PlayerNetwork.EMPTY);
         }
     }
 
@@ -634,6 +677,7 @@ public final class DjLink {
             System.arraycopy(prefix, 0, request, 0, prefix.length);
             request[33] = (byte)id; request[36] = (byte)id;
             while (VirtualCdj.getInstance().isRunning()) {
+                String target = network.azAddress();
                 if (!target.isEmpty()) {
                     try {
                         sender.send(new DatagramPacket(hello, hello.length, VirtualCdj.getInstance().getBroadcastAddress(), 50000));
@@ -664,7 +708,7 @@ public final class DjLink {
     }
 
     synchronized void configure(Settings next) throws Exception {
-        if (next == null || next.deck < 0 || next.deck > 4 || next.channel < 1 || next.channel > 16
+        if (next == null || next.deck < 0 || next.deck > MAX_DECK || next.channel < 1 || next.channel > 16
             || next.note < 0 || next.note > 127 || next.midiMode == null || !Set.of("clock", "tap", "both").contains(next.midiMode)
             || next.oscPort < 1 || next.oscPort > 65535) throw new IllegalArgumentException("Paramètres invalides.");
         if (next.oscHost == null || !next.oscHost.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))
@@ -786,7 +830,6 @@ public final class DjLink {
     }
 
     void oscTick() {
-        discover();
         if (!settings.osc) return;
         OutputSource source = outputSource(nanoTime.getAsLong(), settings);
         sendOsc("/djlink/playing", source.bpm() > 0 ? 1 : 0);
@@ -800,15 +843,15 @@ public final class DjLink {
             int number = 0; DataReference reference = null; String generation = "";
             synchronized (inputLock) {
                 long now = nanoTime.getAsLong();
-                for (int n = 1; n <= 4; n++) {
+                for (int n = 1; n <= MAX_DECK; n++) {
                     CdjStatus status = statuses.get(n);
                     DataReference track = trackReference(status);
                     if (!fresh(status, now) || track == null) continue;
                     CachedWave cache = requestedWaves.get(n);
-                    if (cache != null && cache.generation().equals(sourceGeneration) && cache.reference().equals(track)) continue;
+                    if (cache != null && cache.generation().equals(generationFor(n)) && cache.reference().equals(track)) continue;
                     WaveRetry retry = waveRetries.get(n);
-                    if (retry != null && retry.generation().equals(sourceGeneration) && retry.reference().equals(track) && now < retry.after()) continue;
-                    number = n; reference = track; generation = sourceGeneration; break;
+                    if (retry != null && retry.generation().equals(generationFor(n)) && retry.reference().equals(track) && now < retry.after()) continue;
+                    number = n; reference = track; generation = generationFor(n); break;
                 }
             }
             if (number == 0) return;
@@ -821,7 +864,7 @@ public final class DjLink {
                     "timestamp", System.currentTimeMillis(), "error", e.getClass().getSimpleName()));
             }
             synchronized (inputLock) {
-                if (closed || !generation.equals(sourceGeneration) || !reference.equals(trackReference(statuses.get(number)))) return;
+                if (closed || !generation.equals(generationFor(number)) || !reference.equals(trackReference(statuses.get(number)))) return;
                 if (payload != null) {
                     requestedWaves.put(number, new CachedWave(generation, reference, payload)); waveRetries.remove(number);
                 } else waveRetries.put(number, new WaveRetry(generation, reference, nanoTime.getAsLong() + 3_000_000_000L));
@@ -833,9 +876,9 @@ public final class DjLink {
         synchronized (inputLock) {
             CdjStatus status = statuses.get(number);
             CachedWave wave = requestedWaves.get(number);
-            if (fresh(status, nanoTime.getAsLong()) && wave != null && wave.generation().equals(sourceGeneration)
+            if (fresh(status, nanoTime.getAsLong()) && wave != null && wave.generation().equals(generationFor(number))
                 && wave.reference().equals(trackReference(status))) return wave.payload();
-            return Map.of("available", false, "sourceGeneration", sourceGeneration);
+            return Map.of("available", false, "sourceGeneration", generationFor(number));
         }
     }
 
@@ -907,7 +950,7 @@ public final class DjLink {
                 json(e, 200, state()); return;
             }
             if (!e.getRequestMethod().equals("GET")) { json(e, 405, Map.of("error", "Méthode non autorisée.")); return; }
-            if (path.matches("/api/waveform/[1-4]")) { json(e, 200, waveform(Integer.parseInt(path.substring(path.length() - 1)))); return; }
+            if (path.matches("/api/waveform/[1-6]")) { json(e, 200, waveform(Integer.parseInt(path.substring(path.length() - 1)))); return; }
             switch (path) {
                 case "/api/state" -> {
                     Map<String, Object> data = state();
@@ -947,7 +990,6 @@ public final class DjLink {
             while (!Thread.currentThread().isInterrupted()) {
                 app.connect();
                 try {
-                    while (VirtualCdj.getInstance().isRunning()) Thread.sleep(1000);
                     Thread.sleep(3000);
                 } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             }
@@ -971,6 +1013,6 @@ public final class DjLink {
             app.closeMidi();
             app.oscSocket.close(); server.stop(0);
         }));
-        System.out.println("DJ Link : http://localhost:8080 — détection automatique du XDJ-AZ");
+        System.out.println("DJ Link : http://localhost:8080 — détection des XDJ-AZ, CDJ-3000 et CDJ-3000X");
     }
 }
