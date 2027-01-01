@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1014"><title>DJ Link — régie live</title>
-  <link rel="stylesheet" href="/style.css?v=9"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=2" defer></script><script src="/player.js?v=2" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script><script src="/app.js?v=8" defer></script>
+  <link rel="stylesheet" href="/style.css?v=10"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=2" defer></script><script src="/player.js?v=2" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script><script src="/app.js?v=9" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -11,6 +11,7 @@
     <div class="connection"><span class="led" id="led"></span><span id="connection">Recherche de lecteurs</span></div>
     <div class="header-actions"><time id="time">--:--:--</time>
       <a class="quiet" id="mode" href="?simulation=1">Simulateur</a>
+      <button id="inputs-open" class="quiet" type="button" aria-haspopup="dialog" hidden>Entrées</button>
       <button id="network-open" class="quiet" type="button">Réseau</button>
       <button id="routing-open" class="quiet routing-button" type="button"><span>Régie lumière</span><small id="live-output">Sorties coupées</small></button>
       <button id="fullscreen" class="quiet" type="button" aria-label="Plein écran" title="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
@@ -58,6 +59,30 @@
         </article>
       </template>
     </section>
+    <details id="live-inputs" aria-label="Entrées observées en direct" open hidden>
+      <summary><span class="live-title">Entrées en direct</span><span id="live-lost"></span><span id="bridge-status" role="status" hidden></span></summary>
+      <p id="input-error" role="alert" hidden></p>
+      <div id="live-sources"></div>
+      <template id="live-midi-template">
+        <article class="live-source">
+          <div class="source-head"><h3></h3><span class="source-signal"></span></div>
+          <div class="source-tempo"><b class="source-bpm"></b><small>BPM</small><span class="source-transport"></span><div class="source-phase"><i></i></div></div>
+          <span class="source-age"></span>
+        </article>
+      </template>
+      <template id="live-mixer-template">
+        <article class="live-source live-mixer">
+          <div class="source-head"><h3></h3><span class="source-signal"></span><span class="source-age"></span><span class="live-note">Positions des commandes · aucun niveau audio · association visuelle, propre à cette page</span></div>
+          <div class="live-channels">
+            <div class="live-control" data-control="fader1"><div><span>Voie 1</span><b></b></div><div class="source-track"><i></i></div><select data-channel="1" aria-label="Source associée à la voie 1"></select><small></small></div>
+            <div class="live-control" data-control="fader2"><div><span>Voie 2</span><b></b></div><div class="source-track"><i></i></div><select data-channel="2" aria-label="Source associée à la voie 2"></select><small></small></div>
+            <div class="live-control" data-control="fader3"><div><span>Voie 3</span><b></b></div><div class="source-track"><i></i></div><select data-channel="3" aria-label="Source associée à la voie 3"></select><small></small></div>
+            <div class="live-control" data-control="fader4"><div><span>Voie 4</span><b></b></div><div class="source-track"><i></i></div><select data-channel="4" aria-label="Source associée à la voie 4"></select><small></small></div>
+            <div class="live-control" data-control="crossfader"><div><span>Crossfader</span><b></b></div><div class="source-track"><i></i></div></div>
+          </div>
+        </article>
+      </template>
+    </details>
     <div class="workspace">
       <section class="monitor" aria-label="Monitoring des decks">
         <div class="monitor-toolbar">
@@ -119,6 +144,16 @@
     </div>
     <section class="help"><details><summary>Brancher la régie lumière</summary><div class="help-grid"><div><h3>Daslight 5</h3><p>Sur Mac, active un bus dans Configuration audio et MIDI → Studio MIDI → Pilote IAC. Sélectionne ce bus ici, puis active son entrée et « MIDI Clock » dans Daslight. Choisis « MIDI Clock Sync » comme source BPM. Entre deux machines, utilise une session MIDI réseau.</p></div><div><h3>grandMA2</h3><p>Envoie une note par beat vers une entrée MIDI de la régie. Dans Setup → Remote Input Setup → MIDI Remotes, ajoute le canal et la note choisis, type CMD, commande <code>Learn SpecialMaster 3.1</code>. Active les MIDI Remotes. Cette sortie règle le Speed Master 1 par tap tempo.</p></div><div><h3>OSC & réseau</h3><p>Les messages sont <code>/djlink/bpm</code> (float), <code>/djlink/beat</code> (1–4), <code>/djlink/deck</code> et <code>/djlink/playing</code> (entiers). Ils nécessitent un mapping dans le logiciel destinataire. Ouvre l’adresse du Mac sur le port 8080 pour voir le mix depuis une tablette sur le même réseau.</p></div></div></details></section>
   </main>
+  <dialog id="inputs-dialog" aria-labelledby="inputs-title"><form method="dialog" class="dialog-close"><button class="quiet" aria-label="Fermer les entrées">Fermer ×</button></form>
+    <h2 id="inputs-title">Entrées MIDI</h2><p>Observation seule, sur ce PC. Ces réglages ne changent ni les sorties ni le master.</p>
+    <form id="inputs-form">
+      <label for="input-clock">Clock MIDI d’une machine</label><select id="input-clock" disabled></select>
+      <label for="input-xone">Xone:96 en USB MIDI</label><select id="input-xone" disabled></select>
+      <p>Après une perte, actualise les ports puis confirme. Ne relie jamais le port X:LINK du Xone au réseau Ethernet.</p>
+      <div class="inputs-actions"><button type="button" class="quiet" id="inputs-refresh">Actualiser les ports</button><button type="submit" class="primary" id="inputs-apply" disabled>Confirmer les entrées</button></div>
+      <p id="inputs-message" class="form-message" role="status"></p>
+    </form>
+  </dialog>
   <dialog id="palette-dialog" aria-label="Couleurs des waves">
     <div class="section-head"><h2>Couleurs des waves</h2><form method="dialog"><button class="quiet" aria-label="Fermer les couleurs">Fermer ×</button></form></div>
     <p>Original conserve les couleurs reçues. Les autres palettes suivent la hauteur des pics sur les deux vues.</p>

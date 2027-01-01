@@ -122,6 +122,161 @@ function loopLabel(d) {
   const origin = d.model === 'XDJ-AZ' ? 'AZ' : d.model?.startsWith('CDJ-') ? 'CDJ' : 'Lecteur';
   return '↻ ' + (d.loopInferred ? '≈ ' : simulation ? '' : origin + ' · ') + label;
 }
+// Xone channel associations live in this page only. They follow one device session, never a replacement.
+const channelMap = new Map();
+const signalText = source => source.fresh ? 'Reçu' : source.ageMs == null ? 'En attente' : 'Signal perdu';
+const ageText = ms => ms == null ? 'Âge inconnu' : ms < 1000 ? `Reçu il y a ${Math.round(ms)} ms`
+  : `Reçu il y a ${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+function renderInputs(s) {
+  const local = !!s && s.captureRemaining != null;
+  $('inputs-open').hidden = !local;
+  if (!local && $('inputs-dialog').open) resetInputsDialog(true);
+  const bridge = s?.bridge || null;
+  const error = local && s.inputError || '';
+  const all = s?.sources || [];
+  // A silent bridge makes its sources unknown, whatever they last reported.
+  const inputs = all.filter(x => x.kind === 'midi' || x.kind === 'mixer')
+    .map(x => x.origin === 'bridge' && bridge && !bridge.connected ? {...x, fresh:false} : x);
+  const targets = all.filter(x => ['cdj', 'xdj-az', 'midi'].includes(x.kind));
+  if (s) for (const [key, link] of channelMap) {
+    if (!link.id) continue;
+    const mixer = all.find(x => x.id === link.mixerId), target = targets.find(x => x.id === link.id);
+    if (mixer && mixer.sessionId !== link.mixerSession || target && target.sessionId !== link.sessionId)
+      channelMap.set(key, {replaced:true});
+  }
+  const panel = $('live-inputs');
+  const hidden = !inputs.length && !bridge && !error;
+  const resized = panel.hidden !== hidden;
+  panel.hidden = hidden;
+  $('input-error').hidden = !error;
+  updateText($('input-error'), error);
+  const status = $('bridge-status');
+  status.hidden = !bridge;
+  status.classList.toggle('lost', !!bridge && !bridge.connected);
+  updateText(status, !bridge ? '' : bridge.connected
+    ? `Passerelle ${bridge.id} · connectée · RTT ${bridge.rttMs == null ? 'inconnu' : Math.round(bridge.rttMs) + ' ms'}`
+    : `Passerelle ${bridge.id} · liaison perdue${bridge.error ? ' · ' + bridge.error : ''}`);
+  const lost = inputs.filter(x => !x.fresh && x.ageMs != null).length;
+  updateText($('live-lost'), lost ? `${lost} ${lost > 1 ? 'signaux perdus' : 'signal perdu'}` : '');
+  const list = $('live-sources');
+  for (const card of [...list.children])
+    if (!inputs.some(x => x.id === card.dataset.input && x.kind === card.dataset.kind)) card.remove();
+  for (const source of inputs) {
+    const mixer = source.kind === 'mixer';
+    let card = [...list.children].find(node => node.dataset.input === source.id);
+    if (!card) {
+      card = $(mixer ? 'live-mixer-template' : 'live-midi-template').content.firstElementChild.cloneNode(true);
+      card.dataset.input = source.id; card.dataset.kind = source.kind;
+      list.append(card);
+    }
+    const text = (selector, value) => updateText(card.querySelector(selector), value);
+    card.classList.toggle('lost', !source.fresh);
+    text('h3', `${source.label} · ${source.origin === 'bridge' ? 'Pi' : 'USB local'}`);
+    text('.source-signal', signalText(source));
+    text('.source-age', ageText(source.ageMs));
+    if (mixer) { renderMixerChannels(card, source, targets); continue; }
+    text('.source-bpm', bpm(source.fresh ? source.bpm : null));
+    const transport = source.fresh ? source.transport : 'unknown';
+    text('.source-transport', {playing:'▶ Lecture', stopped:'■ Arrêtée'}[transport] || 'Transport inconnu');
+    card.querySelector('.source-transport').classList.toggle('playing', transport === 'playing');
+    const phase = source.fresh ? source.phase ?? null : null;
+    const bar = card.querySelector('.source-phase');
+    bar.classList.toggle('unknown', phase == null);
+    bar.title = phase == null ? 'Phase inconnue' : 'Phase dans le temps';
+    bar.firstElementChild.style.transform = `scaleX(${phase ?? 0})`;
+  }
+  if (resized) sizeDecks();
+}
+function renderMixerChannels(card, mixer, targets) {
+  for (const control of card.querySelectorAll('.live-control')) {
+    const value = mixer.fresh ? mixer.controls?.[control.dataset.control] ?? null : null;
+    updateText(control.querySelector('b'), value == null ? 'Inconnu' : `${value} / 127`);
+    const track = control.querySelector('.source-track');
+    track.classList.toggle('unknown', value == null);
+    track.firstElementChild.style.left = `${(value ?? 0) / 127 * 100}%`;
+    const select = control.querySelector('select');
+    if (!select) continue;
+    const key = JSON.stringify([mixer.id, select.dataset.channel]);
+    const link = channelMap.get(key);
+    const target = targets.find(x => x.id === link?.id);
+    const choices = [['', 'Non associée'], ...targets.map(x => [x.id, x.origin === 'bridge' ? `${x.label} · Pi` : x.label])];
+    if (link?.id && !target) choices.push([link.id, `${link.label} · absent`]);
+    const signature = JSON.stringify(choices);
+    if (select.signature !== signature) {
+      select.replaceChildren(...choices.map(([id, label]) => new Option(label, id)));
+      select.signature = signature;
+    }
+    if (select.value !== (link?.id || '')) select.value = link?.id || '';
+    select.onchange = () => {
+      const chosen = (state.sources || []).find(x => x.id === select.value);
+      if (chosen) channelMap.set(key, {id:chosen.id, sessionId:chosen.sessionId, label:chosen.label, mixerId:mixer.id, mixerSession:mixer.sessionId});
+      else channelMap.delete(key);
+      renderInputs(state);
+    };
+    updateText(control.querySelector('small'), link?.replaced ? 'Appareil remplacé · à associer'
+      : !link ? '' : !target ? 'Source absente'
+      : !target.fresh || target.origin === 'bridge' && state.bridge && !state.bridge.connected ? 'Signal perdu'
+      : target.bpm == null ? 'Tempo inconnu' : `${bpm(target.bpm)} BPM`);
+    const number = /^(?:cdj|xdj-az):([1-6])$/.exec(link?.id || '')?.[1];
+    control.style.borderColor = number ? colors[number - 1] : '';
+  }
+}
+let inputsRequest = 0;
+function inputsMessage(text, error = false) {
+  updateText($('inputs-message'), text); $('inputs-message').classList.toggle('error', error);
+}
+function resetInputsDialog(close) {
+  inputsRequest++;
+  for (const id of ['input-clock', 'input-xone']) { $(id).replaceChildren(); $(id).disabled = true; }
+  $('inputs-apply').disabled = true; $('inputs-refresh').disabled = false;
+  if (close && $('inputs-dialog').open) $('inputs-dialog').close();
+}
+// Without a body this only lists ports. A body is sent on explicit confirmation only.
+async function inputsCall(body) {
+  if (simulation || !transportOnline || state?.captureRemaining == null) {
+    inputsMessage('Connexion au serveur local indisponible.', true); return;
+  }
+  const request = ++inputsRequest;
+  $('inputs-apply').disabled = $('inputs-refresh').disabled = true;
+  inputsMessage(body ? 'Application en cours…' : 'Recherche des ports…');
+  try {
+    const response = await fetch('/api/inputs', {signal: AbortSignal.timeout(5000),
+      ...(body && {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})});
+    const data = await response.json();
+    if (request !== inputsRequest) return;
+    if (!response.ok) throw new Error(data.error || 'Réglage des entrées refusé.');
+    for (const name of ['clock', 'xone']) {
+      const select = $('input-' + name), current = data[name] || '';
+      select.replaceChildren(new Option('Désactivé', ''),
+        ...data.ports.map(p => new Option(p.description && p.description !== p.name ? `${p.name} · ${p.description}` : p.name, p.id)));
+      if (current && !data.ports.some(p => p.id === current)) {
+        const option = new Option('Port configuré indisponible', current);
+        option.dataset.unavailable = 'true'; select.append(option);
+      }
+      select.value = current; select.disabled = false;
+    }
+    inputsMessage(data.error || (body ? 'Entrées appliquées.' : data.ports.length ? '' : 'Aucun port d’entrée MIDI détecté.'), !!data.error);
+  } catch (e) {
+    if (request !== inputsRequest) return;
+    inputsMessage(e.message || 'Réglage des entrées indisponible.', true);
+  }
+  $('inputs-apply').disabled = $('input-clock').disabled;
+  $('inputs-refresh').disabled = false;
+}
+$('inputs-open').addEventListener('click', () => {
+  resetInputsDialog(false); $('inputs-dialog').showModal(); inputsCall();
+});
+$('inputs-refresh').addEventListener('click', () => inputsCall());
+$('inputs-dialog').addEventListener('click', event => { if (event.target === $('inputs-dialog')) $('inputs-dialog').close(); });
+$('inputs-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if ($('inputs-apply').disabled) return;
+  const selects = [$('input-clock'), $('input-xone')];
+  if (selects.some(select => select.selectedOptions[0]?.dataset.unavailable)) {
+    inputsMessage('Rebranche puis actualise le port, choisis-en un autre ou désactive cette entrée.', true); return;
+  }
+  inputsCall({clock:selects[0].value, xone:selects[1].value});
+});
 function renderNetwork(s) {
   renderLoopDiagnostics(s);
   const stats = s.decks.map(d => d.network).filter(Boolean);
@@ -192,7 +347,7 @@ function render(s) {
     motions.get(d.number).sample(d, receivedAt);
   }
   state = s;
-  if (!simulation) renderNetwork(s);
+  if (!simulation) { renderNetwork(s); renderInputs(s); }
   for (const d of s.decks) {
     const n = d.number;
     $(`title-${n}`).closest('.deck').classList.toggle('unloaded', !d.trackId || (d.ended && !d.title));
@@ -262,6 +417,7 @@ async function poll() {
     render(await response.json());
   } catch {
     transportOnline = false;
+    renderInputs(null);
     $('capture-panel').hidden = true; $('loop-rows').innerHTML = '';
     $('led').classList.remove('online'); $('connection').textContent = 'Connexion perdue';
     $('notice').hidden = false; $('notice').textContent = 'Le serveur DJ Link ne répond plus. Relance l’application DJ Link.';
@@ -406,7 +562,7 @@ function sizeDecks() {
 }
 if (typeof ResizeObserver !== 'undefined') {
   const observer = new ResizeObserver(sizeDecks);
-  for (const el of document.querySelectorAll('.topbar, #notice, #sim-controls, #hybrid, .monitor-toolbar, #mixer-status')) observer.observe(el);
+  for (const el of document.querySelectorAll('.topbar, #notice, #sim-controls, #hybrid, #live-inputs, .monitor-toolbar, #mixer-status')) observer.observe(el);
   window.addEventListener('resize', sizeDecks);
   sizeDecks();
 }

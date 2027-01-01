@@ -393,3 +393,31 @@ input[type=range]{cursor:pointer}
   .hybrid-outputs{margin-left:0}
 }
 @media(max-width:360px){#hybrid-sources{grid-template-columns:minmax(0,1fr)}}
+
+/* Live MIDI inputs and Xone positions. Absent until something is configured. */
+#live-inputs{padding:7px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+#live-inputs summary{width:auto;font-size:13px}
+#live-inputs summary>span{margin-right:14px}
+.live-title{color:var(--text);font-weight:600}#live-lost,#bridge-status.lost,.live-source.lost .source-signal{color:var(--amber)}
+#input-error{margin:5px 0 0;color:var(--red);line-height:1.4;overflow-wrap:anywhere}
+#live-sources{display:flex;flex-wrap:wrap;gap:8px}
+.live-source{display:flex;flex-direction:column;gap:4px;flex:1 1 210px;max-width:100%;min-width:0;margin-top:7px;padding:7px 10px;background:var(--panel);border:1px solid #303a47;border-radius:8px}
+.live-source h3{font-size:13px;color:var(--text);overflow-wrap:anywhere}
+.live-source .source-head{flex-wrap:wrap;justify-content:flex-start;gap:2px 10px}
+.live-source .source-age{font-variant-numeric:tabular-nums}
+.live-source .source-tempo b{font-size:22px}
+.live-mixer{flex:4 1 520px}.live-note{margin-left:auto;font-size:11px}
+.live-channels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.live-control{display:flex;flex-direction:column;gap:4px;min-width:0;border-top:2px solid var(--line);padding-top:3px}
+.live-control>div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px}
+.live-control b{color:var(--text);font-variant-numeric:tabular-nums}
+.live-control .source-track{flex:none;margin:3px 2px}
+.live-control select{min-height:28px;margin:0;padding:2px 4px;font-size:12px;text-overflow:ellipsis}
+.live-control small:empty{display:none}
+#inputs-dialog{width:min(480px,calc(100% - 24px));max-height:90dvh;overflow:auto;padding:22px;border:1px solid #526570;border-radius:8px;background:#172027;color:var(--text)}
+#inputs-dialog::backdrop{background:#050a0ec9}
+#inputs-dialog p{color:var(--muted);font-size:13px}#inputs-dialog .form-message{color:var(--mint)}#inputs-dialog .form-message.error{color:var(--red)}
+#inputs-dialog .inputs-actions{display:flex;flex-wrap:wrap;gap:10px}.inputs-actions .primary{flex:1 1 180px;width:auto}
+.simulation #inputs-open,.simulation #live-inputs{display:none}
+@media(max-width:700px){.live-channels{grid-template-columns:repeat(2,minmax(0,1fr))}.live-note{margin-left:0}}
+@media(max-width:560px){.header-actions{flex-wrap:wrap}}

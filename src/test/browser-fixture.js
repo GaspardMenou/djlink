@@ -69,6 +69,8 @@
       await wait(0);
       check(!el('sim-name').hidden && el('hybrid').hidden, 'import after hybrid');
       el('sim-reset').click(); check(!el('hybrid').hidden, 'hybrid after import');
+      check(el('inputs-open').hidden && el('live-inputs').hidden, 'live inputs in simulation');
+      el('inputs-open').click(); await wait(0);
       check(window.fixtureRequests === 0, 'simulation contacted the live engine');
     } catch (error) { failures.push(error.message); }
     window.parent.postMessage({simulation:true, result:failures.length ? failures.join(', ') : 'PASS'}, '*');
@@ -260,6 +262,95 @@
     check(!el('notice').hidden && el('notice').textContent.includes('(6)') && el('network-open').textContent.includes('conflit'), 'player number conflict');
     render(sample);
     check(visibleDecks() === '1,2,3,4' && el('title-6').closest('.deck').hidden && el('notice').hidden, 'AZ restored');
+
+    // Live inputs. Nothing is shown or requested until something is configured.
+    const inputCalls = [];
+    let inputReply = {ok:true, body:{ports:[{id:'a',name:'Machine <b>',description:'USB'},{id:'b',name:'Xone',description:'Xone'}], clock:'a', xone:'gone', error:''}};
+    const liveFetch = window.fetch;
+    window.fetch = (url, options) => {
+      if (url !== '/api/inputs') return liveFetch(url, options);
+      inputCalls.push(options);
+      return Promise.resolve({ok:inputReply.ok, json:async () => inputReply.body});
+    };
+    const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+    const source = (id, kind, extra) => ({id, kind, label:id, sessionId:id+':1', origin:'direct', fresh:true, ageMs:40,
+      bpm:null, phase:null, transport:'unknown', controls:null, ...extra});
+    const controls = {fader1:0, fader2:64, fader3:null, fader4:127, crossfader:null};
+    const live = {...sample, bridge:null, inputError:'', captureRemaining:0, sources:[
+      source('cdj:1','cdj',{bpm:150,transport:'playing'}),
+      source('midi:live','midi',{label:'Horloge MIDI',bpm:128,phase:.5,transport:'stopped'}),
+      source('xone','mixer',{label:'Xone:96',controls})]};
+    render(sample);
+    check(el('live-inputs').hidden && el('inputs-open').hidden, 'panel without configuration');
+    render({...live, captureRemaining:null});
+    const inputCard = id => document.querySelector(`[data-input="${id}"]`);
+    const fader = name => inputCard('xone').querySelector(`[data-control=${name}] b`).textContent;
+    const channel = n => inputCard('xone').querySelector(`[data-channel="${n}"]`);
+    const note = n => channel(n).parentElement.querySelector('small').textContent;
+    check(!el('live-inputs').hidden && el('inputs-open').hidden, 'LAN read-only view');
+    el('inputs-open').click(); await tick();
+    check(inputCalls.length === 0, 'LAN or implicit input request');
+    render(live);
+    check(!el('inputs-open').hidden && inputCalls.length === 0, 'local access without automatic request');
+    check(inputCard('midi:live').textContent.includes('128.0') && inputCard('midi:live').textContent.includes('Arrêtée')
+      && inputCard('midi:live').textContent.includes('40 ms'), 'MIDI source');
+    check(fader('fader1') === '0 / 127' && fader('fader3') === 'Inconnu' && fader('crossfader') === 'Inconnu', 'zero and unknown faders');
+    const assign = (n, id) => { channel(n).value = id; channel(n).dispatchEvent(new Event('change')); };
+    assign(1, 'cdj:1'); assign(2, 'midi:live'); render(live);
+    check(channel(1).value === 'cdj:1' && note(1) === '150.0 BPM' && channel(2).value === 'midi:live', 'manual mapping');
+    const without = {...live, sources:live.sources.slice(1)};
+    render(without); check(channel(1).value === 'cdj:1' && note(1) === 'Source absente', 'absent source kept');
+    const replaced = {...live, sources:[{...live.sources[0], sessionId:'cdj:1:2'}, ...live.sources.slice(1)]};
+    render(replaced); check(channel(1).value === '' && note(1).includes('remplacé') && channel(2).value === 'midi:live', 'replaced player remapped');
+    render(live); check(channel(1).value === '', 'mapping restored after replacement');
+    render({...live, sources:[...live.sources.slice(0,2), {...live.sources[2], sessionId:'xone:2'}]});
+    check(channel(2).value === '', 'mapping kept on a replaced mixer');
+    render(live); assign(1, 'cdj:1');
+    const remote = {...live, bridge:{id:'pi-1',connected:true,ageMs:20,rttMs:7,error:''},
+      sources:live.sources.map(x => x.kind === 'cdj' ? x : {...x, id:'pi-1/'+x.id, origin:'bridge'})};
+    render(remote);
+    check(el('bridge-status').textContent.includes('RTT 7 ms') && inputCard('pi-1/midi:live').textContent.includes('Pi'), 'bridge link');
+    render({...remote, bridge:{...remote.bridge, connected:false, error:'Délai dépassé'}});
+    check(el('bridge-status').textContent.includes('perdue') && !el('bridge-status').textContent.includes('RTT')
+      && inputCard('pi-1/midi:live').querySelector('.source-bpm').textContent === '—'
+      && inputCard('pi-1/xone').querySelector('[data-control=fader2] b').textContent === 'Inconnu', 'bridge loss');
+    render({...live, sources:[], inputError:'Port perdu'});
+    check(!el('live-inputs').hidden && el('input-error').textContent === 'Port perdu' && !el('live-sources').children.length, 'input error');
+
+    render(live); await settle(); sizeDecks();
+    check(document.documentElement.scrollWidth <= innerWidth + 1, `live inputs overflow ${document.documentElement.scrollWidth}/${innerWidth}`);
+    for (const node of document.querySelectorAll('.live-source, .live-control'))
+      check(node.scrollWidth <= node.clientWidth + 1, 'live input clipping ' + node.className);
+    check(el('wave-1').clientHeight >= 38, 'wave too short with live inputs');
+    if (innerWidth >= 940 && innerHeight >= 720)
+      check(document.querySelectorAll('.deck')[3].getBoundingClientRect().bottom <= innerHeight+1, 'four decks fit with live inputs');
+
+    el('inputs-open').click(); await tick(); await tick();
+    const body = () => inputCalls.at(-1)?.body;
+    const apply = async () => { el('inputs-form').dispatchEvent(new Event('submit', {cancelable:true})); await tick(); await tick(); };
+    check(el('inputs-dialog').open && inputCalls.length === 1 && !inputCalls[0].method, 'ports listed on demand');
+    check(el('input-clock').value === 'a' && el('input-clock').selectedOptions[0].textContent === 'Machine <b> · USB', 'configured port');
+    check(el('input-xone').selectedOptions[0].textContent.includes('indisponible'), 'lost port not flagged');
+    await apply(); check(inputCalls.length === 1, 'unavailable port posted');
+    el('input-xone').value = ''; inputReply = {ok:false, body:{error:'Port occupé'}};
+    await apply();
+    check(body() === '{"clock":"a","xone":""}' && inputCalls.at(-1).method === 'POST'
+      && inputCalls.at(-1).headers['Content-Type'] === 'application/json', 'input POST');
+    check(el('inputs-message').textContent === 'Port occupé' && !el('inputs-apply').disabled, 'input error reply');
+    inputReply = {ok:true, body:{ports:[], clock:'', xone:'', error:''}};
+    el('input-clock').value = ''; await apply();
+    check(body() === '{"clock":"","xone":""}' && el('inputs-message').textContent === 'Entrées appliquées.', 'disable inputs');
+    el('inputs-refresh').click(); await tick(); await tick();
+    check(!inputCalls.at(-1).method, 'refresh');
+    check(window.fixturePosts === 0, 'inputs changed output settings');
+
+    window.fetch = async () => { throw new Error('offline'); };
+    await poll();
+    check(el('live-inputs').hidden && !el('live-sources').children.length && el('inputs-open').hidden
+      && !el('inputs-dialog').open && !el('input-clock').options.length, 'ghost inputs after server loss');
+    window.fetch = liveFetch; render(live);
+    check(channel(1).value === 'cdj:1', 'mapping lost on same session');
+    render(sample); check(el('live-inputs').hidden, 'panel left after unconfiguration');
   } catch (error) { failures.push(error.stack || String(error)); }
   document.body.dataset.browserCheck = failures.length ? `FAIL: ${failures.join('; ')}` : 'PASS';
   if (window.parent !== window) window.parent.postMessage({result:document.body.dataset.browserCheck, measurements:document.body.dataset.measurements}, '*');
