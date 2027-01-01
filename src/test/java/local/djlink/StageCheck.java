@@ -88,28 +88,38 @@ final class StageCheck {
         // A message arrives 3 ms after sampling starts, while the callback and snapshot overlap.
         var mixer = new MidiDecoder.Mixer();
         mixer.receive(new byte[]{(byte)0xbf, 0, 0}, 103 * MS, -1);
-        var first = Reading.from(mixer.snapshot(100 * MS), 104 * MS);
-        var next = Reading.from(mixer.snapshot(150 * MS), 154 * MS);
+        var first = Reading.from(mixer.snapshot(100 * MS), 104 * MS, mixer.session);
+        var next = Reading.from(mixer.snapshot(150 * MS), 154 * MS, mixer.session);
         assert first.ageMs() == 1 && next.ageMs() == 51;
         var poll = new Poll(1, "pi", "link", 2, KINDS, true);
         assert !new Poll(1, "pi", "link", 2, KINDS, false).accepts(LINK);
-        var link = new Reading(LINK, "session", 1, true, 10L, 131., .4, "unknown", null, false, 2);
+        var link = new Reading(LINK, "1", 1, true, 10L, 131., .4, "unknown", null, false, 2);
         link.validate();
-        var offline = new Reading(LINK, "session", 1, false, 60L, null, null, "unknown", null, false, null);
+        var offline = new Reading(LINK, "1", 1, false, 60L, null, null, "unknown", null, false, null);
         var connected = new Frame(1, "pi", "link", 1, "boot", 10 * MS, List.of(link));
         var disconnected = new Frame(1, "pi", "link", 2, "boot", 60 * MS, List.of(offline));
         StageReceiver.validate(poll, connected, disconnected, MS);
-        var replay = new Reading(LINK, "session", 1, true, 110L, 131., .4, "unknown", null, false, 2);
+        var replay = new Reading(LINK, "1", 1, true, 110L, 131., .4, "unknown", null, false, 2);
         reject(() -> StageReceiver.validate(new Poll(1, "pi", "link", 3, KINDS, true), disconnected,
             new Frame(1, "pi", "link", 3, "boot", 110 * MS, List.of(replay)), MS));
+        Frame prior = null;
+        for (int i = 1; i <= 300; i++) {
+            var reading = new Reading(LINK, Integer.toString(i), 1, true, 0L, 131., .4, "unknown", null, false, 1);
+            var frame = new Frame(1, "pi", "link", i, "boot", i * MS, List.of(reading));
+            StageReceiver.validate(new Poll(1, "pi", "link", i, KINDS, true), prior, frame, MS);
+            prior = frame;
+        }
+        var last = prior;
+        reject(() -> StageReceiver.validate(new Poll(1, "pi", "link", 301, KINDS, true), last,
+            new Frame(1, "pi", "link", 301, "boot", 301 * MS, List.of(link)), MS));
         var phase = link.observation("pi", "link", 1, 50);
         assert phase.phase() == .4 && phase.transport().equals("unknown") && phase.peers() == 2;
         var late = link.observation("pi", "link", 1, 990);
         assert !late.fresh() && late.peers() == null && late.phase() == null && late.bpm() == null;
-        new Reading(LINK, "session", 1, true, 10L, 131., null, "stopped", null, false, 1).validate();
-        reject(() -> new Reading(LINK, "session", 1, true, 10L, 131., .4, "playing", null, false, 0).validate());
-        reject(() -> new Reading(LINK, "session", 0, false, null, null, null, "playing", null, false, null).validate());
-        reject(() -> new Reading(LINK, "session", 0, false, null, null, null, "unknown", null, false, -1).validate());
+        new Reading(LINK, "1", 1, true, 10L, 131., null, "stopped", null, false, 1).validate();
+        reject(() -> new Reading(LINK, "1", 1, true, 10L, 131., .4, "playing", null, false, 0).validate());
+        reject(() -> new Reading(LINK, "1", 0, false, null, null, null, "playing", null, false, null).validate());
+        reject(() -> new Reading(LINK, "1", 0, false, null, null, null, "unknown", null, false, -1).validate());
         StageReceiver.validate(poll, new Frame(1, "pi", "link", 1, "boot", 104 * MS, List.of(first)),
             new Frame(1, "pi", "link", 2, "boot", 154 * MS, List.of(next)), MS);
         var r = new Reading("midi", "clock", 8, true, 10L, 148., .5, "playing", null, false, null);

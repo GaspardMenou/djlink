@@ -29,8 +29,10 @@ public final class NativeLinkCheck {
 
     public static void main(String[] args) throws Exception {
         var interfaces = Collections.list(NetworkInterface.getNetworkInterfaces());
-        if (interfaces.size() != 3 || NetworkInterface.getByName("stage0") == null
-                || NetworkInterface.getByName("unplugged0") == null || NetworkInterface.getByName("lo") == null)
+        // An unnumbered veth end may be omitted from Java's interface list when IPv6 is disabled.
+        var allowed = java.util.Set.of("lo", "stage0", "unplugged0");
+        if (interfaces.stream().anyMatch(i -> !allowed.contains(i.getName()))
+                || NetworkInterface.getByName("stage0") == null || NetworkInterface.getByName("lo") == null)
             throw new IllegalStateException("Only run inside the isolated Link CI network");
         var app = new DjLink();
         Process first = start(args[0], 17000);

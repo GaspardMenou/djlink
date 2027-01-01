@@ -127,6 +127,9 @@ final class LinkInputCheck {
 
     private static void expiry(Socket socket, LinkInput input, SourceState state) throws Exception {
         long observed = state.observedMs() * MS;
+        var delayed = input.snapshot(observed + 151 * MS);
+        assert delayed.fresh() && delayed.bpm() != null && delayed.phase() == null;
+        assert !delayed.capabilities().contains("phase");
         assert input.snapshot(observed + 999 * MS).fresh();
         unavailable(input.snapshot(observed + 1001 * MS), null);
         for (int i = 0; i < 5; i++) request(socket);

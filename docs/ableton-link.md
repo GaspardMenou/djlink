@@ -46,7 +46,7 @@ Le contrôle préalable vérifie la configuration sans rejoindre de session. Seu
 | Transport inconnu | Aucun état de lecture explicite n’a été reçu. Une phase qui avance ne prouve pas qu’un appareil joue. Le transport de session peut différer de celui des participants. |
 | Liaison perdue | La passerelle ne répond plus. Les observations distantes sont retirées. Les entrées locales continuent à fonctionner. |
 
-Le client interroge le service environ toutes les 100 ms. Le champ `peers` de la source `kind=link` dans `GET /api/state` vaut zéro, un nombre positif ou `null` si le service ne répond pas. Une reconnexion ou le retour du premier pair crée une nouvelle session. Un tempo valide sans beat reste visible sans phase. Le tempo est limité à la plage du moteur, de 20 à 400 BPM. La phase reçue via le Pi expire après 150 ms. Il n’y a ni transfert audio ni garantie de précision à la frame.
+Le client interroge le service environ toutes les 100 ms. Le champ `peers` de la source `kind=link` dans `GET /api/state` vaut zéro, un nombre positif ou `null` si le service ne répond pas. Une reconnexion ou le retour du premier pair crée une nouvelle session. Un tempo valide sans beat reste visible sans phase. Le tempo est limité à la plage du moteur, de 20 à 400 BPM. La phase affichée expire après 150 ms, localement comme via le Pi. Il n’y a ni transfert audio ni garantie de précision à la frame.
 
 ## Vérifications reproductibles
 

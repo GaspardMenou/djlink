@@ -67,7 +67,7 @@ public final class StageBridge {
         throws IOException, InterruptedException {
         var in = new DataInputStream(socket.getInputStream());
         var out = new DataOutputStream(socket.getOutputStream());
-        String link = null;
+        String link = null, lastSession = null, linkGeneration = null;
         for (long seq = 1; !socket.isClosed(); seq++) {
             Poll poll = read(in, Poll.class);
             require(poll.version() == VERSION && id.equals(poll.id()) && token(poll.link())
@@ -78,8 +78,21 @@ public final class StageBridge {
             var snapshot = inputs.apply(System.nanoTime());
             // A callback may run during collection. Date all observations after taking the snapshot.
             long now = System.nanoTime();
-            var observations = snapshot.stream().filter(s -> poll.accepts(s.kind()))
-                .map(s -> Reading.from(s, now)).toList();
+            var observations = new ArrayList<Reading>();
+            for (var source : snapshot) {
+                if (!poll.accepts(source.kind())) continue;
+                String session = source.sessionId();
+                if (LINK.equals(source.kind())) {
+                    // Scope each new session to its first poll on this connection. The receiver
+                    // can reject an old generation without storing a history of reconnects.
+                    if (!session.equals(lastSession)) {
+                        lastSession = session;
+                        linkGeneration = Long.toString(seq);
+                    }
+                    session = linkGeneration;
+                }
+                observations.add(Reading.from(source, now, session));
+            }
             write(out, new Frame(VERSION, id, link, seq, boot, now, observations));
             Thread.sleep(50);
         }

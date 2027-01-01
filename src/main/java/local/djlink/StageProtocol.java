@@ -29,9 +29,9 @@ final class StageProtocol {
                  List<Reading> sources) { }
     record Reading(String kind, String session, long sequence, boolean fresh, Long ageMs,
                    Double bpm, Double phase, String transport, SourceState.Controls controls, boolean portLost, Integer peers) {
-        static Reading from(SourceState input, long sampledNanos) {
+        static Reading from(SourceState input, long sampledNanos, String sessionId) {
             Long age = input.observedMs() == null ? null : Math.max(0, sampledNanos / MS - input.observedMs());
-            return new Reading(input.kind(), input.sessionId(), input.sequence(), input.fresh(), age,
+            return new Reading(input.kind(), sessionId, input.sequence(), input.fresh(), age,
                 input.bpm(), input.phase(), input.transport(), input.controls(), input.portLost(), input.peers());
         }
 
@@ -72,7 +72,7 @@ final class StageProtocol {
             List<String> features = new ArrayList<>();
             if (valid && mixer) features.add("controls");
             if (valid && bpm != null) features.add("tempo");
-            boolean phaseValid = valid && phase != null && age <= 150;
+            boolean phaseValid = valid && phase != null && age <= (ableton ? LinkInput.PHASE_MS : 150);
             if (phaseValid) features.add("phase");
             if (valid && !transport.equals("unknown")) features.add("transport");
             return new SourceState(prefix + (ableton ? ":link:session" : mixer ? ":xone" : ":midi:live"), kind,

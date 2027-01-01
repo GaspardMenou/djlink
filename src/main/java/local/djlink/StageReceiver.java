@@ -83,6 +83,7 @@ final class StageReceiver implements AutoCloseable {
             long rtt = received - start;
             validate(poll, previous, frame, rtt);
             for (Reading r : frame.sources()) {
+                if (LINK.equals(r.kind())) continue;
                 if (previous == null || previous.sources().stream().noneMatch(old -> old.kind().equals(r.kind())
                         && old.session().equals(r.session()))) {
                     require(sessions.add(r.kind() + ":" + r.session()) && sessions.size() <= 256);
@@ -108,12 +109,18 @@ final class StageReceiver implements AutoCloseable {
             require(r != null);
             r.validate();
             require(poll.accepts(r.kind()) && kinds.add(r.kind()));
-            if (previous == null) continue;
+            if (previous == null) {
+                if (LINK.equals(r.kind())) require(r.session().equals(Long.toString(poll.sequence())));
+                continue;
+            }
             // The headless configuration cannot change within a connection. No partial snapshots.
             require(previous.sources().size() == frame.sources().size());
             Reading old = previous.sources().stream().filter(o -> o.kind().equals(r.kind())).findFirst()
                 .orElseThrow(() -> new IOException("Source inattendue"));
-            if (!old.session().equals(r.session())) continue;
+            if (!old.session().equals(r.session())) {
+                if (LINK.equals(r.kind())) require(r.session().equals(Long.toString(poll.sequence())));
+                continue;
+            }
             require(r.sequence() >= old.sequence());
             if (r.sequence() > old.sequence()) {
                 require(r.fresh() || LINK.equals(r.kind()));

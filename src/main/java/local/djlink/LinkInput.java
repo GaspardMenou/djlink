@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 
 /** Read-only client for an operator-run Carabiner 1.3.0. Only the worker touches the socket. */
 final class LinkInput implements AutoCloseable, SourceState.Input {
+    static final long PHASE_MS = 150;
     static final int MAX_PORT = 32767; // Carabiner 1.3.0 validatePort
     private static final long MS = 1_000_000L, POLL = 100 * MS, TIMEOUT = 1000 * MS;
     private static final byte[] REQUEST = "status\n".getBytes(StandardCharsets.US_ASCII);
@@ -49,15 +50,16 @@ final class LinkInput implements AutoCloseable, SourceState.Input {
         Long age = last.received == null ? null : Math.max(0, nowNanos - last.received);
         Status status = closed || age == null || age >= TIMEOUT ? null : last.status;
         boolean fresh = status != null && status.peers > 0;
+        Double phase = fresh && age <= PHASE_MS * MS ? status.phase : null;
         var capabilities = new ArrayList<String>();
         if (fresh) {
             capabilities.add("tempo");
-            if (status.phase != null) capabilities.add("phase");
+            if (phase != null) capabilities.add("phase");
             if (!status.transport.equals("unknown")) capabilities.add("transport");
         }
         return new SourceState("link:session", "link", "Ableton Link", last.session, "direct",
             capabilities, fresh, last.received == null ? null : last.received / MS, age == null ? null : age / MS,
-            last.sequence, fresh ? status.bpm : null, fresh ? status.phase : null,
+            last.sequence, fresh ? status.bpm : null, phase,
             fresh ? status.transport : "unknown", null, null, null, false, status == null ? null : status.peers);
     }
 
