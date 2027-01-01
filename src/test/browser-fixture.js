@@ -3,6 +3,8 @@
   const failures = [];
   const check = (condition, message) => { if (!condition) failures.push(message); };
   const el = id => document.getElementById(id);
+  const regie = id => el('regie-' + id);
+  const regieCard = id => document.querySelector(`[data-regie-id="${id}"]`);
   if (location.search === '?simulation=1') {
     try {
       const setup = el('sim-setup'), seek = el('sim-seek');
@@ -41,6 +43,33 @@
       go(10500); shows('xone', '64 / 127'); reference('CDJ 1', '150.0', 'active');
       card('midi:live').querySelector('button').click(); reference('Machine live', '148.0', 'active');
       check(document.querySelectorAll('.source-select[aria-pressed=true]').length === 1, 'single reference');
+      go(8000);
+      regie('open').click();
+      check(regie('dialog').open && regie('time').textContent && regie('sources').children.length === 3
+        && regie('mixers').children.length === 1, 'hybrid comparison');
+      check(regie('name').textContent === 'Machine live' && regie('bpm').textContent === '148.0', 'live selection');
+      check(!regieCard('cdj:1').querySelector('canvas').hidden && regieCard('cdj:1').textContent.includes('Master')
+        && regieCard('cdj:1').textContent.includes('1:04'), 'CDJ waveform, flags and position');
+      check(regie('dialog').scrollWidth <= regie('dialog').clientWidth + 1
+        && regie('sources').scrollWidth <= regie('sources').clientWidth + 1, 'comparison overflow');
+      regie('start').click(); check(regie('start').textContent === 'Pause', 'set timer');
+      regie('start').click(); regie('reset').click();
+      check(regie('duration').textContent === '00:00:00' && regie('reset').disabled, 'reset timer');
+      const pending = () => regieCard('midi:live').querySelector('.regie-pending').textContent;
+      check(pending().includes('A2'), 'upcoming pattern');
+      const phrase = regie('phrase').textContent;
+      regie('bars').value = '16'; regie('bars').dispatchEvent(new Event('change'));
+      check(phrase !== '—' && regie('phrase').textContent !== phrase, 'phrase length');
+      regie('lock').click(); regie('confirm').click();
+      check(regieCard('cdj:1').querySelector('button').disabled && card('cdj:1').querySelector('button').disabled, 'sim lock');
+      go(9500); check(!pending(), 'cancelled pattern');
+      go(14000); check(pending().includes('B1'), 'next pattern');
+      go(15500); check(!pending() && regieCard('midi:live').querySelector('.regie-pattern').textContent.includes('B1'), 'pattern change');
+      go(18000); check(regie('phrase').textContent === '—' && regie('bpm').textContent === '—', 'paused estimate');
+      go(36000); check(regie('bpm').textContent === '—' && !regie('lock').disabled, 'unlock lost session');
+      regie('lock').click(); regie('confirm').click();
+      check(!card('cdj:1').querySelector('button').disabled, 'sim unlock');
+      regie('close').click();
       go(13000); reference('Machine live', '132.0', 'active');
       go(18000); reference('Machine live', '—', 'arrêtée'); shows('midi:live', '132.0');
       go(21000); reference('Machine live', '132.0', 'active');
@@ -420,6 +449,41 @@
     window.fetch = liveFetch; render(live);
     check(channel(1).value === 'cdj:1', 'mapping lost on same session');
     render(sample); check(el('live-inputs').hidden, 'panel left after unconfiguration');
+
+    const base = {...live, referenceId:'cdj:1', lightReference:{id:'',sessionId:'',active:true,locked:false,revision:7},
+      sources:live.sources.map(x => x.kind === 'midi' ? {...x, transport:'playing'} : x)};
+    render({...base, captureRemaining:null}); regie('open').click();
+    const choose = () => regieCard('midi:live').querySelector('button');
+    check(regie('dialog').open && regie('lock').hidden && choose().hidden, 'remote comparison must be read only');
+    check(regieCard('xone').querySelector('[data-channel="1"]').value === 'cdj:1', 'preserve Xone channel association');
+    const changes = [];
+    let conflict = false;
+    window.fetch = async (url, options) => {
+      if (url !== '/api/reference') return liveFetch(url, options);
+      changes.push(options);
+      const change = JSON.parse(options.body);
+      const result = {...base, selectedDeck:0, referenceId:change.id, outputBpm:128,
+        lightReference:{...change,revision:change.revision+1,active:true}};
+      return {ok:!conflict, status:conflict ? 409 : 200, json:async () => conflict ? {error:'Révision périmée'} : result};
+    };
+    render(base); choose().click();
+    check(regie('confirm-dialog').open && !changes.length, 'implicit reference POST');
+    render({...base, sources:base.sources.map(x => ({...x, sessionId:'other'}))});
+    check(!regie('confirm-dialog').open && !changes.length, 'obsolete confirmation');
+    render(base); choose().click(); regie('confirm').click(); await tick();
+    const transfer = JSON.parse(changes[0].body);
+    check(changes.length === 1 && changes[0].method === 'POST' && transfer.id === 'midi:live'
+      && transfer.sessionId === 'midi:live:1' && transfer.revision === 7 && transfer.locked === false, 'transfer request');
+    check(regie('bpm').textContent === '128.0' && el('deck-select').disabled, 'explicit reference');
+    conflict = true;
+    regie('lock').click(); regie('confirm').click(); await tick();
+    check(changes.length === 2 && JSON.parse(changes[1].body).locked && regie('message').textContent.includes('périmée')
+      && regie('lock').textContent === 'Verrouiller', 'conflict must not lock');
+    window.fetch = async () => { throw new Error('offline'); };
+    await poll();
+    check(!regie('sources').children.length && regie('bpm').textContent === '—' && regie('lock').hidden, 'stale reference after loss');
+    regie('close').click();
+    window.fetch = liveFetch;
   } catch (error) { failures.push(error.stack || String(error)); }
   document.body.dataset.browserCheck = failures.length ? `FAIL: ${failures.join('; ')}` : 'PASS';
   if (window.parent !== window) window.parent.postMessage({result:document.body.dataset.browserCheck, measurements:document.body.dataset.measurements}, '*');

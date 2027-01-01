@@ -149,7 +149,6 @@ function liveInput(source, bridge) {
   return {...source, lost:false, signal:`${source.peers} participant${source.peers > 1 ? 's' : ''}`};
 }
 function renderInputs(s) {
-  globalThis.Regie?.update(s);
   const local = !!s && s.captureRemaining != null;
   $('inputs-open').hidden = !local;
   if (!local && $('inputs-dialog').open) resetInputsDialog(true);
@@ -165,6 +164,7 @@ function renderInputs(s) {
     if (mixer && mixer.sessionId !== link.mixerSession || target && target.sessionId !== link.sessionId)
       channelMap.set(key, {replaced:true});
   }
+  globalThis.Regie?.update(s, targets);
   const panel = $('live-inputs');
   const hidden = !inputs.length && !bridge && !error;
   const resized = panel.hidden !== hidden;
@@ -371,7 +371,7 @@ function render(s) {
     motions.get(d.number).sample(d, receivedAt);
   }
   state = s;
-  if (!simulation) { renderNetwork(s); renderInputs(s); }
+  if (!simulation) renderNetwork(s);
   for (const d of s.decks) {
     const n = d.number;
     $(`title-${n}`).closest('.deck').classList.toggle('unloaded', !d.trackId || (d.ended && !d.title));
@@ -437,6 +437,8 @@ function render(s) {
   $('output-indicator').classList.toggle('output-error', !!s.outputError);
   $('routing-open').classList.toggle('output-active', !s.outputError && enabled && s.outputBpm != null);
   $('output-detail').textContent = s.outputError || (enabled ? `${s.sentClock.toLocaleString('fr-FR')} ticks MIDI · ${s.sentBeat.toLocaleString('fr-FR')} taps · ${s.sentOsc.toLocaleString('fr-FR')} messages OSC` : 'Les sorties s’arrêtent si la source est en pause ou perdue.');
+  // Invalidate any previous track in the wave cache before the comparison view draws.
+  renderInputs(s);
   if (!initialized) {
     $('deck-select').value = s.settings.deck; selectMidi(s.settings.midi, s.settings.midiPort);
     $('midi-mode').value = s.settings.midiMode; $('midi-channel').value = s.settings.channel;

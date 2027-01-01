@@ -20,7 +20,7 @@ globalThis.Regie = (() => {
   };
   el('reset').onclick = () => { elapsed = 0; started = null; tick(); };
 
-  let snapshot = null, analysis, pending = null, request = null;
+  let snapshot = null, analysis, pending = null, request = null, channelTargets = [];
   const writable = () => !!snapshot?.lightReference && (simulation ? player.session.hybrid : snapshot.captureRemaining != null);
   const same = (a, b) => a.id === b.id && a.sessionId === b.sessionId;
   const label = s => s.label + (s.origin === 'bridge' ? ' · Pi' : '');
@@ -43,11 +43,10 @@ globalThis.Regie = (() => {
   function clock(card, row, signal) {
     const s = row.source, choice = snapshot.lightReference;
     const set = (selector, value) => updateText(card.querySelector(selector), value);
-    const deck = snapshot.decks.find(d => s.id === s.kind + ':' + d.number);
+    const deck = row.deck;
     const track = deck ? [deck.title, deck.artist].filter(Boolean).join(' · ') || 'Titre indisponible'
       : s.kind === 'link' ? 'Session Ableton Link' : 'Horloge MIDI';
-    const tempo = signal.fresh ? ('bpm' in row ? row.bpm : s.bpm) : null;
-    const phase = signal.fresh ? ('phase' in row ? row.phase : s.phase) : null;
+    const tempo = row.bpm, phase = row.phase;
     const transport = signal.fresh ? s.transport : 'unknown';
     card.classList.toggle('selected', row.selected);
     card.classList.toggle('lost', !signal.fresh);
@@ -66,8 +65,17 @@ globalThis.Regie = (() => {
     set('.regie-delta-bpm', signed(row.deltaBpm, 1));
     set('.regie-delta-phase', signed(row.deltaPhase, 2));
     set('.regie-quality', row.quality);
-    set('.regie-pattern', row.pattern ? 'Motif confirmé · ' + row.pattern : 'Motif inconnu');
-    set('.regie-pending', row.pending ? 'Transition confirmée · ' + row.pending : '');
+    const canvas = card.querySelector('.regie-wave');
+    const wave = signal.fresh && deck?.statusAvailable && waves.get(deck.number);
+    canvas.hidden = !wave;
+    if (wave) drawWave(canvas, wave, deck, deck.position, false);
+    const flags = deck && signal.fresh && deck.statusAvailable ? [
+      deck.position == null ? 'Position inconnue' : (deck.positionPrecise ? '' : '≈ ') + formatTime(deck.position),
+      deck.master && 'Master', deck.synced && 'Sync', deck.onAir && 'On air',
+      deck.looping && 'Boucle', deck.reverse && 'Reverse'
+    ].filter(Boolean).join(' · ') : '';
+    set('.regie-pattern', deck ? flags : row.pattern ? 'En cours · ' + row.pattern : 'Motif inconnu');
+    set('.regie-pending', row.pending ? 'En attente confirmée · ' + row.pending : '');
     const button = card.querySelector('button');
     button.hidden = !writable();
     button.disabled = !!request || !!choice?.locked || !selectable(s) || row.selected && !!choice?.id;
@@ -85,7 +93,7 @@ globalThis.Regie = (() => {
       card = template.content.firstElementChild.cloneNode(true);
       card.dataset.regieId = source.id;
       if (mixer) {
-        card.querySelectorAll('select,small').forEach(node => node.remove());
+        if (simulation) card.querySelectorAll('select,small').forEach(node => node.remove());
         card.querySelector('.live-note').textContent = 'Positions MIDI uniquement · aucun niveau audio';
       }
       list.append(card);
@@ -112,7 +120,7 @@ globalThis.Regie = (() => {
       updateText(card.querySelector('h3'), s.label + ' · ' + origin(s));
       updateText(card.querySelector('.source-signal'), signal.signal);
       updateText(card.querySelector('.source-age'), ageText(signal.ageMs, 'Âge'));
-      renderMixerChannels(card, signal, []);
+      renderMixerChannels(card, signal, channelTargets);
     }
     el('empty').hidden = !!rows.length || !snapshot;
     text('loss', !snapshot ? 'Connexion perdue' : lost > 1 ? lost + ' signaux perdus' : lost ? '1 signal perdu' : '');
@@ -224,7 +232,8 @@ globalThis.Regie = (() => {
     }
   };
 
-  function update(s) {
+  function update(s, targets = []) {
+    channelTargets = targets;
     const hide = simulation && !player?.session.hybrid;
     el('open').hidden = hide;
     if (hide && !snapshot) return;
