@@ -1,18 +1,18 @@
-# Régie hybride · lots 0 et 1 du 1er janvier 2027
+# Régie hybride · lots 0 à 2 du 1er janvier 2027
 
-Le lot 1 conserve le moteur Java et ajoute un modèle de sources et une simulation hybride hors ligne. Les messages MIDI et Xone proviennent de données synthétiques. Le choix de référence hybride reste une prévisualisation sans sortie. L’entrée matérielle et le Raspberry Pi relèvent du lot 2.
+Le lot 1 conserve le moteur Java et ajoute un modèle de sources et une simulation hybride hors ligne. Les messages MIDI et Xone proviennent de données synthétiques. Le choix de référence hybride reste une prévisualisation sans sortie. Le [lot 2](entrees-midi-et-pi.md) ajoute des entrées MIDI locales et une passerelle optionnelle. Les essais physiques restent à faire.
 
 ## Contrat des sources
 
-Dans le moteur en direct, `GET /api/state` conserve les champs historiques et ajoute deux champs en lecture seule. `sources` contient les lecteurs observés dans l’ordre des numéros. `referenceId` désigne la source du deck choisi, ou vaut `null` si la sélection ne correspond à aucune source. Seuls `outputBpm` et les indicateurs de sortie existants renseignent sur la disponibilité du tempo de sortie et sur son émission.
+Dans le moteur en direct, `GET /api/state` conserve les champs historiques et ajoute des champs en lecture seule. `sources` contient les lecteurs observés dans l’ordre des numéros, puis les entrées MIDI locales et distantes. `bridge` décrit la liaison éventuelle et `inputError` est réservé au poste local. `referenceId` désigne la source du deck choisi, ou vaut `null` si la sélection ne correspond à aucune source. Seuls `outputBpm` et les indicateurs de sortie existants renseignent sur la disponibilité du tempo de sortie et sur son émission.
 
 | Champ | Interprétation |
 | --- | --- |
 | `id`, `sessionId` | Identifiant comme `cdj:3` ou `xdj-az:1` et session opaque. Comparer les deux. Une nouvelle platine au même numéro ou un redémarrage change la session. Une clé USB distante remplacée peut modifier la génération des waves sans changer la session de la platine qui joue. |
-| `kind`, `label`, `origin` | Famille, libellé et provenance. En direct, seuls les appareils PRO DJ LINK sont pris en charge. La simulation ajoute `midi` et `mixer`. |
+| `kind`, `label`, `origin` | Famille, libellé et provenance. Les entrées `midi` et `mixer` portent une origine `direct` ou `bridge` en régie. `portLost` signale un port à reconfirmer. |
 | `fresh`, `ageMs`, `observedMs`, `sequence` | Pour un lecteur, le statut expire à 2 s. Les temps sont locaux et monotones. L’âge reste inconnu avant le premier statut. Le compteur local suit les statuts et beats observés, indépendamment des lectures HTTP. Il ne prouve aucune perte réseau. |
 | `capabilities`, `bpm`, `phase`, `transport` | Données disponibles, tempo et fraction écoulée du temps musical entre 0 inclus et 1 exclu. La phase du lecteur disparaît après un temps sans nouveau beat. Les états de lecture sont `playing`, `stopped` et `unknown`. Une clock seule ne prouve aucune lecture. |
-| `position`, `unit`, `controls` | Position en `ms` lorsqu’elle est disponible. Les commandes du Xone simulé vont de 0 à 127. Une valeur inconnue vaut `null`. La position d’un fader ne mesure aucun niveau sonore. |
+| `position`, `unit`, `controls` | Position en `ms` lorsqu’elle est disponible. Les commandes du Xone vont de 0 à 127. Une valeur inconnue vaut `null`. La position d’un fader ne mesure aucun niveau sonore. |
 
 Lorsqu’un ancien master revient sur un réseau resté actif, son premier drapeau master ne suffit plus à évincer un titulaire valide. Une cession explicite, le retrait du titulaire ou une nouvelle transition de statut autorisent toujours la bascule. [Test de retour et de remplacement](../src/test/java/local/djlink/SourceStateCheck.java)
 

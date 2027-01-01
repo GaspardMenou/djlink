@@ -6,6 +6,8 @@ DJ Link suit les lecteurs **XDJ-AZ, CDJ-3000 et CDJ-3000X** sur Ethernet et envo
 
 [Premier démarrage](#premier-démarrage) · [Guides](docs/README.md) · [Aide](https://github.com/GaspardMenou/djlink/blob/main/SUPPORT.md) · [Contribuer](https://github.com/GaspardMenou/djlink/blob/main/CONTRIBUTING.md) · [Licence EPL-2.0](LICENSE)
 
+**Régie hybride expérimentale** · Cette branche ajoute le suivi en lecture seule de MIDI Clock et des faders Xone:96, en local ou via une passerelle de scène facultative. [Installation et essais hors spectacle](docs/entrees-midi-et-pi.md)
+
 ## Télécharger DJ Link 1.1.0 bêta 4
 
 Choisis l’archive de ton système sur la [page de la version](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.4) ou utilise un lien direct ci-dessous. Java est inclus. Conserve le dossier complet après extraction.
@@ -39,6 +41,8 @@ En mode LINK, la platine qui joue fournit le tempo et celle qui héberge le morc
 L’API `/api/state` conserve les quatre premières entrées et s’étend jusqu’au plus grand numéro détecté, au maximum six. Utilise `number`, `model`, `address` et `conflict` pour identifier la platine, `sourcePlayer` pour l’origine du morceau et `statusAvailable` pour la fraîcheur de l’état. Le champ `target` récapitule les adresses. Pour vérifier une réponse de `/api/waveform/N`, compare son champ `sourceGeneration` à celui du deck N.
 
 [Branchements AlphaTheta du CDJ-3000X](https://downloads.support.alphatheta.com/manuals/dj-players/CDJ-3000X/CDJ-3000X_DRI1956B_manual.pdf#page=32) · [Historique du CDJ-3000](https://downloads.support.alphatheta.com/firmwares/dj-players/CDJ-3000/CDJ-3000-Firmware-Change-History-Ver322-en.pdf) · [Position précise dans Beat Link](https://deepsymmetry.org/beatlink/apidocs/org.deepsymmetry.beatlink/org/deepsymmetry/beatlink/PrecisePosition.html)
+
+Les entrées se règlent avec `GET` et `POST /api/inputs` depuis le même loopback autorisé. Le POST exige deux chaînes `clock` et `xone`, vides pour désactiver, sinon identifiants renvoyés par le GET. **Clients de sortie MIDI** · Pour activer une sortie, envoyer dans `POST /api/settings` le couple `midi` et `midiPort` correspondant à `id` et `port` du même résultat de `GET /api/midi`. Un indice seul est désormais refusé pour éviter un changement de destination USB. La désactivation conserve `midi: -1`.
 
 La version compilée depuis ces sources ajoute à `/api/state` les champs `sources` et `referenceId`. Chaque appareil annoncé ou deck AZ observé dispose d’une identité de session, d’un âge et d’un état de lecture. Une source peut être présente sans tempo ni position connus. [Contrat et vérifications](docs/regie-hybride.md#contrat-des-sources)
 
