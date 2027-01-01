@@ -133,6 +133,20 @@ const channelMap = new Map();
 const signalText = source => source.portLost ? (source.origin === 'bridge' ? 'Port perdu · vérifier puis relancer la passerelle' : 'Port perdu') : source.fresh ? 'Reçu' : source.ageMs == null ? 'En attente' : 'Signal perdu';
 const ageText = ms => ms == null ? 'Âge inconnu' : ms < 1000 ? `Reçu il y a ${Math.round(ms)} ms`
   : `Reçu il y a ${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+function liveInput(source, bridge) {
+  const link = source.kind === 'link';
+  const bridgeLost = source.origin === 'bridge' && (!bridge?.connected
+    || link && source.id !== `bridge:${bridge.id}:link:session`);
+  if (!link) {
+    const input = bridgeLost ? {...source, fresh:false} : source;
+    return {...input, signal:signalText(input), lost:!input.fresh && (input.ageMs != null || input.portLost)};
+  }
+  // A service with no peers can still report its own clock. It isn't a shared tempo.
+  if (bridgeLost) return {...source, fresh:false, lost:true, signal:'Liaison perdue', ageMs:null};
+  if (source.peers === 0) return {...source, fresh:false, lost:false, signal:'Aucun participant'};
+  if (!source.fresh || source.peers == null) return {...source, fresh:false, lost:true, signal:'Service indisponible'};
+  return {...source, lost:false, signal:`${source.peers} participant${source.peers > 1 ? 's' : ''}`};
+}
 function renderInputs(s) {
   const local = !!s && s.captureRemaining != null;
   $('inputs-open').hidden = !local;
@@ -141,8 +155,7 @@ function renderInputs(s) {
   const error = local && s.inputError || '';
   const all = s?.sources || [];
   // A silent bridge makes its sources unknown, whatever they last reported.
-  const inputs = all.filter(x => x.kind === 'midi' || x.kind === 'mixer')
-    .map(x => x.origin === 'bridge' && bridge && !bridge.connected ? {...x, fresh:false} : x);
+  const inputs = all.filter(x => ['midi', 'mixer', 'link'].includes(x.kind)).map(x => liveInput(x, bridge));
   const targets = all.filter(x => ['cdj', 'xdj-az', 'midi'].includes(x.kind));
   if (s) for (const [key, link] of channelMap) {
     if (!link.id) continue;
@@ -163,24 +176,25 @@ function renderInputs(s) {
     ? `Passerelle ${bridge.id} · connectée · RTT ${bridge.rttMs == null ? 'inconnu' : Math.round(bridge.rttMs) + ' ms'}`
       + (bridge.jitterMs == null ? '' : ` · Gigue ${bridge.jitterMs.toFixed(1)} ms · Coupures ${bridge.interruptions}`)
     : `Passerelle ${bridge.id} · liaison perdue${bridge.error ? ' · ' + bridge.error : ''}`);
-  const lost = inputs.filter(x => !x.fresh && (x.ageMs != null || x.portLost)).length;
+  const lost = inputs.filter(x => x.lost).length;
   updateText($('live-lost'), lost ? `${lost} ${lost > 1 ? 'signaux perdus' : 'signal perdu'}` : '');
   const list = $('live-sources');
   for (const card of [...list.children])
     if (!inputs.some(x => x.id === card.dataset.input && x.kind === card.dataset.kind)) card.remove();
   for (const source of inputs) {
-    const mixer = source.kind === 'mixer';
+    const mixer = source.kind === 'mixer', link = source.kind === 'link';
     let card = [...list.children].find(node => node.dataset.input === source.id);
     if (!card) {
-      card = $(mixer ? 'live-mixer-template' : 'live-midi-template').content.firstElementChild.cloneNode(true);
+      card = $(mixer ? 'live-mixer-template' : 'live-tempo-template').content.firstElementChild.cloneNode(true);
       card.dataset.input = source.id; card.dataset.kind = source.kind;
       list.append(card);
     }
     const text = (selector, value) => updateText(card.querySelector(selector), value);
-    card.classList.toggle('lost', !source.fresh);
-    text('h3', `${source.label} · ${source.origin === 'bridge' ? 'Pi' : 'USB local'}`);
-    text('.source-signal', signalText(source));
-    text('.source-age', ageText(source.ageMs));
+    card.classList.toggle('lost', link ? source.lost : !source.fresh);
+    const origin = source.origin === 'bridge' ? 'Pi' : link ? 'Local' : 'USB local';
+    text('h3', `${source.label} · ${origin}`);
+    text('.source-signal', source.signal);
+    text('.source-age', (link ? 'Session partagée · ' : '') + ageText(source.ageMs));
     if (mixer) { renderMixerChannels(card, source, targets); continue; }
     text('.source-bpm', bpm(source.fresh ? source.bpm : null));
     const transport = source.fresh ? source.transport : 'unknown';

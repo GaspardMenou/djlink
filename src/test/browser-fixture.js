@@ -60,6 +60,7 @@
       sizeDecks();
       if (innerWidth >= 940) check(el('title-2').closest('.deck').getBoundingClientRect().bottom <= innerHeight + 1, 'hybrid decks fit');
       const frame = {at:0, state:{decks:Array.from({length:4}, (_, i) => ({number:i+1, statusAvailable:true}))}};
+      frame.state.sources = [{kind:'link', id:'link:session', label:'Ableton Link', fresh:true, peers:2, bpm:145}];
       const transfer = new DataTransfer();
       transfer.items.add(new File([], 'session.json'));
       el('sim-file').files = transfer.files;
@@ -68,6 +69,7 @@
       el('sim-file').dispatchEvent(new Event('change'));
       await wait(0);
       check(!el('sim-name').hidden && el('hybrid').hidden, 'import after hybrid');
+      check(el('live-inputs').hidden && !el('live-sources').children.length && !card('link:session'), 'Link in imported simulation');
       el('sim-reset').click(); check(!el('hybrid').hidden, 'hybrid after import');
       check(el('inputs-open').hidden && el('live-inputs').hidden, 'live inputs in simulation');
       el('inputs-open').click(); await wait(0);
@@ -306,6 +308,47 @@
     const assign = (n, id) => { channel(n).value = id; channel(n).dispatchEvent(new Event('change')); };
     assign(1, 'cdj:1'); assign(2, 'midi:live'); render(live);
     check(channel(1).value === 'cdj:1' && note(1) === '150.0 BPM' && channel(2).value === 'midi:live', 'manual mapping');
+
+    const link = source('link:session','link',{label:'Ableton Link', peers:2, bpm:136, phase:.25});
+    const withLink = {...live, sources:[...live.sources, link]};
+    const linkState = (changes) => render({...live, sources:[...live.sources, {...link, ...changes}]});
+    const linkCard = () => inputCard(link.id);
+    const cleared = (card, status) => check(card.querySelector('.source-signal').textContent === status
+      && card.querySelector('.source-bpm').textContent === '—'
+      && card.querySelector('.source-phase').classList.contains('unknown')
+      && card.querySelector('.source-phase i').style.transform === 'scaleX(0)'
+      && !card.querySelector('.playing') && card.textContent.includes('Transport inconnu'), 'stale Link values on ' + status);
+    render({...sample, sources:[link]});
+    check(!el('live-inputs').hidden && el('inputs-open').hidden && el('live-sources').children.length === 1,
+      'standalone Link missing from read-only view');
+    render(withLink);
+    check(linkCard().textContent.includes('Ableton Link · Local') && !linkCard().textContent.includes('USB')
+      && linkCard().textContent.includes('Session partagée') && linkCard().textContent.includes('2 participants')
+      && linkCard().textContent.includes('136.0') && linkCard().textContent.includes('Transport inconnu')
+      && linkCard().querySelector('.source-phase i').style.transform === 'scaleX(0.25)', 'Link clock without transport');
+    check(!linkCard().querySelector('button, input, select') && !channel(1).querySelector('option[value="link:session"]')
+      && note(1) === '150.0 BPM' && note(2) === '128.0 BPM' && fader('fader2') === '64 / 127'
+      && el('master-bpm').textContent === '120.0' && visibleDecks() === '1,2,3,4', 'Link affected routing or mixer');
+    linkState({peers:1,transport:'playing',phase:0});
+    check(linkCard().querySelector('.source-signal').textContent === '1 participant' && linkCard().querySelector('.playing')
+      && !linkCard().querySelector('.source-phase').classList.contains('unknown'), 'explicit Link play or phase zero');
+    for (const fresh of [true,false]) {
+      linkState({peers:0, fresh, transport:'playing'});
+      cleared(linkCard(), 'Aucun participant');
+      check(!el('live-lost').textContent && !linkCard().classList.contains('lost'), 'empty session flagged as lost');
+    }
+    linkState({peers:undefined, fresh:false, ageMs:null});
+    cleared(linkCard(), 'Service indisponible');
+    check(el('live-lost').textContent === '1 signal perdu', 'Link service loss missing');
+    linkState({fresh:false,transport:'playing'});
+    cleared(linkCard(), 'Service indisponible');
+    linkState({transport:'stopped',bpm:142});
+    check(linkCard().textContent.includes('142.0') && linkCard().textContent.includes('Arrêtée')
+      && !el('live-lost').textContent, 'Link recovery');
+    linkState({sessionId:'new', phase:null, bpm:123});
+    check(linkCard().textContent.includes('123.0') && linkCard().textContent.includes('Transport inconnu')
+      && linkCard().querySelector('.source-phase').classList.contains('unknown'), 'previous Link session retained');
+    render(live); check(!linkCard(), 'disabled Link retained');
     const without = {...live, sources:live.sources.slice(1)};
     render(without); check(channel(1).value === 'cdj:1' && note(1) === 'Source absente', 'absent source kept');
     const replaced = {...live, sources:[{...live.sources[0], sessionId:'cdj:1:2'}, ...live.sources.slice(1)]};
@@ -316,7 +359,19 @@
     render(live); assign(1, 'cdj:1');
     const remote = {...live, bridge:{id:'pi-1',connected:true,ageMs:20,rttMs:7,error:''},
       sources:live.sources.map(x => x.kind === 'cdj' ? x : {...x, id:'pi-1/'+x.id, origin:'bridge'})};
+    const piLink = {...link, id:'bridge:pi-1:link:session', origin:'bridge', transport:'playing', bpm:124};
+    const both = {...withLink, bridge:remote.bridge, sources:[...withLink.sources,piLink]};
+    render(both);
+    check(inputCard(piLink.id).textContent.includes('Ableton Link · Pi') && inputCard(piLink.id).textContent.includes('124.0')
+      && !channel(1).textContent.includes('Ableton Link') && linkCard().textContent.includes('136.0'), 'local and Pi Link');
+    render({...both,bridge:{...both.bridge,connected:false}});
+    cleared(inputCard(piLink.id), 'Liaison perdue');
+    check(linkCard().textContent.includes('136.0'), 'Pi loss cleared local Link');
+    render({...both,bridge:{...both.bridge,id:'pi-2'}});
+    cleared(inputCard(piLink.id), 'Liaison perdue');
+    render(both); check(inputCard(piLink.id).querySelector('.playing'), 'Pi Link recovery');
     render(remote);
+    check(!inputCard(piLink.id) && !linkCard(), 'removed Link retained');
     check(el('bridge-status').textContent.includes('RTT 7 ms') && inputCard('pi-1/midi:live').textContent.includes('Pi'), 'bridge link');
     render({...remote, bridge:{...remote.bridge, connected:false, error:'Délai dépassé'}});
     check(el('bridge-status').textContent.includes('perdue') && !el('bridge-status').textContent.includes('RTT')
@@ -329,13 +384,15 @@
     render({...live, sources:[], inputError:'Port perdu'});
     check(!el('live-inputs').hidden && el('input-error').textContent === 'Port perdu' && !el('live-sources').children.length, 'input error');
 
-    render(live); await settle(); sizeDecks();
-    check(document.documentElement.scrollWidth <= innerWidth + 1, `live inputs overflow ${document.documentElement.scrollWidth}/${innerWidth}`);
-    for (const node of document.querySelectorAll('.live-source, .live-control'))
-      check(node.scrollWidth <= node.clientWidth + 1, 'live input clipping ' + node.className);
-    check(el('wave-1').clientHeight >= 38, 'wave too short with live inputs');
-    if (innerWidth >= 940 && innerHeight >= 720)
-      check(document.querySelectorAll('.deck')[3].getBoundingClientRect().bottom <= innerHeight+1, 'four decks fit with live inputs');
+    for (const inputs of [live, both, withLink]) {
+      render(inputs); await settle(); sizeDecks();
+      check(document.documentElement.scrollWidth <= innerWidth + 1, `live inputs overflow ${document.documentElement.scrollWidth}/${innerWidth}`);
+      for (const node of document.querySelectorAll('.live-source, .live-control'))
+        check(node.scrollWidth <= node.clientWidth + 1, 'live input clipping ' + node.className);
+      check(el('wave-1').clientHeight >= 38, 'wave too short with live inputs');
+      if (innerWidth >= 940 && innerHeight >= 720)
+        check(document.querySelectorAll('.deck')[3].getBoundingClientRect().bottom <= innerHeight+1, 'four decks fit with live inputs');
+    }
 
     el('inputs-open').click(); await tick(); await tick();
     const body = () => inputCalls.at(-1)?.body;
