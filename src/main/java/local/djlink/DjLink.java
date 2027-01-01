@@ -72,7 +72,9 @@ public final class DjLink {
     String midiError = "";
     volatile Settings settings = new Settings();
     final DatagramSocket oscSocket;
-    MidiDevice midiDevice;
+    final MidiInputs midiInputs = new MidiInputs();
+    StageReceiver stage;
+    volatile MidiDevice midiDevice;
     Receiver midiReceiver;
     boolean clockRunning;
     long sentClock, sentBeat, sentOsc;
@@ -544,6 +546,11 @@ public final class DjLink {
         }
         // Observations only. Additional sources cannot arm outputs or take over the DJ master.
         for (var input : monitorInputs) sources.add(input.snapshot(now));
+        sources.addAll(midiInputs.snapshots(now));
+        s.put("inputError", midiInputs.error());
+        StageReceiver.View stageView = stage == null ? null : stage.view(now);
+        if (stageView != null) sources.addAll(stageView.sources());
+        s.put("bridge", stageView == null ? null : stageView.status());
         s.put("sources", sources);
         s.put("connected", decks.stream().anyMatch(d -> Boolean.TRUE.equals(d.get("statusAvailable"))));
         s.put("linkMessage", linkMessage);
@@ -774,14 +781,40 @@ public final class DjLink {
         for (int i = 0; i < infos.length; i++) {
             try {
                 MidiDevice d = MidiSystem.getMidiDevice(infos[i]);
-                if (d.getMaxReceivers() != 0 && !(d instanceof Synthesizer) && !(d instanceof Sequencer))
+                if (!midiInputs.conflicts(infos[i]) && d.getMaxReceivers() != 0 && !(d instanceof Synthesizer) && !(d instanceof Sequencer))
                     result.add(Map.of("id", i, "name", infos[i].getName(), "description", infos[i].getDescription()));
             } catch (MidiUnavailableException ignored) { }
         }
         return result;
     }
 
-    synchronized void configure(Settings next) throws Exception {
+    private Map<String, Object> inputSettings() {
+        return Map.of("ports", midiInputs.ports(), "clock", midiInputs.clockId(),
+            "xone", midiInputs.xoneId(), "error", midiInputs.error());
+    }
+
+    private void configureInputs(byte[] body) throws Exception {
+        var request = JSON.fromJson(new String(body, StandardCharsets.UTF_8), com.google.gson.JsonObject.class);
+        if (request == null || !request.keySet().equals(Set.of("clock", "xone"))
+            || !request.entrySet().stream().allMatch(e -> e.getValue().isJsonPrimitive()
+                && e.getValue().getAsJsonPrimitive().isString()))
+            throw new IllegalArgumentException("Deux sélections MIDI sont requises.");
+        String clock = request.get("clock").getAsString(), xone = request.get("xone").getAsString();
+        synchronized (midiInputs) {
+            MidiDevice output = midiDevice;
+            if (output != null && (MidiInputs.matches(clock, output.getDeviceInfo())
+                || MidiInputs.matches(xone, output.getDeviceInfo())))
+                throw new IllegalArgumentException("Ce port est déjà utilisé en sortie MIDI.");
+            midiInputs.configure(clock, xone);
+        }
+    }
+
+    void configure(Settings next) throws Exception {
+        // Serialize both directions without blocking the clock while opening an input.
+        synchronized (midiInputs) { configureOutputs(next); }
+    }
+
+    private synchronized void configureOutputs(Settings next) throws Exception {
         if (next == null || next.deck < 0 || next.deck > MAX_DECK || next.channel < 1 || next.channel > 16
             || next.note < 0 || next.note > 127 || next.midiMode == null || !Set.of("clock", "tap", "both").contains(next.midiMode)
             || next.oscPort < 1 || next.oscPort > 65535) throw new IllegalArgumentException("Paramètres invalides.");
@@ -789,13 +822,20 @@ public final class DjLink {
             throw new IllegalArgumentException("L’adresse OSC doit être une IPv4.");
         for (String part : next.oscHost.split("\\.")) if (Integer.parseInt(part) > 255)
             throw new IllegalArgumentException("Adresse OSC invalide.");
-        boolean validPort = next.midi == -1 || midiPorts().stream().anyMatch(p -> p.get("id").equals(next.midi));
-        if (!validPort) throw new IllegalArgumentException("Le port MIDI n’est plus disponible. Actualise la liste.");
+        MidiDevice candidate = null;
+        if (next.midi != -1) {
+            var infos = MidiSystem.getMidiDeviceInfo();
+            if (next.midi < 0 || next.midi >= infos.length || midiInputs.conflicts(infos[next.midi]))
+                throw new IllegalArgumentException("Port MIDI indisponible ou réservé en entrée. Actualise la liste.");
+            candidate = MidiSystem.getMidiDevice(infos[next.midi]);
+            if (candidate.getMaxReceivers() == 0 || candidate instanceof Synthesizer || candidate instanceof Sequencer)
+                throw new IllegalArgumentException("Port de sortie MIDI indisponible.");
+        }
         if (next.midi != settings.midi || (next.midi >= 0 && midiReceiver == null)) {
             MidiDevice replacement = null;
             Receiver receiver = null;
             if (next.midi >= 0) {
-                replacement = MidiSystem.getMidiDevice(MidiSystem.getMidiDeviceInfo()[next.midi]);
+                replacement = candidate;
                 try { replacement.open(); receiver = replacement.getReceiver(); }
                 catch (Exception e) {
                     try { replacement.close(); }
@@ -995,20 +1035,31 @@ public final class DjLink {
     void http(HttpExchange e) throws IOException {
         try {
             String path = e.getRequestURI().getPath();
-            if (e.getRequestMethod().equals("POST") && (path.equals("/api/settings") || path.equals("/api/capture"))) {
+            boolean inputs = path.equals("/api/inputs");
+            boolean post = e.getRequestMethod().equals("POST");
+            if ((post && (path.equals("/api/settings") || path.equals("/api/capture") || inputs))
+                || (inputs && e.getRequestMethod().equals("GET"))) {
                 String origin = e.getRequestHeaders().getFirst("Origin");
                 String host = e.getRequestHeaders().getFirst("Host");
                 if (!e.getRemoteAddress().getAddress().isLoopbackAddress() || host == null
                     || !(host.equals("localhost:8080") || host.equals("127.0.0.1:8080"))
                     || (origin != null && !origin.equals("http://" + host))) {
-                    json(e, 403, Map.of("error", "Modifie les sorties depuis http://localhost:8080 sur le Mac qui héberge DJ Link."));
+                    json(e, 403, Map.of("error", "Utilise http://localhost:8080 sur la machine qui héberge DJ Link."));
                     return;
                 }
+                if (!post) { json(e, 200, inputSettings()); return; }
                 if (!"application/json".equals(e.getRequestHeaders().getFirst("Content-Type"))) {
                     json(e, 415, Map.of("error", "Content-Type application/json requis.")); return;
                 }
                 byte[] body = e.getRequestBody().readNBytes(4097);
                 if (body.length > 4096) { json(e, 413, Map.of("error", "Requête trop grande.")); return; }
+                if (inputs) {
+                    try { configureInputs(body); }
+                    catch (com.google.gson.JsonParseException | MidiUnavailableException ex) {
+                        json(e, 400, Map.of("error", "Réglages invalides ou entrée MIDI indisponible.")); return;
+                    }
+                    json(e, 200, inputSettings()); return;
+                }
                 if (path.equals("/api/capture")) {
                     com.google.gson.JsonObject request = JSON.fromJson(new String(body, StandardCharsets.UTF_8), com.google.gson.JsonObject.class);
                     int seconds = request.get("seconds").getAsInt();
@@ -1028,7 +1079,7 @@ public final class DjLink {
             switch (path) {
                 case "/api/state" -> {
                     Map<String, Object> data = state();
-                    if (!e.getRemoteAddress().getAddress().isLoopbackAddress()) { data.remove("logDirectory"); data.remove("logError"); data.remove("captureRemaining"); data.remove("captureDroppedPackets"); data.remove("loopChanges"); }
+                    if (!e.getRemoteAddress().getAddress().isLoopbackAddress()) { data.remove("inputError"); data.remove("logDirectory"); data.remove("logError"); data.remove("captureRemaining"); data.remove("captureDroppedPackets"); data.remove("loopChanges"); }
                     json(e, 200, data);
                 }
                 case "/api/midi" -> json(e, 200, midiPorts());
@@ -1056,6 +1107,10 @@ public final class DjLink {
 
     public static void main(String[] args) throws Exception {
         DjLink app = new DjLink();
+        String stageConfig = System.getProperty("djlink.stageConfig", System.getenv("DJLINK_STAGE_CONFIG"));
+        if (stageConfig != null && !stageConfig.isBlank())
+            app.stage = new StageReceiver(StageConfig.read(Path.of(stageConfig)));
+        app.midiInputs.startMonitoring();
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", 8080), 0);
         server.createContext("/", app::http);
         server.setExecutor(Executors.newFixedThreadPool(8));
@@ -1084,6 +1139,8 @@ public final class DjLink {
             logWorker.execute(app::diagnosticsTick); logWorker.shutdown();
             try { logWorker.awaitTermination(500, TimeUnit.MILLISECONDS); }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            if (app.stage != null) app.stage.close();
+            app.midiInputs.close();
             app.closeMidi();
             app.oscSocket.close(); server.stop(0);
         }));

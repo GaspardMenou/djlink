@@ -178,6 +178,8 @@ public final class ReplayExport {
     private static Frame snapshot(DjLink app, long at, Map<CdjStatus, Long> positions) {
         // Preserve the v1 deck-only contract and avoid exporting process-local sessions.
         var snapshot = app.state();
+        snapshot.remove("bridge");
+        snapshot.remove("inputError");
         snapshot.remove("sources");
         snapshot.remove("referenceId");
         JsonObject state = DjLink.JSON.toJsonTree(snapshot).getAsJsonObject();

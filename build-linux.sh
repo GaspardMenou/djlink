@@ -47,7 +47,7 @@ python3 "$repo/build.py"
 mkdir -- "$work/input"
 cp -- "$repo/target/$jar" "$work/input/"
 
-"$jdk_bin/jlink" --add-modules java.base,java.desktop,java.logging,java.sql,java.naming,java.net.http,jdk.httpserver,jdk.unsupported \
+"$jdk_bin/jlink" --add-modules java.base,java.desktop,java.logging,java.sql,java.naming,java.net.http,jdk.httpserver,jdk.unsupported,jdk.crypto.ec \
     --strip-debug --no-header-files --no-man-pages --output "$work/runtime"
 "$jdk_bin/jpackage" --type app-image --name DJLink --input "$work/input" --main-jar "$jar" \
     --main-class local.djlink.LinuxLauncher --runtime-image "$work/runtime" --dest "$work" \

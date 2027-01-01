@@ -34,7 +34,7 @@ if ($LASTEXITCODE -ne 0 -or [int]($taskJdkVersion.Split('.')[0]) -lt 17) {
 python build.py
 if ($LASTEXITCODE -ne 0) { throw 'La compilation Java a échoué.' }
 
-& $taskJlink --add-modules java.base,java.desktop,java.logging,java.sql,java.naming,java.net.http,jdk.httpserver,jdk.unsupported --strip-debug --no-header-files --no-man-pages --output $taskRuntime
+& $taskJlink --add-modules java.base,java.desktop,java.logging,java.sql,java.naming,java.net.http,jdk.httpserver,jdk.unsupported,jdk.crypto.ec --strip-debug --no-header-files --no-man-pages --output $taskRuntime
 if ($LASTEXITCODE -ne 0) { throw 'La création du runtime Java Windows a échoué.' }
 if (-not (Test-Path (Join-Path $taskRuntime 'release') -PathType Leaf)) {
     throw 'Le runtime jlink généré ne contient pas son fichier release.'

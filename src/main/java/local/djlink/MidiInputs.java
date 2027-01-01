@@ -45,6 +45,17 @@ final class MidiInputs implements AutoCloseable {
     private final Driver driver;
     private final LongSupplier time;
     private boolean closed;
+    private java.util.concurrent.ScheduledExecutorService monitor;
+
+    synchronized void startMonitoring() {
+        if (closed || monitor != null) return;
+        monitor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "midi-plug-monitor");
+            t.setDaemon(true);
+            return t;
+        });
+        monitor.scheduleWithFixedDelay(this::refresh, 500, 500, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
     // Readers never wait for a driver call. Only configure, refresh and close take the monitor.
     private volatile Selection selection = new Selection(OFF, OFF);
 
@@ -127,6 +138,7 @@ final class MidiInputs implements AutoCloseable {
 
     @Override public synchronized void close() {
         closed = true;
+        if (monitor != null) monitor.shutdownNow();
         Selection before = selection;
         selection = new Selection(OFF, OFF);
         before.slots().forEach(this::release);
@@ -135,7 +147,10 @@ final class MidiInputs implements AutoCloseable {
     private Slot check(Slot slot, MidiDevice.Info[] infos, String label, MidiDecoder unheard) {
         if (slot.device == null) return slot;
         int count = inputs(infos, slot.id).size();
-        if (count == 1 && slot.device.isOpen()) return slot;
+        try {
+            if (count == 1 && slot.device.isOpen()) return slot;
+        } catch (RuntimeException ignored) { }
+        synchronized (slot.decoder) { unheard.lastSeen = slot.decoder.lastSeen; }
         return new Slot(slot.id, unheard, null, null, count > 1
             ? "Entrée " + label + " ambiguë : plusieurs ports identiques. Débranche le doublon puis confirme le port."
             : "Entrée " + label + " perdue. Rebranche-la puis confirme le port.");

@@ -155,6 +155,7 @@ function renderInputs(s) {
   status.classList.toggle('lost', !!bridge && !bridge.connected);
   updateText(status, !bridge ? '' : bridge.connected
     ? `Passerelle ${bridge.id} · connectée · RTT ${bridge.rttMs == null ? 'inconnu' : Math.round(bridge.rttMs) + ' ms'}`
+      + (bridge.jitterMs == null ? '' : ` · Gigue ${bridge.jitterMs.toFixed(1)} ms · Coupures ${bridge.interruptions}`)
     : `Passerelle ${bridge.id} · liaison perdue${bridge.error ? ' · ' + bridge.error : ''}`);
   const lost = inputs.filter(x => !x.fresh && x.ageMs != null).length;
   updateText($('live-lost'), lost ? `${lost} ${lost > 1 ? 'signaux perdus' : 'signal perdu'}` : '');

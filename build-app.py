@@ -22,9 +22,11 @@ resources = APP / 'Resources'
 resources.mkdir(exist_ok=True)
 java_home = Path(os.environ.get('JAVA_HOME') or subprocess.check_output(['/usr/libexec/java_home'], text=True).strip())
 runtime = resources / 'runtime'
+if runtime.exists() and 'jdk.crypto.ec' not in (runtime / 'release').read_text():
+    shutil.rmtree(runtime)
 if not runtime.exists():
     subprocess.run([str(java_home / 'bin/jlink'), '--add-modules',
-                    'java.base,java.desktop,java.logging,java.sql,java.naming,java.net.http,jdk.httpserver,jdk.unsupported',
+                    'java.base,java.desktop,java.logging,java.sql,java.naming,java.net.http,jdk.httpserver,jdk.unsupported,jdk.crypto.ec',
                     '--strip-debug', '--no-header-files', '--no-man-pages', '--output', str(runtime)], check=True)
 shutil.copyfile(ROOT / 'target/djlink-1.1.0.jar', resources / 'djlink.jar')
 shutil.copyfile(ROOT / 'assets/DJLink.icns', resources / 'DJLink.icns')

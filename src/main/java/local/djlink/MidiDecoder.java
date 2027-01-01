@@ -11,7 +11,7 @@ import java.util.UUID;
 abstract class MidiDecoder {
     private static final long MS = 1_000_000L;
 
-    Long last;
+    Long last, lastSeen;
     long sequence;
     String session = UUID.randomUUID().toString();
 
@@ -26,12 +26,12 @@ abstract class MidiDecoder {
         session = UUID.randomUUID().toString();
     }
 
-    final void observed(long now) { last = now; sequence++; }
+    final void observed(long now) { last = lastSeen = now; sequence++; }
 
     final SourceState source(String id, String kind, String label, List<String> capabilities, long now,
                              Double bpm, Double phase, String transport, SourceState.Controls controls) {
         return new SourceState(id, kind, label, session, "direct", capabilities, last != null,
-            last == null ? null : last / MS, last == null ? null : Math.max(0, now - last) / MS,
+            lastSeen == null ? null : lastSeen / MS, lastSeen == null ? null : Math.max(0, now - lastSeen) / MS,
             sequence, bpm, phase, transport, null, null, controls);
     }
 
