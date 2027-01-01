@@ -6,7 +6,7 @@ DJ Link suit les lecteurs **XDJ-AZ, CDJ-3000 et CDJ-3000X** sur Ethernet et envo
 
 [Premier démarrage](#premier-démarrage) · [Guides](docs/README.md) · [Aide](https://github.com/GaspardMenou/djlink/blob/main/SUPPORT.md) · [Contribuer](https://github.com/GaspardMenou/djlink/blob/main/CONTRIBUTING.md) · [Licence EPL-2.0](LICENSE)
 
-**Régie hybride expérimentale** · Cette branche ajoute le suivi en lecture seule de MIDI Clock et des faders Xone:96, en local ou via une passerelle de scène facultative. [Installation et essais hors spectacle](docs/entrees-midi-et-pi.md)
+**Régie hybride expérimentale** · Cette branche ajoute le suivi en lecture seule de MIDI Clock et des faders Xone:96, en local ou via une passerelle de scène facultative. [Installation et essais hors spectacle](docs/entrees-midi-et-pi.md). Le [suivi facultatif d’Ableton Link](docs/ableton-link.md) affiche aussi le tempo, la phase et les participants de la session via Carabiner, à installer séparément.
 
 ## Télécharger DJ Link 1.1.0 bêta 4
 

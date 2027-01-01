@@ -70,7 +70,7 @@ Sur le Pi, liste les entrées sans les ouvrir. **Utilise la classe StageBridge**
 java -cp djlink-1.1.0.jar local.djlink.StageBridge --ports
 ```
 
-Crée `scene.properties` avec le même identifiant et la même adresse de régie. Copie les identifiants de la première colonne dans `clock` et `xone`. Laisse vide le rôle inutilisé. Au moins une entrée est nécessaire.
+Crée `scene.properties` avec le même identifiant et la même adresse de régie. Copie les identifiants de la première colonne dans `clock` et `xone`. Laisse vide le rôle inutilisé. Au moins une entrée est nécessaire. À partir du lot 3, [une session Link](ableton-link.md) peut aussi être suivie seule avec le paramètre `linkPort`.
 
 ```properties
 id=scene-1

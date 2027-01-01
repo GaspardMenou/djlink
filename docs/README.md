@@ -9,6 +9,7 @@
 | Vérifier le master, la reprise après coupure et les boucles sur XDJ-AZ | [Essai en régie](recette-regie.md) |
 | Rejouer une session et lire les diagnostics | [Boucles et relecture](../README.md#boucles-et-relecture-hors-ligne) · [Journaux](../README.md#diagnostic-réseau-et-logs) |
 | Observer une machine MIDI et un Xone:96 en local ou depuis la scène | [Entrées MIDI et Raspberry Pi](entrees-midi-et-pi.md) |
+| Suivre le tempo et la phase d’une session Link | [Ableton Link en régie ou sur le Pi](ableton-link.md) |
 | Préparer une régie hybride CDJ, MIDI et Xone | [Audit, compatibilité et scénario de test](regie-hybride.md) |
 | Comprendre les limites des niveaux audio et des contrôles d’EQ | [Étude du mixeur XDJ-AZ](etude-mixeur-xdj-az.md) |
 | Compiler l’application | [macOS](../README.md#construire-sur-mac) · [Linux](../README.md#linux) · [Windows](beta-4-windows.md) |
