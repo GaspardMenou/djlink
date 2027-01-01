@@ -32,6 +32,8 @@ class DjSimulation {
     this.durationMs = this.hybrid ? HYBRID.durationMs : count * 30000;
     this.bpm = this.hybrid ? HYBRID.cdjBpm : 126;
     this.referenceId = this.hybrid ? 'cdj:1' : null;
+    this.referenceLocked = false;
+    this.referenceRevision = 0;
     this.sourceGeneration = `simulation-${Date.now()}-${++djSimulationSequence}`;
     this.waveforms = new Map();
   }
@@ -42,17 +44,24 @@ class DjSimulation {
   }
 
   // Only the operator calls this. The timeline never changes the reference.
-  selectReference(id) {
+  selectReference(id, locked = false, at = 0) {
     if (!this.hybrid || !['cdj:1', 'cdj:2', 'midi:live'].includes(id)) throw new RangeError('Unsupported light reference');
+    if (this.referenceLocked && id !== this.referenceId) return false;
+    if (!this.referenceLocked)
+      this.referenceSession = this.sourcesAt(at).find(source => source.id === id).sessionId;
     this.referenceId = id;
+    this.referenceLocked = locked;
+    this.referenceRevision++;
+    return true;
   }
 
-  static referenceStatus(sources, id) {
+  static referenceStatus(sources, id, sessionId) {
     const source = sources.find(s => s.id === id) || null;
     const reason = !source ? 'Source absente'
       : !source.fresh ? source.ageMs == null ? 'Signal en attente' : 'Signal perdu'
       : source.transport === 'stopped' ? 'Source arrêtée'
       : source.transport !== 'playing' ? 'Transport inconnu'
+      : sessionId && sessionId !== source.sessionId ? 'Session remplacée'
       : source.bpm == null ? 'Tempo inconnu' : null;
     return {source, reason, bpm: reason ? null : source.bpm};
   }
@@ -77,7 +86,7 @@ class DjSimulation {
         id, kind, label, sessionId: `${this.sourceGeneration}:${id}:1`, origin: 'simulation', capabilities,
         observedMs: values.ageMs == null ? null : Math.floor(t) - values.ageMs,
         fresh: true, ageMs: null, sequence: 0, bpm: null, phase: null, transport: 'unknown',
-        position: null, unit: null, controls: null, ...values
+        position: null, unit: null, controls: null, grid:null, pattern:null, pending:null, ...values
       };
     };
     const cdjs = [1, 2].map(number => {
@@ -112,16 +121,21 @@ class DjSimulation {
     const transport = !clock || session === 2 || t < h.start ? 'unknown'
       : t >= h.stop && t < h.resume ? 'stopped' : 'playing';
     // Clock alone has no beat origin. Continue resumes where Stop left off.
-    let phase = null;
+    let phase = null, grid = null, pattern = null, pending = null;
     if (transport === 'playing') {
       const beats = h.clocks.filter(c => c.session === 1).reduce((sum, c) => {
         const run = (from, to) => Math.max(0, Math.min(t, to, c.to) - Math.max(from, c.from));
         return sum + (run(h.start, h.stop) + run(h.resume, h.liveLost)) * c.bpm / 60000;
       }, 0);
       phase = beats % 1;
+      // The demo supplies a separate, explicit grid and clip feed. Clock alone has neither.
+      grid = {meter:4, beatIndex:Math.floor(beats)};
+      pattern = t < 15500 ? 'A1' : 'B1';
+      if (t >= 7500 && t < 9500) pending = {confirmed:true, from:'A1', name:'A2'};
+      if (t >= 13000 && t < 15500) pending = {confirmed:true, from:'A1', name:'B1'};
     }
     return {sessionId: `${this.sourceGeneration}:midi:live:${session}`, fresh: !!clock, ageMs: Math.floor(t - last),
-      sequence, bpm: clock?.bpm ?? null, phase, transport};
+      sequence, bpm: clock?.bpm ?? null, phase, transport, grid, pattern, pending};
   }
 
   mixerAt(t) {
@@ -190,6 +204,9 @@ class DjSimulation {
     if (this.hybrid) {
       state.sources = this.sourcesAt(t);
       state.referenceId = this.referenceId;
+      const selection = DjSimulation.referenceStatus(state.sources, this.referenceId, this.referenceSession);
+      state.lightReference = {id:this.referenceId, sessionId:this.referenceSession ?? selection.source.sessionId,
+        revision:this.referenceRevision, locked:this.referenceLocked, active:selection.reason === null};
       state.selectedDeck = {'cdj:1': 1, 'cdj:2': 2}[this.referenceId] ?? null;
     }
     return state;

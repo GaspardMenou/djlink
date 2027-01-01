@@ -53,6 +53,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Waveform checks failed' }
           node src/test/simulation-check.js
           if ($LASTEXITCODE -ne 0) { throw 'Simulation checks failed' }
+          node src/test/rhythm-check.js
+          if ($LASTEXITCODE -ne 0) { throw 'Rhythm checks failed' }
           node src/test/browser-check.js
           if ($LASTEXITCODE -ne 0) { throw 'Edge browser checks failed' }
       - uses: actions/upload-artifact@v7.0.1

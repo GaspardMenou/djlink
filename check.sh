@@ -10,4 +10,5 @@ if command -v node >/dev/null 2>&1; then
   node src/test/motion-check.js
   node src/test/wave-check.js
   node src/test/simulation-check.js
+  node src/test/rhythm-check.js
 fi

@@ -49,6 +49,11 @@ class SessionPlayer {
   time() {
     return (this.offset + (this.paused ? 0 : performance.now()-this.origin)) % this.session.durationMs;
   }
+  setLightReference(id, locked) {
+    if (!this.session.hybrid || !this.session.selectReference(id, locked, this.time())) return false;
+    this.redraw();
+    return true;
+  }
   // Sources come from the simulation only. A recorded session has none.
   renderSources(s, t, select) {
     const sources = s.sources || [];
@@ -86,11 +91,12 @@ class SessionPlayer {
       text('.source-transport', {playing:'▶ Lecture', stopped:'■ Stop'}[source.transport] || 'Transport inconnu');
       card.querySelector('.source-transport').classList.toggle('playing', source.transport === 'playing');
       const button = card.querySelector('.source-select');
+      button.disabled = s.lightReference.locked;
       button.setAttribute('aria-pressed', String(selected));
       button.setAttribute('aria-label', `${source.label} comme référence lumière`);
       updateText(button, selected ? '✓ Référence' : 'Choisir');
     }
-    const reference = DjSimulation.referenceStatus(sources, s.referenceId);
+    const reference = DjSimulation.referenceStatus(sources, s.referenceId, s.lightReference.sessionId);
     updateText($('reference-name'), reference.source?.label || 'Aucune source');
     updateText($('reference-bpm'), bpm(reference.bpm));
     updateText($('reference-status'), reference.reason ? `Suspendue · ${reference.reason.toLowerCase()}` : 'Référence active');
@@ -114,13 +120,13 @@ class SessionPlayer {
     $('mode').href = location.pathname;
     $('apply').disabled = true;
     const seek = $('sim-seek');
-    const draw = (reset = false) => {
+    const draw = this.redraw = (reset = false) => {
       const t = this.time();
       const s = this.session.stateAt(t);
       if (reset || t < this.last) for (const d of s.decks) motions.set(d.number, new DeckMotion());
       this.last = t;
       renderFrame(s);
-      this.renderSources(s, t, id => { this.session.selectReference(id); draw(); });
+      this.renderSources(s, t, id => this.setLightReference(id, false));
       seek.value = t;
       $('sim-time').textContent = formatTime(t) + ' / ' + formatTime(this.session.durationMs);
       $('sim-play').textContent = this.paused ? 'Reprendre' : 'Pause';
