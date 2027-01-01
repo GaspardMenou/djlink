@@ -6,7 +6,7 @@ DJ Link suit les lecteurs **XDJ-AZ, CDJ-3000 et CDJ-3000X** sur Ethernet et envo
 
 [Premier démarrage](#premier-démarrage) · [Guides](docs/README.md) · [Aide](https://github.com/GaspardMenou/djlink/blob/main/SUPPORT.md) · [Contribuer](https://github.com/GaspardMenou/djlink/blob/main/CONTRIBUTING.md) · [Licence EPL-2.0](LICENSE)
 
-**Régie hybride expérimentale** · Cette branche ajoute le suivi en lecture seule de MIDI Clock et des faders Xone:96, en local ou via une passerelle de scène facultative. [Installation et essais hors spectacle](docs/entrees-midi-et-pi.md). Le [suivi facultatif d’Ableton Link](docs/ableton-link.md) affiche aussi le tempo, la phase et les participants de la session via Carabiner, à installer séparément.
+**Régie hybride expérimentale** · Cette branche ajoute le suivi en lecture seule de MIDI Clock et des faders Xone:96, en local ou via une passerelle de scène facultative. [Installation et essais hors spectacle](docs/entrees-midi-et-pi.md). Le [suivi facultatif d’Ableton Link](docs/ableton-link.md) affiche aussi le tempo, la phase et les participants de la session via Carabiner, à installer séparément. La [vue Régie LIVE](docs/regie-live.md) compare les sources, estime les prochaines pulsations et permet de choisir puis de verrouiller la référence lumière. Pour l’essayer hors ligne, lance `python3 scripts/build-demo.py --regie` et ouvre `target/DJ-Link-Regie.html`.
 
 ## Télécharger DJ Link 1.1.0 bêta 4
 
@@ -44,7 +44,7 @@ L’API `/api/state` conserve les quatre premières entrées et s’étend jusqu
 
 Les entrées se règlent avec `GET` et `POST /api/inputs` depuis le même loopback autorisé. Le POST exige deux chaînes `clock` et `xone`, vides pour désactiver, sinon identifiants renvoyés par le GET. **Clients de sortie MIDI** · Pour activer une sortie, envoyer dans `POST /api/settings` le couple `midi` et `midiPort` correspondant à `id` et `port` du même résultat de `GET /api/midi`. Un indice seul est désormais refusé pour éviter un changement de destination USB. La désactivation conserve `midi: -1`.
 
-La version compilée depuis ces sources ajoute à `/api/state` les champs `sources` et `referenceId`. Chaque appareil annoncé ou deck AZ observé dispose d’une identité de session, d’un âge et d’un état de lecture. Une source peut être présente sans tempo ni position connus. [Contrat et vérifications](docs/regie-hybride.md#contrat-des-sources)
+La version compilée depuis ces sources ajoute à `/api/state` les champs `sources`, `referenceId` et `lightReference`. Le [contrat local de sélection](docs/regie-live.md#contrat-local) décrit `POST /api/reference`. Chaque appareil annoncé ou deck AZ observé dispose d’une identité de session, d’un âge et d’un état de lecture. Une source peut être présente sans tempo ni position connus. [Contrat et vérifications](docs/regie-hybride.md#contrat-des-sources)
 
 ## Affichage de la régie
 
@@ -133,7 +133,7 @@ Si un envoi MIDI échoue, DJ Link signale l’erreur et ferme la sortie MIDI. Le
 
 - **Daslight 5** : MIDI Clock (24 ticks par beat). Sur Mac, active un bus du pilote IAC dans Configuration audio et MIDI, sélectionne ce bus ici et active son entrée dans Daslight, avec `MIDI Clock Sync` comme source BPM. Entre ordinateurs, utilise une session MIDI réseau ou une interface MIDI.
 - **grandMA2** : une note MIDI par beat. Mappe le canal et la note dans `Setup → Remote Input Setup → MIDI Remotes`, type CMD, vers `Learn SpecialMaster 3.1` pour le Speed Master 1. Active les MIDI Remotes. La console doit recevoir cette entrée MIDI ; l’app ne crée pas de connexion native grandMA2 sur Ethernet.
-- **OSC** : IPv4 et port UDP configurables. `/djlink/bpm` (float), `/djlink/playing` et `/djlink/deck` (int) à 5 Hz ; `/djlink/beat` (int 1–4) à chaque beat reçu. Il faut un mapping dans le destinataire. OSC n’est pas une entrée native grandMA2.
+- **OSC** : IPv4 et port UDP configurables. `/djlink/bpm` (float), `/djlink/playing` et `/djlink/deck` (int) à 5 Hz ; `/djlink/beat` (int 1–4) à chaque beat numéroté du lecteur suivi. Pour une référence MIDI ou Link, le deck vaut 0 et aucun numéro de temps n’est envoyé. Il faut un mapping dans le destinataire. OSC n’est pas une entrée native grandMA2.
 
 Le tempo automatique suit le deck master annoncé. Pause, perte de données pendant deux secondes ou BPM invalide coupent la clock. Un changement de morceau invalide les anciens beats ; le nouveau BPM de statut est utilisé jusqu’au prochain beat. La clock conserve 24 ticks par beat malgré les petits retards de réveil, sans rafale de rattrapage après une interruption du système. Aucun master n’est inventé. Le compteur OSC compte les envois, sans accusé de réception UDP. Le MIDI reste soumis à la précision de l’ordonnanceur du système ; ce n’est pas une horloge matérielle.
 

@@ -1,6 +1,6 @@
 # Observer une session Ableton Link
 
-La régie peut afficher une session Link captée sur l’ordinateur local ou sur le Pi de scène. La carte regroupe les autres participants vus par Carabiner. Elle ne permet pas de savoir quelle machine joue, sur quelle voie du Xone elle arrive, ni quel clip sera lancé ensuite. Elle ne change ni le master PRO DJ LINK ni les sorties MIDI et OSC.
+La régie peut afficher une session Link captée sur l’ordinateur local ou sur le Pi de scène. La carte regroupe les autres participants vus par Carabiner. Elle ne permet pas de savoir quelle machine joue, sur quelle voie du Xone elle arrive, ni quel clip sera lancé ensuite. Elle ne change pas le master PRO DJ LINK. La [vue Régie LIVE](regie-live.md) permet une sélection explicite pour la lumière. Une session dont le transport est inconnu reste suspendue.
 
 ## Activer le suivi sur un banc isolé
 
