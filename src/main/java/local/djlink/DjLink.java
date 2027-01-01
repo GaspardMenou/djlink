@@ -45,10 +45,14 @@ public final class DjLink {
     final Object waveformLock = new Object();
     final Function<DataReference, WaveformDetail> waveformFetch;
     final LongSupplier nanoTime;
+    static final long BEAT_DEDUP_WINDOW_NS = 50_000_000L;
+    record BeatMark(String generation, long timestamp, int phase, int bpm, int pitch) { }
     final ConcurrentMap<Integer, LoopWindow> loops = new ConcurrentHashMap<>();
     final ConcurrentMap<Integer, Beat> beats = new ConcurrentHashMap<>();
     final ConcurrentMap<Integer, Long> beatTimes = new ConcurrentHashMap<>();
     final Map<Integer, Long> beatNotBefore = new HashMap<>();
+    final Map<Integer, Long> beatFloor = new HashMap<>();
+    final Map<Integer, BeatMark> lastBeats = new HashMap<>();
     final AtomicLong received = new AtomicLong();
     volatile String lightingError = "";
     volatile String linkMessage = "Recherche des lecteurs PRO DJ LINK…";
@@ -133,7 +137,7 @@ public final class DjLink {
                 else playerSessions.put(n, UUID.randomUUID().toString());
                 statusSelection.remove(n);
                 statuses.remove(n); loopChanges.remove(n); diagnostics.remove(n);
-                beats.remove(n); beatTimes.remove(n); beatNotBefore.remove(n); loops.remove(n);
+                beats.remove(n); beatTimes.remove(n); beatNotBefore.remove(n); beatFloor.remove(n); lastBeats.remove(n); loops.remove(n);
             }
             if (!shared) statusSelection.resetSession();
             for (int n = 1; n <= MAX_DECK; n++) {
@@ -181,6 +185,7 @@ public final class DjLink {
         }
         synchronized void pause() { lastBeat = 0; previousBeat = 0; }
         synchronized void changeStatusFormat() { last = 0; sequence = 0; unitSteps = 0; }
+        synchronized void countBeat() { beatCount++; }
         synchronized void observeBeat(long now, int beat, long expectedMs, boolean phaseReliable) {
             if (lastBeat > 0 && expectedMs > 0 && expectedMs < 3000) {
                 double gap = (now - lastBeat) / 1_000_000.0;
@@ -580,18 +585,24 @@ public final class DjLink {
             event.put("deck", n); event.put("timestamp", System.currentTimeMillis()); networkEvents.offer(event);
         }
         DataReference reference = trackReference(cdj);
-        if (reference == null || previous == null || !Objects.equals(reference, trackReference(previous))) {
-            beats.remove(n); beatTimes.remove(n); beatNotBefore.put(n, cdj.getTimestamp());
+        boolean trackChanged = reference == null || previous == null || !Objects.equals(reference, trackReference(previous));
+        if (trackChanged) {
+            clearDeckBeats(n, cdj.getTimestamp());
+            beatNotBefore.put(n, cdj.getTimestamp());
             knownMetadata.remove(n); requestedWaves.remove(n); waveRetries.remove(n); loops.remove(n);
             loopChanges.remove(n);
-        } else if (now < captureUntil && previous.getTimestamp() >= captureStart && fresh(previous, now)
-            && (cdj.isLooping() != previous.isLooping() || cdj.getLoopStart() != previous.getLoopStart()
-                || cdj.getLoopEnd() != previous.getLoopEnd())) {
-            byte[] before = previous.getPacketBytes(), after = cdj.getPacketBytes();
-            if (before.length == after.length && before[10] == after[10]) {
-                List<Integer> changed = new ArrayList<>();
-                for (int i = 0; i < before.length; i++) if (before[i] != after[i]) changed.add(i);
-                loopChanges.put(n, List.copyOf(changed));
+        } else {
+            if (!cdj.isPlaying() || !previous.isPlaying() || !fresh(previous, cdj.getTimestamp()))
+                clearDeckBeats(n, cdj.getTimestamp());
+            if (now < captureUntil && previous.getTimestamp() >= captureStart && fresh(previous, now)
+                && (cdj.isLooping() != previous.isLooping() || cdj.getLoopStart() != previous.getLoopStart()
+                    || cdj.getLoopEnd() != previous.getLoopEnd())) {
+                byte[] before = previous.getPacketBytes(), after = cdj.getPacketBytes();
+                if (before.length == after.length && before[10] == after[10]) {
+                    List<Integer> changed = new ArrayList<>();
+                    for (int i = 0; i < before.length; i++) if (before[i] != after[i]) changed.add(i);
+                    loopChanges.put(n, List.copyOf(changed));
+                }
             }
         }
         statuses.put(n, cdj);
@@ -603,8 +614,34 @@ public final class DjLink {
         received.incrementAndGet();
     }
 
+    private void advanceBeatFloor(int deck, long timestamp) {
+        beatFloor.merge(deck, timestamp, (previous, candidate) -> candidate - previous > 0 ? candidate : previous);
+    }
+
+    private void clearDeckBeats(int deck, long floorTimestamp) {
+        beats.remove(deck);
+        beatTimes.remove(deck);
+        lastBeats.remove(deck);
+        advanceBeatFloor(deck, floorTimestamp);
+    }
+
     static long beatInterval(Beat beat) {
         return validTempo(beat.getEffectiveTempo()) ? Math.round(60_000.0 / beat.getEffectiveTempo()) : 0;
+    }
+
+    static long beatDedupWindowNanos(Beat beat) {
+        long intervalMs = beatInterval(beat);
+        return intervalMs > 0 ? Math.min(BEAT_DEDUP_WINDOW_NS, intervalMs * 250_000L) : BEAT_DEDUP_WINDOW_NS;
+    }
+
+    private static boolean duplicateOrOutOfOrderBeat(BeatMark previous, Beat beat, String generation) {
+        if (previous == null || !previous.generation().equals(generation)) return false;
+        long delta = beat.getTimestamp() - previous.timestamp();
+        if (delta <= 0) return true;
+        return delta < beatDedupWindowNanos(beat)
+            && beat.getBeatWithinBar() == previous.phase()
+            && beat.getBpm() == previous.bpm()
+            && beat.getPitch() == previous.pitch();
     }
 
     void acceptBeat(Beat beat) {
@@ -613,15 +650,26 @@ public final class DjLink {
             if (!network.accepts(beat)) return;
             capture(beat, "beat");
             resumeStandardStatuses(beat.getTimestamp());
-            if (beat.getTimestamp() < beatNotBefore.getOrDefault(n, Long.MIN_VALUE)) return;
+            NetworkStats stats = diagnostics.computeIfAbsent(n, key -> new NetworkStats());
+            long timestamp = beat.getTimestamp();
+            Long notBefore = beatNotBefore.get(n);
+            Long floor = beatFloor.get(n);
             CdjStatus source = statuses.get(n);
+            String generation = generationFor(n);
+            if ((notBefore != null && timestamp - notBefore < 0)
+                || (floor != null && timestamp - floor < 0)
+                || (source != null && !source.isPlaying())
+                || duplicateOrOutOfOrderBeat(lastBeats.get(n), beat, generation)) {
+                stats.countBeat();
+                return;
+            }
             LoopWindow loop = loops.get(n);
             boolean phaseReliable = source != null && (!source.isLooping()
                 || (source.canReportLooping() && source.getActiveLoopBeats() > 0 && source.getActiveLoopBeats() % 4 == 0)
                 || (loop != null && loop.wholeBars()));
-            diagnostics.computeIfAbsent(n, key -> new NetworkStats())
-                .observeBeat(beat.getTimestamp(), beat.getBeatWithinBar(), beatInterval(beat), phaseReliable);
-            beats.put(n, beat); beatTimes.put(n, beat.getTimestamp()); received.incrementAndGet();
+            stats.observeBeat(timestamp, beat.getBeatWithinBar(), beatInterval(beat), phaseReliable);
+            lastBeats.put(n, new BeatMark(generation, timestamp, beat.getBeatWithinBar(), beat.getBpm(), beat.getPitch()));
+            beats.put(n, beat); beatTimes.put(n, timestamp); received.incrementAndGet();
         }
         synchronized (this) {
             OutputSource source = outputSource(nanoTime.getAsLong(), settings);
