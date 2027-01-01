@@ -1,11 +1,13 @@
 package local.djlink;
 
 import javax.net.ssl.SSLSocket;
+import javax.sound.midi.ShortMessage;
 import java.io.*;
 import java.net.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import static local.djlink.StageProtocol.*;
 
@@ -41,6 +43,7 @@ final class StageCheck {
                 SourceState before = session(receiver, paired, 1);
                 SourceState after = session(receiver, paired, 2);
                 assert before.id().equals(after.id()) && !before.sessionId().equals(after.sessionId());
+                recovery(dir, receiver, paired);
             }
         } finally {
             try (var files = Files.list(dir)) {
@@ -48,7 +51,7 @@ final class StageCheck {
             }
             Files.delete(dir);
         }
-        System.out.println("OK — local input API, mutual TLS, fresh snapshots, expiry, disconnect and reconnect.");
+        System.out.println("OK — local input API, mutual TLS, session replay, expiry and manual MIDI/OSC recovery.");
     }
 
     private static void api() throws Exception {
@@ -127,10 +130,25 @@ final class StageCheck {
         var good = new Frame(1, "pi", "link", 2, "boot", 10, List.of(r));
         StageReceiver.validate(poll, prev, good, 4 * MS);
         reject(() -> StageReceiver.validate(poll, prev, good, MAX_RTT + 1));
+        var unknown = new Reading("other", "clock", 8, true, 10L, 148., .5, "playing", null, false, null);
+        reject(() -> StageReceiver.validate(new Poll(VERSION, "pi", "link", 1, KINDS, true), null,
+            new Frame(VERSION, "pi", "link", 1, "boot", 10, List.of(r, unknown)), MS));
+
+        // Polls carry snapshots, so skipped input events are normal. A repeated observation must age
+        // even when a new poll arrives promptly, and it cannot regain its phase by resetting the age.
+        var skipped = new Reading("midi", "clock", 20, true, 10L, 148., .0, "playing", null, false, null);
+        var gap = new Frame(VERSION, "pi", "link", 2, "boot", 250 * MS, List.of(skipped));
+        StageReceiver.validate(poll, prev, gap, MS);
+        var nextPoll = new Poll(VERSION, "pi", "link", 3, KINDS, true);
+        var held = new Reading("midi", "clock", 20, true, 160L, 148., .0, "playing", null, false, null);
+        StageReceiver.validate(nextPoll, gap, new Frame(VERSION, "pi", "link", 3, "boot", 400 * MS, List.of(held)), MS);
+        var delayed = held.observation("bridge:pi", "link", 400 * MS, 0);
+        assert delayed.externalTempo() && delayed.phase() == null && !delayed.capabilities().contains("phase");
+        reject(() -> StageReceiver.validate(nextPoll, gap,
+            new Frame(VERSION, "pi", "link", 3, "boot", 400 * MS, List.of(skipped)), MS));
         var older = new Reading("midi", "clock", 7, true, 10L, 148., .5, "playing", null, false, null);
         var changed = new Reading("midi", "clock", 8, true, 10L, 120., .5, "playing", null, false, null);
         for (var bad : List.of(prev, new Frame(1, "pi", "link", 2, "boot", 10, List.of(changed)),
-                new Frame(1, "pi", "link", 2, "boot", 500 * MS, List.of(r)),
                 new Frame(1, "pi", "link", 2, "boot", 10, List.of()), new Frame(1, "pi", "old", 2, "boot", 10, List.of(r)),
                 new Frame(1, "other", "link", 2, "boot", 10, List.of(r)),
                 new Frame(1, "pi", "link", 2, "boot", 9, List.of(r)),
@@ -146,7 +164,119 @@ final class StageCheck {
     }
 
     private static SSLSocket connect(StageConfig c, StageReceiver receiver) throws IOException {
-        return (SSLSocket)c.tls().getSocketFactory().createSocket(LOCAL, receiver.port());
+        var socket = (SSLSocket)c.tls().getSocketFactory().createSocket();
+        try {
+            socket.connect(new InetSocketAddress(LOCAL, receiver.port()), 3000);
+            return socket;
+        } catch (IOException e) { socket.close(); throw e; }
+    }
+
+    private static void reply(SSLSocket socket, Poll poll, String boot, String session, double bpm) throws IOException {
+        var clock = new Reading("midi", session, 24, true, 0L, bpm, .9, "playing", null, false, null);
+        write(new DataOutputStream(socket.getOutputStream()), new Frame(VERSION, poll.id(), poll.link(),
+            poll.sequence(), boot, poll.sequence() * 50 * MS, List.of(clock)));
+    }
+
+    private static void oscState(DjLink app, DatagramSocket socket, float bpm, int deck) throws IOException {
+        long before = app.sentOsc;
+        app.oscTick();
+        for (byte[] expected : List.of(DjLink.oscMessage("/djlink/playing", bpm > 0 ? 1 : 0),
+                DjLink.oscMessage("/djlink/bpm", bpm), DjLink.oscMessage("/djlink/deck", deck))) {
+            var packet = new DatagramPacket(new byte[256], 256);
+            socket.receive(packet);
+            assert Arrays.equals(Arrays.copyOf(packet.getData(), packet.getLength()), expected);
+        }
+        assert app.sentOsc == before + 3;
+    }
+
+    /** Keep one live routing decision across a replaced MIDI input, rejected replay and bridge reboot. */
+    private static void recovery(Path dir, StageReceiver receiver, StageConfig paired) throws Exception {
+        var now = new AtomicLong(System.nanoTime());
+        var app = RegressionCheck.app(dir, now);
+        var midi = new RegressionCheck.TestMidiReceiver();
+        var schedule = new ClockSchedule();
+        long interruptions = receiver.view(now.get()).status().interruptions();
+        try (var osc = new DatagramSocket(0, InetAddress.getByName(LOCAL))) {
+            osc.setSoTimeout(1000);
+            app.stage = receiver;
+            app.selectNetwork(RegressionCheck.LOCAL);
+            app.settings.midiMode = "both";
+            app.midiReceiver = midi;
+            app.settings.oscHost = LOCAL;
+            app.settings.oscPort = osc.getLocalPort();
+            app.settings.osc = true;
+            SourceState original;
+            try (var socket = connect(paired, receiver)) {
+                paired.authenticate(socket);
+                var in = new DataInputStream(socket.getInputStream());
+                reply(socket, read(in, Poll.class), "boot1", "A", 125);
+                // The next poll confirms publication. Withhold its response while inspecting this frame.
+                var second = read(in, Poll.class);
+                now.set(System.nanoTime());
+                app.acceptStatus(RegressionCheck.status(88, 130, now.get()));
+                original = receiver.view(now.get()).sources().get(0);
+                LightReferenceCheck.choose(app, original, true, 0, 200);
+                app.clockStep(schedule, now.get());
+                oscState(app, osc, 125, 0);
+
+                reply(socket, second, "boot1", "B", 140);
+                var third = read(in, Poll.class);
+                now.set(System.nanoTime());
+                var replacement = receiver.view(now.get()).sources().get(0);
+                assert replacement.id().equals(original.id()) && !replacement.sessionId().equals(original.sessionId());
+                assert replacement.externalTempo() && replacement.bpm() == 140;
+                app.acceptBeat(RegressionCheck.beat(1, 130, 0, 1, now.get()));
+                assert app.clockStep(schedule, now.get()) == 0 && !app.clockRunning;
+                assert app.sentBeat == 0 && app.sentOsc == 3 : "Local master leaked through the suspended reference";
+                oscState(app, osc, 0, 0);
+
+                // Valid poll sequence and timestamps, but the retired input session cannot return.
+                reply(socket, third, "boot1", "A", 125);
+                assert in.read() == -1 : "Retired MIDI session accepted";
+                await(() -> receiver.view(System.nanoTime()).status().interruptions() == interruptions + 1);
+                assert receiver.view(now.get()).sources().isEmpty();
+                assert app.clockStep(schedule, now.get()) == 0;
+            }
+            try (var socket = connect(paired, receiver)) {
+                paired.authenticate(socket);
+                var in = new DataInputStream(socket.getInputStream());
+                reply(socket, read(in, Poll.class), "boot2", "A", 145);
+                read(in, Poll.class);
+                now.set(System.nanoTime());
+                var view = receiver.view(now.get());
+                var restarted = view.sources().get(0);
+                assert restarted.id().equals(original.id()) && !restarted.sessionId().equals(original.sessionId());
+                assert app.clockStep(schedule, now.get()) == 0 && app.state().get("outputBpm") == null;
+                assert midi.attempts.equals(List.of(ShortMessage.START, ShortMessage.TIMING_CLOCK, ShortMessage.STOP));
+                oscState(app, osc, 0, 0);
+                LightReferenceCheck.choose(app, restarted, true, 1, 409);
+                LightReferenceCheck.choose(app, original, false, 1, 200);
+                LightReferenceCheck.choose(app, original, true, 2, 409);
+                LightReferenceCheck.choose(app, restarted, true, 2, 200);
+                app.clockStep(schedule, now.get());
+                oscState(app, osc, 145, 0);
+
+                // Lose the pending response. Advance only the application clock, without waiting for TCP.
+                now.addAndGet((999 - view.status().ageMs()) * MS);
+                assert app.outputTempo(now.get()) == 145;
+                var expired = receiver.view(now.addAndGet(MS));
+                assert !expired.status().connected() && expired.sources().isEmpty();
+                assert expired.status().interruptions() == interruptions + 1 && expired.status().rttMs() == null;
+                app.acceptStatus(RegressionCheck.status(88, 130, now.get()));
+                for (int i = 0; i < 3; i++) {
+                    assert app.clockStep(schedule, now.get()) == 0;
+                    now.addAndGet(25 * MS);
+                }
+                oscState(app, osc, 0, 0);
+                assert midi.attempts.equals(List.of(ShortMessage.START, ShortMessage.TIMING_CLOCK, ShortMessage.STOP,
+                    ShortMessage.START, ShortMessage.TIMING_CLOCK, ShortMessage.STOP));
+                LightReferenceCheck.choose(app, restarted, false, 3, 200);
+                LightReferenceCheck.choose(app, null, false, 4, 200);
+                app.clockStep(schedule, now.get());
+                assert app.clockRunning && app.sentClock == 3 && app.sentBeat == 0;
+                oscState(app, osc, 130, 1);
+            }
+        } finally { RegressionCheck.close(app); }
     }
 
     private static void await(BooleanSupplier done) throws Exception {
