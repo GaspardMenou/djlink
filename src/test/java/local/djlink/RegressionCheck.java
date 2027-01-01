@@ -59,6 +59,7 @@ final class RegressionCheck {
             PlayerNetworkCheck.run(root);
             SourceStateCheck.run(root);
             BeatCheck.run(root);
+            MidiInputsCheck.run();
             HybridFixture.check(root.resolve("hybrid.jsonl"));
             clock(root); statusPriority(root); masterHandoff(root); loopReports(root); midiFailure(root); outputLoopback(root);
             tracks(root); waveforms(root); diagnostics(); capturesAndLogs(root); replayExport(root); http(root);

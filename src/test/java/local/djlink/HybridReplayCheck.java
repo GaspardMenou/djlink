@@ -7,15 +7,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Replay the lot 0 inputs through the CDJ engine and two isolated, virtual MIDI inputs.
+/** Replay the lot 0 inputs through the CDJ engine and the production MIDI decoders.
  * No driver, server, clock scheduler or output receiver is started. */
 final class HybridReplayCheck {
     private static final long MS = 1_000_000L;
 
     static void run(Path root, List<HybridFixture.Row> rows) throws Exception {
         var time = new AtomicLong();
-        var live = new SimulatedMidi.Clock();
-        var mixer = new SimulatedMidi.Mixer();
+        var live = new MidiDecoder.Clock();
+        var mixer = new MidiDecoder.Mixer();
         var app = new DjLink(root, ref -> null, time::get, live::snapshot, mixer::snapshot);
         var address = InetAddress.getLoopbackAddress();
         app.selectNetwork(PlayerNetwork.replay(address.getHostAddress(), 4));
@@ -32,13 +32,13 @@ final class HybridReplayCheck {
                         case "packet" -> ReplayExport.apply(app, new ReplayExport.Packet(next, now, row.kind(),
                             row.deck(), row.bytes(), null), now, address, Map.of());
                         case "midi" -> {
-                            if (row.source().equals("xone")) mixer.receive(now, HexFormat.of().parseHex(row.bytes()));
-                            else live.receive(now, Integer.parseInt(row.bytes(), 16));
+                            var decoder = row.source().equals("xone") ? mixer : live;
+                            decoder.receive(HexFormat.of().parseHex(row.bytes()), now, -1);
                         }
                         case "select" -> selected = row.source();
                         case "disconnect" -> {
-                            if (row.source().equals("xone")) mixer.disconnect();
-                            else live.disconnect();
+                            if (row.source().equals("xone")) mixer.reset();
+                            else live.reset();
                         }
                         default -> throw new AssertionError(row.event());
                     }

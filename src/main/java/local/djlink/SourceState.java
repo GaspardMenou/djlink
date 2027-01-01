@@ -13,7 +13,10 @@ record SourceState(String id, String kind, String label, String sessionId, Strin
     @FunctionalInterface
     interface Input { SourceState snapshot(long nowNanos); }
 
-    record Controls(Integer fader1, Integer crossfader) { }
+    /** Values from 0 to 127. Null means not heard yet, never zero. */
+    record Controls(Integer fader1, Integer fader2, Integer fader3, Integer fader4, Integer crossfader) {
+        Controls(Integer fader1, Integer crossfader) { this(fader1, null, null, null, crossfader); }
+    }
 
     SourceState {
         capabilities = List.copyOf(capabilities);
