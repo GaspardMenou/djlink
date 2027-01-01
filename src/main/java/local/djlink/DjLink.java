@@ -50,7 +50,7 @@ public final class DjLink {
     final ConcurrentMap<Integer, LoopWindow> loops = new ConcurrentHashMap<>();
     final ConcurrentMap<Integer, Beat> beats = new ConcurrentHashMap<>();
     final ConcurrentMap<Integer, Long> beatTimes = new ConcurrentHashMap<>();
-    final Map<Integer, Long> positionNotBefore = new HashMap<>();
+    private final Map<Integer, DeckTransport> transports = new HashMap<>();
     final Map<Integer, Long> beatFloor = new HashMap<>();
     final AtomicLong received = new AtomicLong();
     volatile String lightingError = "";
@@ -158,13 +158,14 @@ public final class DjLink {
                 else playerSessions.put(n, UUID.randomUUID().toString());
                 statusSelection.remove(n);
                 statuses.remove(n); loopChanges.remove(n); diagnostics.remove(n);
-                beats.remove(n); beatTimes.remove(n); positionNotBefore.remove(n); beatFloor.remove(n); loops.remove(n);
+                beats.remove(n); beatTimes.remove(n); beatFloor.remove(n); loops.remove(n);
             }
             if (!shared) statusSelection.resetSession();
             for (int n = 1; n <= MAX_DECK; n++) {
                 CdjStatus status = statuses.get(n);
                 // A track can be loaded over LINK from a different player's USB.
                 if (changed.contains(n) || (status != null && changed.contains(status.getTrackSourcePlayer()))) {
+                    transport(n).reset(nanoTime.getAsLong());
                     knownMetadata.remove(n); requestedWaves.remove(n); waveRetries.remove(n);
                     if (shared) deckGenerations.put(n, UUID.randomUUID().toString());
                 }
@@ -343,14 +344,39 @@ public final class DjLink {
         return end > start ? start + Math.floorMod(position - start, end - start) : position;
     }
 
-    Map<String, Object> deck(int number, long now) {
+    private DeckTransport transport(int number) {
+        return transports.computeIfAbsent(number, ignored -> new DeckTransport());
+    }
+
+    void acceptPosition(PrecisePosition sample) {
         synchronized (inputLock) {
-            resumeStandardStatuses(now);
-            return deckSnapshot(number, now);
+            if (!network.accepts(sample) || sample.getTimestamp() > nanoTime.getAsLong()) return;
+            int n = sample.getDeviceNumber();
+            transport(n).accept(sample, statuses.get(n));
         }
     }
 
-    private Map<String, Object> deckSnapshot(int number, long now) {
+    private DeckTransport.Position position(int number, CdjStatus status, long now) {
+        DeckTransport transport = transport(number);
+        var precise = transport.precise(status, now);
+        if (precise != null) return precise;
+        TimeFinder finder = TimeFinder.getInstance();
+        if (!finder.isRunning()) return null;
+        TrackPositionUpdate p = finder.getLatestPositionFor(number);
+        DeviceUpdate update = finder.getLatestUpdateFor(number);
+        if (p == null || update == null || !network.accepts(update) || update.getTimestamp() != p.timestamp
+            || (p.beatGrid != null && !p.beatGrid.dataReference.equals(trackReference(status)))) return null;
+        return transport.estimate(p, now);
+    }
+
+    Map<String, Object> deck(int number, long now) {
+        synchronized (inputLock) {
+            resumeStandardStatuses(now);
+            return deckSnapshot(number, now, true);
+        }
+    }
+
+    private Map<String, Object> deckSnapshot(int number, long now, boolean live) {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("number", number);
         NetworkStats stats = diagnostics.get(number);
@@ -406,20 +432,20 @@ public final class DjLink {
             loop == null ? "status" : inferred ? "estimated" : "player");
         d.put("reverse", statusFresh && status.isPlayingBackwards());
         d.put("beatNumber", statusFresh ? status.getBeatNumber() : null);
+        DeckTransport transport = transport(number);
+        transport.expire(status, now);
+        var position = statusFresh ? position(number, status, now) : null;
         d.put("position", null);
-        d.put("positionPrecise", false);
-        if (statusFresh && TimeFinder.getInstance().isRunning()) {
-            TrackPositionUpdate p = TimeFinder.getInstance().getLatestPositionFor(number);
-            DeviceUpdate update = TimeFinder.getInstance().getLatestUpdateFor(number);
-            if (p != null && update != null && network.accepts(update)
-                && p.timestamp >= positionNotBefore.getOrDefault(number, Long.MIN_VALUE)
-                && now - p.timestamp < STALE_MS * 1_000_000L) {
-                long position = TimeFinder.getInstance().getTimeFor(number);
-                if (position >= 0 && inferred) d.put("unwrappedPosition", position);
-                if (position >= 0) d.put("position", loop == null ? position : wrapPosition(position, loop[0], loop[1]));
-                d.put("reverse", p.reverse);
-                d.put("positionPrecise", p.precise);
-            }
+        d.put("positionPrecise", position != null && position.ageMs() != null);
+        if (position != null) {
+            if (inferred) d.put("unwrappedPosition", position.value());
+            d.put("position", loop == null ? position.value() : wrapPosition(position.value(), loop[0], loop[1]));
+            d.put("reverse", position.reverse());
+        }
+        if (live) {
+            d.put("positionAgeMs", position == null ? null : position.ageMs());
+            d.put("positionSampleMs", position == null ? null : position.sampleMs());
+            d.put("transportRevision", transport.revision());
         }
         d.put("title", null);
         d.put("artist", null);
@@ -602,7 +628,10 @@ public final class DjLink {
             stats == null ? 0 : stats.count + stats.beatCount, position);
     }
 
-    Map<String, Object> state() {
+    // ReplayExport v1 and POST responses retain their original contract.
+    Map<String, Object> state() { return state(false); }
+
+    private Map<String, Object> state(boolean live) {
         long now = nanoTime.getAsLong();
         StageReceiver.View stageView = stage == null ? null : stage.view(now);
         var observations = externalSources(now, stageView);
@@ -611,6 +640,8 @@ public final class DjLink {
         List<Map<String, Object>> decks = new ArrayList<>();
         List<SourceState> sources = new ArrayList<>();
         synchronized (inputLock) {
+            // A new sample may have arrived while we were reading the other sources.
+            now = nanoTime.getAsLong();
             resumeStandardStatuses(now);
             int count = network.deckCount();
             LightReference choice = lightReference;
@@ -619,7 +650,7 @@ public final class DjLink {
             cfg = settings;
             s.put("lightReference", choice.state(source.bpm() > 0));
             for (int i = 1; i <= count; i++) {
-                var deck = deckSnapshot(i, now);
+                var deck = deckSnapshot(i, now, live);
                 decks.add(deck);
                 SourceState player = playerSource(i, now, (Long)deck.get("position"));
                 if (player == null) continue;
@@ -684,10 +715,11 @@ public final class DjLink {
             event.put("deck", n); event.put("timestamp", System.currentTimeMillis()); networkEvents.offer(event);
         }
         DataReference reference = trackReference(cdj);
-        boolean trackChanged = reference == null || previous == null || !Objects.equals(reference, trackReference(previous));
-        if (trackChanged) {
+        boolean trackChanged = !Objects.equals(reference, trackReference(previous));
+        boolean seek = previous != null && jumped(previous, cdj);
+        transport(n).status(previous, cdj, now, trackChanged, seek);
+        if (reference == null || trackChanged) {
             clearDeckBeats(n, cdj.getTimestamp());
-            positionNotBefore.put(n, cdj.getTimestamp());
             knownMetadata.remove(n); requestedWaves.remove(n); waveRetries.remove(n); loops.remove(n);
             loopChanges.remove(n);
         } else {
@@ -831,6 +863,7 @@ public final class DjLink {
                     }
                 });
                 BeatFinder.getInstance().addBeatListener(this::acceptBeat);
+                BeatFinder.getInstance().addPrecisePositionListener(this::acceptPosition);
                 monitor.setDeviceName("DJ Link Monitor");
                 monitor.addUpdateListener(update -> {
                     if (update instanceof CdjStatus cdj) acceptStatus(cdj);
@@ -1247,7 +1280,7 @@ public final class DjLink {
             if (path.matches("/api/waveform/[1-6]")) { json(e, 200, waveform(Integer.parseInt(path.substring(path.length() - 1)))); return; }
             switch (path) {
                 case "/api/state" -> {
-                    Map<String, Object> data = state();
+                    Map<String, Object> data = state(true);
                     if (!e.getRemoteAddress().getAddress().isLoopbackAddress()) { data.remove("inputError"); data.remove("logDirectory"); data.remove("logError"); data.remove("captureRemaining"); data.remove("captureDroppedPackets"); data.remove("loopChanges"); }
                     json(e, 200, data);
                 }
@@ -1259,7 +1292,8 @@ public final class DjLink {
                     data.put("playing", bpm > 0); data.put("deck", source.deck()); data.put("timestamp", System.currentTimeMillis());
                     json(e, 200, data);
                 }
-                case "/", "/app.js", "/regie.js", "/rhythm.js", "/motion.js", "/waves.js", "/simulation.js", "/player.js", "/wave-renderer.js", "/palette.js", "/style.css" -> {
+                case "/", "/app.js", "/regie.js", "/timecode.js", "/local-player.js", "/rhythm.js", "/motion.js", "/waves.js", "/simulation.js", "/player.js", "/wave-renderer.js", "/palette.js", "/style.css" -> {
+                    if (path.equals("/")) e.getResponseHeaders().set("Content-Security-Policy", "media-src blob:");
                     String asset = path.equals("/") ? "index.html" : path.substring(1);
                     try (InputStream in = getClass().getResourceAsStream("/web/" + asset)) {
                         if (in == null) { json(e, 404, Map.of("error", "Fichier absent.")); return; }

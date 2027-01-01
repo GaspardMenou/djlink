@@ -60,6 +60,7 @@ final class RegressionCheck {
             SourceStateCheck.run(root);
             LightReferenceCheck.run(root);
             BeatCheck.run(root);
+            DeckTransportCheck.run(root);
             MidiInputsCheck.run();
             HybridFixture.check(root.resolve("hybrid.jsonl"));
             clock(root); statusPriority(root); masterHandoff(root); loopReports(root); midiFailure(root); outputLoopback(root);
@@ -371,6 +372,7 @@ final class RegressionCheck {
         var state = first.frames().get(1).state();
         assert !state.has("lightReference") && !state.has("referenceId") && !state.has("sources");
         var deck = state.getAsJsonArray("decks").get(0).getAsJsonObject();
+        assert !deck.has("positionAgeMs") && !deck.has("positionSampleMs") && !deck.has("transportRevision");
         assert state.get("received").getAsLong() == 3 : "Ignore duplicated capture rows and replay out-of-order rows by packet time";
         assert deck.get("position").getAsLong() == 1290 && deck.get("beat").getAsInt() == 2;
         assert !state.get("midiActive").getAsBoolean() && !state.getAsJsonObject("settings").get("osc").getAsBoolean();
@@ -594,6 +596,7 @@ final class RegressionCheck {
                         Exchange e = new Exchange(endpoint, "POST", body, "127.0.0.1");
                         e.request.set("Host", host); if (origin) e.request.set("Origin", "http://" + host);
                         app.http(e); assert e.code == 200;
+                        assert !e.output.toString(StandardCharsets.UTF_8).contains("transportRevision");
                     }
                 }
                 Exchange oversized = new Exchange(endpoint, "POST", "x".repeat(4097), "127.0.0.1");
@@ -605,11 +608,26 @@ final class RegressionCheck {
                 Exchange e = new Exchange("/api/state", "GET", "", remote); app.http(e); assert e.code == 200;
                 var json = DjLink.JSON.fromJson(e.output.toString(StandardCharsets.UTF_8), com.google.gson.JsonObject.class);
                 assert json.has("sourceGeneration");
+                for (var item : json.getAsJsonArray("decks")) {
+                    var deck = item.getAsJsonObject();
+                    assert deck.get("positionAgeMs").isJsonNull() && deck.get("positionSampleMs").isJsonNull();
+                    assert deck.get("transportRevision").getAsLong() == 0;
+                }
                 for (String field : List.of("logDirectory", "logError", "captureRemaining", "captureDroppedPackets", "loopChanges"))
                     assert json.has(field) == remote.equals("127.0.0.1");
             }
             Exchange invalid = new Exchange("/api/settings", "POST", "{\"note\":128}", "127.0.0.1");
             app.http(invalid); assert invalid.code == 400;
+            Exchange home = new Exchange("/", "GET", "", "127.0.0.1");
+            app.http(home);
+            assert home.code == 200 && "media-src blob:".equals(home.response.getFirst("Content-Security-Policy"));
+            for (String file : List.of("timecode", "local-player")) {
+                Exchange asset = new Exchange("/" + file + ".js", "GET", "", "127.0.0.1");
+                app.http(asset);
+                if (DjLink.class.getResource("/web/" + file + ".js") == null)
+                    assert asset.code == 404 && asset.output.toString(StandardCharsets.UTF_8).contains("Fichier absent");
+                else assert asset.code == 200 && asset.response.getFirst("Content-Type").startsWith("application/javascript");
+            }
             for (String file : List.of("waves", "wave-renderer", "palette", "simulation", "player", "motion", "app")) {
                 Exchange asset = new Exchange("/" + file + ".js", "GET", "", "127.0.0.1");
                 app.http(asset); assert asset.code == 200 && asset.output.size() > 0;
