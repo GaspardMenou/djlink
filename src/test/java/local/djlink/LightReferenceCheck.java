@@ -1,6 +1,8 @@
 package local.djlink;
 
 import com.google.gson.JsonObject;
+import org.deepsymmetry.beatlink.CdjStatus;
+import java.nio.ByteBuffer;
 import javax.sound.midi.ShortMessage;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -26,6 +28,7 @@ final class LightReferenceCheck {
     static void run(Path root) throws Exception {
         requests(root);
         players(root);
+        seek(root);
         for (boolean bridge : List.of(false, true)) {
             midi(root, bridge);
             link(root, bridge);
@@ -128,8 +131,15 @@ final class LightReferenceCheck {
             check(choose(app, other, true, 0, 200), other, true, 1, 5, 150);
             assert !app.clockRunning && app.deck(1, now.get()).get("master").equals(true);
             app.clockStep(schedule, now.get());
+            assert app.sentClock == 1 : "Two MIDI ticks at the same instant across a transfer";
+            app.clockStep(schedule, now.get() + MS);
+            assert app.sentClock == 1 : "Premature tick just after transfer";
             app.acceptBeat(pulse(cdj, 150, now.addAndGet(8 * MS)));
             assert app.sentBeat == 1 : "Two decks reported one boundary";
+            app.clockStep(schedule, now.get());
+            assert app.sentClock == 1 : "A new beat anchor must also respect the transfer guard";
+            app.clockStep(schedule, now.addAndGet(17 * MS));
+            assert app.sentClock == 2 : "The new clock must resume";
             app.acceptBeat(pulse(az, 125, now.addAndGet(200 * MS)));
             app.acceptBeat(pulse(cdj, 150, now.addAndGet(200 * MS)));
             assert app.sentBeat == 2 && schedule.source.deck() == 5;
@@ -156,6 +166,32 @@ final class LightReferenceCheck {
             check(request(app, "/api/state", null, 200), master, false, 5, 1, 0);
             app.acceptBeat(pulse(az, 125, now.get()));
             assert app.sentBeat == 2;
+        } finally { close(app); }
+    }
+
+    private static CdjStatus atBeat(CdjStatus original, int beat) {
+        byte[] bytes = original.getPacketBytes();
+        ByteBuffer.wrap(bytes).putInt(0xa0, beat);
+        return new CdjStatus(new DatagramPacket(bytes, bytes.length, original.getAddress(), 50002)) {
+            @Override public long getTimestamp() { return original.getTimestamp(); }
+        };
+    }
+
+    private static void seek(Path root) throws Exception {
+        var now = new AtomicLong(20_000 * MS);
+        var app = app(root, now);
+        var cdj = player("CDJ-3000", 1, 15);
+        try {
+            app.selectNetwork(PlayerNetwork.discover(List.of(cdj), ""));
+            app.acceptStatus(atBeat(playing(cdj, 1, 120, true, now.get()), 1));
+            app.acceptBeat(pulse(cdj, 120, 1, now.get()));
+            assert source(app, "cdj:1").phase() != null;
+            app.acceptStatus(atBeat(playing(cdj, 1, 120, true, now.addAndGet(60 * MS)), 17));
+            assert source(app, "cdj:1").phase() == null : "Seek by whole bars retained an old phase";
+            app.acceptBeat(pulse(cdj, 120, 2, now.addAndGet(180 * MS)));
+            assert source(app, "cdj:1").phase() != null;
+            app.acceptStatus(atBeat(playing(cdj, 1, 120, true, now.addAndGet(80 * MS)), 2));
+            assert source(app, "cdj:1").phase() == null : "Backward jump retained an old phase";
         } finally { close(app); }
     }
 

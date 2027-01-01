@@ -6,7 +6,7 @@ globalThis.Regie = (() => {
   const pad = n => String(n).padStart(2, '0');
   const duration = ms => [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60,
     Math.floor(ms / 1000) % 60].map(pad).join(':');
-  let started = null, elapsed = 0, timer;
+  let started = null, elapsed = 0, timer, forecastTimer, sampledAt;
   function tick() {
     text('time', new Date().toLocaleTimeString('fr-FR'));
     text('duration', duration(elapsed + (started == null ? 0 : performance.now() - started)));
@@ -147,15 +147,27 @@ globalThis.Regie = (() => {
     el('lock').hidden = !writable();
     el('lock').disabled = !!request || !locked && (!s || !selectable(s));
     text('lock', locked ? 'Déverrouiller' : 'Verrouiller');
-    const p = active ? projection : null;
+    forecast(active ? projection : null, s?.bpm);
+  }
+
+  function forecast(projection, tempo) {
+    clearTimeout(forecastTimer);
+    const frozen = simulation && player.paused;
+    const age = frozen ? 0 : performance.now() - sampledAt;
+    // Keep only the four boundaries estimated from this sample. Don't extend a stalled feed.
+    const p = age < 250 ? projection : null;
+    const remaining = ms => ms > age ? delay(ms - age) : '—';
     el('pulses').classList.toggle('available', !!p);
     for (const [i, pulse] of [...el('pulses').children].entries()) {
-      updateText(pulse, p ? '+' + delay(p.beatMs + i * 60000 / s.bpm) : '—');
-      pulse.classList.toggle('downbeat', !!p?.meter && (p.beat + i) % p.meter === 0);
+      const due = p && p.beatMs + i * 60000 / tempo;
+      updateText(pulse, due > age ? '+' + remaining(due) : '—');
+      pulse.classList.toggle('downbeat', due > age && !!p?.meter && (p.beat + i) % p.meter === 0);
     }
-    text('meter', p?.meter ? `Mesure ${p.bar} · temps ${p.beat}/${p.meter}` : p ? 'Métrique inconnue' : 'Projection indisponible');
-    text('bar', delay(p?.barMs));
-    text('phrase', delay(p?.phraseMs));
+    text('meter', !p ? 'Projection indisponible' : p.beatMs <= age ? 'En attente du temps suivant'
+      : p.meter ? `Mesure ${p.bar} · temps ${p.beat}/${p.meter}` : 'Métrique inconnue');
+    text('bar', remaining(p?.barMs));
+    text('phrase', remaining(p?.phraseMs));
+    if (p && !frozen && dialog.open) forecastTimer = setTimeout(() => forecast(p, tempo), 32);
   }
 
   function draw() {
@@ -219,7 +231,7 @@ globalThis.Regie = (() => {
       if (!player.setLightReference(id, locked)) text('message', 'Référence simulée indisponible.');
       return;
     }
-    const token = request = {};
+    const token = request = {at:performance.now()};
     draw();
     try {
       const response = await fetch('/api/reference', {method:'POST', headers:{'Content-Type':'application/json'},
@@ -227,7 +239,7 @@ globalThis.Regie = (() => {
       const result = await response.json();
       if (request !== token) return;
       if (!response.ok) text('message', result.error || 'Réglage refusé. Vérifie la référence.');
-      else if (snapshot.lightReference.revision === revision) renderReference(result);
+      else if (snapshot.lightReference.revision === revision) renderReference(result, token.at);
     } catch {
       if (request === token) text('message', 'Modification non confirmée. Vérifie la référence reçue.');
     } finally {
@@ -235,7 +247,8 @@ globalThis.Regie = (() => {
     }
   };
 
-  function update(s, targets = []) {
+  function update(s, targets = [], requestedAt = performance.now()) {
+    if (s !== snapshot) sampledAt = requestedAt;
     channelTargets = targets;
     const hide = simulation && !player?.session.hybrid;
     el('open').hidden = hide;
@@ -259,6 +272,7 @@ globalThis.Regie = (() => {
   dialog.onclose = () => {
     if (dialog.open) return;
     clearInterval(timer);
+    clearTimeout(forecastTimer);
     cancel();
     text('message', '');
   };

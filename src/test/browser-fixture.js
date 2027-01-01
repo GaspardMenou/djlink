@@ -456,6 +456,13 @@
     const choose = () => regieCard('midi:live').querySelector('button');
     check(regie('dialog').open && regie('lock').hidden && choose().hidden, 'remote comparison must be read only');
     check(regieCard('xone').querySelector('[data-channel="1"]').value === 'cdj:1', 'preserve Xone channel association');
+    const phased = () => ({...base, sources:base.sources.map(x => x.kind === 'cdj' ? {...x, phase:.8} : x)});
+    render(phased());
+    check(regie('pulses').firstElementChild.textContent !== '—', 'missing fresh projection');
+    await new Promise(resolve => setTimeout(resolve, 150));
+    check(regie('pulses').firstElementChild.textContent === '—', 'expired pulse retained');
+    render(phased(), performance.now() - 300);
+    check(!regie('pulses').classList.contains('available'), 'slow HTTP response restored old forecast');
     const changes = [];
     let conflict = false;
     window.fetch = async (url, options) => {

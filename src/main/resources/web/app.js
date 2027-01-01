@@ -148,7 +148,7 @@ function liveInput(source, bridge) {
   if (!source.fresh || source.peers == null) return {...source, fresh:false, lost:true, signal:'Service indisponible'};
   return {...source, lost:false, signal:`${source.peers} participant${source.peers > 1 ? 's' : ''}`};
 }
-function renderInputs(s) {
+function renderInputs(s, requestedAt) {
   const local = !!s && s.captureRemaining != null;
   $('inputs-open').hidden = !local;
   if (!local && $('inputs-dialog').open) resetInputsDialog(true);
@@ -164,7 +164,7 @@ function renderInputs(s) {
     if (mixer && mixer.sessionId !== link.mixerSession || target && target.sessionId !== link.sessionId)
       channelMap.set(key, {replaced:true});
   }
-  globalThis.Regie?.update(s, targets);
+  globalThis.Regie?.update(s, targets, requestedAt);
   const panel = $('live-inputs');
   const hidden = !inputs.length && !bridge && !error;
   const resized = panel.hidden !== hidden;
@@ -350,7 +350,7 @@ function syncDecks(decks) {
   }
   if (changed) { updateLayout(); sizeDecks(); }
 }
-function render(s) {
+function render(s, requestedAt) {
   const changedSource = waveCache.setGeneration(s.sourceGeneration);
   const previous = changedSource ? null : state;
   syncDecks(s.decks);
@@ -438,7 +438,7 @@ function render(s) {
   $('routing-open').classList.toggle('output-active', !s.outputError && enabled && s.outputBpm != null);
   $('output-detail').textContent = s.outputError || (enabled ? `${s.sentClock.toLocaleString('fr-FR')} ticks MIDI · ${s.sentBeat.toLocaleString('fr-FR')} taps · ${s.sentOsc.toLocaleString('fr-FR')} messages OSC` : 'Les sorties s’arrêtent si la source est en pause ou perdue.');
   // Invalidate any previous track in the wave cache before the comparison view draws.
-  renderInputs(s);
+  renderInputs(s, requestedAt);
   if (!initialized) {
     $('deck-select').value = s.settings.deck; selectMidi(s.settings.midi, s.settings.midiPort);
     $('midi-mode').value = s.settings.midiMode; $('midi-channel').value = s.settings.channel;
@@ -449,17 +449,18 @@ function render(s) {
 }
 // A GET started before a confirmed change must not restore the previous reference.
 let referenceVersion = 0, applying = false;
-function renderReference(snapshot) {
+function renderReference(snapshot, requestedAt) {
   referenceVersion++;
-  render(snapshot);
+  render(snapshot, requestedAt);
 }
 async function poll() {
   const version = referenceVersion;
+  const requestedAt = performance.now();
   try {
     const response = await fetch('/api/state', {signal: AbortSignal.timeout(2000)});
     if (!response.ok) throw new Error('Serveur indisponible');
     const snapshot = await response.json();
-    if (version === referenceVersion) render(snapshot);
+    if (version === referenceVersion) render(snapshot, requestedAt);
   } catch {
     if (version !== referenceVersion) return;
     transportOnline = false;

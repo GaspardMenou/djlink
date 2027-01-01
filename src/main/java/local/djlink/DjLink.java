@@ -597,7 +597,8 @@ public final class DjLink {
         boolean replay = player.model().isEmpty();
         NetworkStats stats = diagnostics.get(number);
         return SourceState.player(number, replay ? status.getDeviceName() : player.model(),
-            playerSessions.get(number), replay ? "replay" : "direct", status, beats.get(number), now,
+            playerSessions.get(number), replay ? "replay" : "direct", status, beats.get(number),
+            beatTimes.containsKey(number), now,
             stats == null ? 0 : stats.count + stats.beatCount, position);
     }
 
@@ -692,6 +693,12 @@ public final class DjLink {
         } else {
             if (!cdj.isPlaying() || !previous.isPlaying() || !fresh(previous, cdj.getTimestamp()))
                 clearDeckBeats(n, cdj.getTimestamp());
+            else if (jumped(previous, cdj)) {
+                // Keep the last received packet for legacy tempo, replay and deduplication.
+                // Only a new beat can anchor the clock and the live phase after a seek.
+                beatTimes.remove(n);
+                beatFloor.put(n, cdj.getTimestamp());
+            }
             if (now < captureUntil && previous.getTimestamp() >= captureStart && fresh(previous, now)
                 && (cdj.isLooping() != previous.isLooping() || cdj.getLoopStart() != previous.getLoopStart()
                     || cdj.getLoopEnd() != previous.getLoopEnd())) {
@@ -710,6 +717,16 @@ public final class DjLink {
         if (previous != null && !fresh(previous, now)) window.observe(key, false, false, 0);
         window.observe(key, cdj.isLooping(), cdj.isPlayingBackwards(), cdj.getBeatNumber());
         received.incrementAndGet();
+    }
+
+    // A hot cue can jump by whole bars and leave the same beat-within-bar.
+    // Allow a boundary between status packets, even when they are very close together.
+    private static boolean jumped(CdjStatus before, CdjStatus after) {
+        int from = before.getBeatNumber(), to = after.getBeatNumber();
+        if (from <= 0 || to <= 0) return false;
+        double bpm = Math.max(before.getEffectiveTempo(), after.getEffectiveTempo());
+        double elapsed = (after.getTimestamp() - before.getTimestamp()) / 60_000_000_000.0;
+        return to < from || to - from > 1 + elapsed * (validTempo(bpm) ? bpm : 400);
     }
 
     private void clearDeckBeats(int deck, long floorTimestamp) {

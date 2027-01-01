@@ -44,13 +44,13 @@ record SourceState(String id, String kind, String label, String sessionId, Strin
     }
 
     static SourceState player(int number, String model, String session, String origin,
-                              CdjStatus status, Beat beat, long now, long sequence, Long position) {
+                              CdjStatus status, Beat beat, boolean anchored, long now, long sequence, Long position) {
         String kind = model.equalsIgnoreCase("XDJ-AZ") ? "xdj-az" : "cdj";
         boolean fresh = DjLink.fresh(status, now);
         String transport = !fresh ? "unknown" : status.isPlaying() ? "playing" : "stopped";
         double tempo = fresh ? DjLink.tempo(status, beat, now) : 0;
         Double phase = null;
-        if (tempo > 0 && status.isPlaying() && DjLink.fresh(beat, now)) {
+        if (anchored && tempo > 0 && status.isPlaying() && DjLink.fresh(beat, now)) {
             // Do not project indefinitely from the last beat when only status packets arrive.
             double elapsed = (now - beat.getTimestamp()) * tempo / 60_000_000_000.0;
             if (elapsed >= 0 && elapsed < 1) phase = elapsed;
