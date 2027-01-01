@@ -346,7 +346,8 @@
     const tick = () => new Promise(resolve => setTimeout(resolve, 0));
     const source = (id, kind, extra) => ({id, kind, label:id, sessionId:id+':1', origin:'direct', fresh:true, ageMs:40,
       bpm:null, phase:null, transport:'unknown', controls:null, ...extra});
-    const controls = {fader1:0, fader2:64, fader3:null, fader4:127, crossfader:null};
+    const controls = {fader1:0, fader2:64, fader3:null, fader4:127, crossfader:null,
+      notes:{0:127,1:0,10:127,13:127,17:0,21:127,36:127,41:127,51:127}};
     const live = {...sample, bridge:null, inputError:'', captureRemaining:0, sources:[
       source('cdj:1','cdj',{bpm:150,transport:'playing'}),
       source('midi:live','midi',{label:'Horloge MIDI',bpm:128,phase:.5,transport:'stopped'}),
@@ -366,6 +367,15 @@
     check(inputCard('midi:live').textContent.includes('128.0') && inputCard('midi:live').textContent.includes('Arrêtée')
       && inputCard('midi:live').textContent.includes('40 ms'), 'MIDI source');
     check(fader('fader1') === '0 / 127' && fader('fader3') === 'Inconnu' && fader('crossfader') === 'Inconnu', 'zero and unknown faders');
+    const xoneNotes = inputCard('xone').querySelector('.xone-notes');
+    xoneNotes.open = true;
+    for (const label of ['CUE 1', 'Filtre 1', 'HPF ON', 'Actif OFF', '1 · Line', 'A · Mic', 'B · RTN', 'Casque 2 · LR',
+                          '2 · OFF', '3 · —'])
+      check(xoneNotes.textContent.includes(label), 'missing Xone control ' + label);
+    check(xoneNotes.scrollWidth <= xoneNotes.clientWidth + 1, 'Xone selector overflow');
+    render(live);
+    check(inputCard('xone').querySelector('.xone-notes').open, 'Xone details collapsed during refresh');
+    xoneNotes.open = false;
     const assign = (n, id) => { channel(n).value = id; channel(n).dispatchEvent(new Event('change')); };
     assign(1, 'cdj:1'); assign(2, 'midi:live'); render(live);
     check(channel(1).value === 'cdj:1' && note(1) === '150.0 BPM' && channel(2).value === 'midi:live', 'manual mapping');
@@ -434,10 +444,13 @@
     render(remote);
     check(!inputCard(piLink.id) && !linkCard(), 'removed Link retained');
     check(el('bridge-status').textContent.includes('RTT 7 ms') && inputCard('pi-1/midi:live').textContent.includes('Pi'), 'bridge link');
+    check(inputCard('pi-1/xone').textContent.includes('HPF ON'), 'Pi Xone notes missing');
     render({...remote, bridge:{...remote.bridge, connected:false, error:'Délai dépassé'}});
     check(el('bridge-status').textContent.includes('perdue') && !el('bridge-status').textContent.includes('RTT')
       && inputCard('pi-1/midi:live').querySelector('.source-bpm').textContent === '—'
       && inputCard('pi-1/xone').querySelector('[data-control=fader2] b').textContent === 'Inconnu', 'bridge loss');
+    check(!inputCard('pi-1/xone').textContent.includes('HPF ON') && inputCard('pi-1/xone').textContent.includes('HPF —'),
+      'stale Xone controls after loss');
     render({...remote, bridge:{...remote.bridge, connected:false}, sources:[]});
     check(!inputCard('pi-1/xone') && el('bridge-status').textContent.includes('perdue'), 'lost bridge kept old card');
     render({...remote, sources:remote.sources.map(x => x.origin !== 'bridge' ? x : ({...x, sessionId:'reconnect', fresh:false, ageMs:null, portLost:true}))});

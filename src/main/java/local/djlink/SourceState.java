@@ -3,7 +3,10 @@ package local.djlink;
 import org.deepsymmetry.beatlink.Beat;
 import org.deepsymmetry.beatlink.CdjStatus;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** A read-only observation. Identity is (sessionId, id), independent of the loaded media. */
 record SourceState(String id, String kind, String label, String sessionId, String origin,
@@ -13,8 +16,16 @@ record SourceState(String id, String kind, String label, String sessionId, Strin
     @FunctionalInterface
     interface Input { SourceState snapshot(long nowNanos); }
 
-    /** Values from 0 to 127. Null means not heard yet, never zero. */
-    record Controls(Integer fader1, Integer fader2, Integer fader3, Integer fader4, Integer crossfader) {
+    /** Faders are CC values. An absent note is unknown, not a received Note Off. */
+    record Controls(Integer fader1, Integer fader2, Integer fader3, Integer fader4, Integer crossfader,
+                    Map<Integer, Integer> notes) {
+        Controls {
+            // Older bridges omit notes. Never share the mutable decoder state with a published snapshot.
+            notes = notes == null || notes.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(notes));
+        }
+        Controls(Integer fader1, Integer fader2, Integer fader3, Integer fader4, Integer crossfader) {
+            this(fader1, fader2, fader3, fader4, crossfader, Map.of());
+        }
         Controls(Integer fader1, Integer crossfader) { this(fader1, null, null, null, crossfader); }
     }
 

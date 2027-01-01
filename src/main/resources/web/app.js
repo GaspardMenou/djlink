@@ -210,7 +210,63 @@ function renderInputs(s, requestedAt) {
   }
   if (resized) sizeDecks();
 }
+function renderXoneNotes(card, mixer) {
+  let panel = card.querySelector('.xone-notes');
+  if (!mixer.controls?.notes) { // Earlier bridges and fader-only simulations.
+    if (panel) panel.replaceWith(panel.querySelector('.live-note'));
+    return;
+  }
+  if (!panel) {
+    panel = document.createElement('details');
+    panel.className = 'xone-notes live-note';
+    panel.innerHTML = '<summary></summary><div class="live-channels"></div>';
+    for (const title of ['Entrées', 'CUE', 'Filtre 1', 'Filtre 2', 'Autres']) {
+      const section = document.createElement('div');
+      section.innerHTML = '<strong></strong><div></div>';
+      section.firstChild.textContent = title;
+      panel.lastChild.append(section);
+    }
+    const note = card.querySelector('.live-note');
+    note.replaceWith(panel);
+    panel.firstChild.after(note);
+    panel.addEventListener('toggle', () => { panel.style.flexBasis = panel.open ? '100%' : ''; });
+  }
+  const notes = mixer.fresh ? mixer.controls.notes : {};
+  const key = JSON.stringify(notes);
+  if (panel.dataset.last === key) return;
+  panel.dataset.last = key;
+  const channels = ['1', '2', '3', '4', 'A', 'B', 'C', 'D'];
+  const active = note => notes[note] === 127;
+  const state = note => active(note) ? 'ON' : notes[note] === 0 ? 'OFF' : '—';
+  const choice = (first, labels) => labels.find((_, i) => active(first + i)) ?? '—';
+  const cues = channels.filter((_, n) => active(n));
+  const summary = ['Boutons et sélecteurs MIDI'];
+  if (cues.length) summary.push('CUE ' + cues.join(', '));
+  if (active(0x0d)) summary.push('Filtre 1');
+  if (active(0x11)) summary.push('Filtre 2');
+  if (active(0x12)) summary.push('MUTE');
+  if (!Object.keys(notes).length) summary.push('Aucune note reçue');
+  updateText(panel.firstChild, summary.join(' · '));
+  const filters = first => ['HPF', 'BPF', 'LPF', 'Actif'].map((name, i) => name + ' ' + state(first + i));
+  const groups = [
+    channels.slice(0, 6).map((ch, i) => ch + ' · ' + choice(0x13 + i * 4,
+      i < 4 ? ['USB 1', 'Phono', 'Line', 'USB 2'] : ['USB 1', 'Mic', 'RTN', 'USB 2'])),
+    channels.map((ch, i) => ch + ' · ' + state(i)),
+    filters(0x0a), filters(0x0e),
+    ['C · ' + state(8), 'D · ' + state(9), 'MUTE ' + state(0x12), 'Casque 2 · ' + choice(0x2b, [...channels, 'LR'])]
+  ];
+  groups.forEach((lines, i) => {
+    const body = panel.lastChild.children[i].lastChild;
+    body.replaceChildren(...lines.map(line => {
+      const row = document.createElement('div');
+      row.textContent = line;
+      if (line.endsWith(' ON')) row.style.color = 'var(--mint)';
+      return row;
+    }));
+  });
+}
 function renderMixerChannels(card, mixer, targets) {
+  renderXoneNotes(card, mixer);
   for (const control of card.querySelectorAll('.live-control')) {
     const value = mixer.fresh ? mixer.controls?.[control.dataset.control] ?? null : null;
     updateText(control.querySelector('b'), value == null ? 'Inconnu' : `${value} / 127`);

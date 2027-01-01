@@ -60,6 +60,14 @@ final class StageProtocol {
                 for (Integer value : Arrays.asList(controls.fader1(), controls.fader2(), controls.fader3(),
                                                     controls.fader4(), controls.crossfader()))
                     require(value == null || (value >= 0 && value <= 127));
+                Set<Integer> selected = new HashSet<>();
+                for (var entry : controls.notes().entrySet()) {
+                    Integer note = entry.getKey(), value = entry.getValue();
+                    require(note != null && note >= 0 && note <= 0x33);
+                    require(value != null && (value == 0 || value == 127));
+                    int group = MidiDecoder.Mixer.selector(note);
+                    if (group >= 0 && value == 127) require(selected.add(group));
+                }
             }
         }
 

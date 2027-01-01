@@ -3,7 +3,9 @@ package local.djlink;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Decode one passive MIDI input. One instance serves one connection, so late callbacks
@@ -147,27 +149,46 @@ abstract class MidiDecoder {
         }
     }
 
-    /** Xone:96 faders, channel 16. A control stays null until it moves. Silence is normal here. */
+    /** Xone:96 on MIDI channel 16. See docs/xone-midi.md for note groups and selectors. */
     static final class Mixer extends MidiDecoder {
         private final Integer[] values = new Integer[6];
+        private final Map<Integer, Integer> notes = new LinkedHashMap<>();
+
+        // Each source selector has four consecutive notes. PHONES 2 uses one group of nine.
+        static int selector(int note) {
+            if (note < 0x13) return -1;
+            return note < 0x2b ? (note - 0x13) / 4 : 6;
+        }
 
         @Override synchronized void reset() {
             super.reset();
             Arrays.fill(values, null);
+            notes.clear();
         }
 
         @Override synchronized void receive(byte[] bytes, long now, long stamp) {
-            if (bytes.length < 3 || (bytes[0] & 255) != 0xbf) return;
-            int control = bytes[1];
-            if (control < 0 || control > 5 || control == 4 || bytes[2] < 0) return;
-            values[control] = (int)bytes[2];
+            if (bytes.length != 3 || bytes[1] < 0 || bytes[2] < 0) return;
+            int status = bytes[0] & 255, control = bytes[1], value = bytes[2];
+            if (status == 0xbf) {
+                if (control > 5 || control == 4) return;
+                values[control] = value;
+            } else if (status == 0x9f || status == 0x8f) {
+                if (control > 0x33) return;
+                if (status == 0x8f) value = 0;
+                if (value != 0 && value != 127) return;
+                int group = selector(control);
+                // A new rotary position supersedes the last one even if its Note Off was missed.
+                if (group >= 0 && value == 127)
+                    notes.keySet().removeIf(note -> selector(note) == group);
+                notes.put(control, value);
+            } else return;
             observed(now);
         }
 
         @Override synchronized SourceState snapshot(long now) {
             return source("xone", "mixer", "Xone:96", last == null ? List.of() : List.of("controls"), now,
                 null, null, "unknown",
-                new SourceState.Controls(values[0], values[1], values[2], values[3], values[5]));
+                new SourceState.Controls(values[0], values[1], values[2], values[3], values[5], notes));
         }
     }
 }

@@ -1,8 +1,14 @@
 package local.djlink;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -97,6 +103,7 @@ final class MidiInputsCheck {
     static void run() throws Exception {
         clock();
         mixer();
+        mixerNotes();
         identity();
         lifecycle();
         routing();
@@ -225,6 +232,52 @@ final class MidiInputsCheck {
         assert all.id().equals("xone") && all.kind().equals("mixer") && all.bpm() == null && all.transport().equals("unknown");
         mixer.reset();
         assert mixer.snapshot(0).controls().fader1() == null && !mixer.snapshot(0).sessionId().equals(all.sessionId());
+    }
+
+    private static void mixerNotes() throws Exception {
+        var mixer = new MidiDecoder.Mixer();
+        for (int[] ignored : new int[][] {{0x90, 0, 127}, {0x9f, 0x34, 127}, {0x9f, 3}, {0x9f, 4, 1},
+                                           {0x9f, 4, 0xff}, {0x8f, 0xff, 0}, {0x9f, 8, 127, 0}})
+            send(mixer, 0, ignored);
+        assert !mixer.snapshot(0).fresh();
+        send(mixer, MS, 0xbf, 0, 12);
+        send(mixer, MS, 0x9f, 0, 127);
+        var held = mixer.snapshot(MS);
+        assert held.controls().fader1() == 12 && held.controls().notes().equals(Map.of(0,127));
+        send(mixer, MS, 0x8f, 0, 64);
+        assert held.controls().notes().get(0) == 127 : "A previously published snapshot changed";
+        assert mixer.snapshot(MS).controls().notes().get(0) == 0;
+        send(mixer, MS, 0x9f, 0x0d, 127);
+        send(mixer, MS, 0x9f, 0x0d, 0);
+        assert mixer.snapshot(MS).controls().notes().get(0x0d) == 0;
+        for (int note = 0; note <= 0x33; note++) {
+            send(mixer, MS, 0x9f, note, 127);
+            assert mixer.snapshot(MS).controls().notes().get(note) == 127;
+        }
+        var all = mixer.snapshot(1000 * MS);
+        assert all.controls().notes().size() == 19 + 7;
+        for (int note : List.of(0x16, 0x1a, 0x1e, 0x22, 0x26, 0x2a, 0x33))
+            assert all.controls().notes().get(note) == 127;
+        send(mixer, 1000 * MS, 0x8f, 0x15, 0);
+        assert mixer.snapshot(1000 * MS).controls().notes().get(0x16) == 127 : "Late release cleared new source";
+
+        var reading = StageProtocol.Reading.from(all, 1000 * MS, all.sessionId());
+        var bytes = new ByteArrayOutputStream();
+        StageProtocol.write(new DataOutputStream(bytes), reading);
+        var restored = StageProtocol.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())),
+            StageProtocol.Reading.class);
+        restored.validate();
+        assert restored.observation("bridge:stage", "link", 1100 * MS, 100).controls().equals(all.controls());
+        assert DjLink.JSON.fromJson("{\"fader1\":0}", SourceState.Controls.class).equals(new SourceState.Controls(0, null));
+        for (var bad : List.of(Map.of(-1,127), Map.of(52,0), Map.of(1,2), Map.of(19,127,20,127), Map.of(43,127,51,127))) {
+            var controls = new SourceState.Controls(null, null, null, null, null, bad);
+            try {
+                new StageProtocol.Reading("mixer", "a", 1, true, 0L, null, null, "unknown", controls, false, null).validate();
+                throw new AssertionError("Invalid mixer notes accepted " + bad);
+            } catch (IOException expected) { }
+        }
+        mixer.reset();
+        assert !mixer.snapshot(0).fresh() && mixer.snapshot(0).controls().notes().isEmpty();
     }
 
     private static void identity() throws Exception {
