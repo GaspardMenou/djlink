@@ -44,6 +44,9 @@ final class LightReferenceCheck {
         app.http(e);
         var result = DjLink.JSON.fromJson(e.output.toString(StandardCharsets.UTF_8), JsonObject.class);
         assert e.code == expected : e.code + " " + result;
+        if (path.equals(API) && expected == 200)
+            assert result.getAsJsonArray("decks").get(0).getAsJsonObject().has("transportRevision")
+                : "Transferring tempo must not invalidate timecode on the next render";
         if (expected != 200) assert result.size() == 1 && !result.get("error").getAsString().isBlank();
         return result;
     }

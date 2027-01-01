@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1014"><title>DJ Link — régie live</title>
-  <link rel="stylesheet" href="/style.css?v=11"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=3" defer></script><script src="/player.js?v=3" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script>
-  <script src="/rhythm.js" defer></script><script src="/regie.js" defer></script><script src="/app.js?v=10" defer></script>
+  <link rel="stylesheet" href="/style.css?v=12"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=3" defer></script><script src="/player.js?v=4" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script>
+  <script src="/rhythm.js" defer></script><script src="/regie.js" defer></script><script src="/timecode.js" defer></script><script src="/local-player.js" defer></script><script src="/app.js?v=11" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -12,6 +12,7 @@
     <div class="connection"><span class="led" id="led"></span><span id="connection">Recherche de lecteurs</span></div>
     <div class="header-actions"><time id="time">--:--:--</time>
       <button id="regie-open" class="quiet" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Régie</button>
+      <button id="seq-open" class="quiet" type="button" aria-haspopup="dialog" hidden><span>Séquences</span><small id="seq-indicator" hidden></small></button>
       <a class="quiet" id="mode" href="?simulation=1">Simulateur</a>
       <button id="inputs-open" class="quiet" type="button" aria-haspopup="dialog" hidden>Entrées</button>
       <button id="network-open" class="quiet" type="button">Réseau</button>
@@ -147,6 +148,50 @@
     </div>
     <section class="help"><details><summary>Brancher la régie lumière</summary><div class="help-grid"><div><h3>Daslight 5</h3><p>Sur Mac, active un bus dans Configuration audio et MIDI → Studio MIDI → Pilote IAC. Sélectionne ce bus ici, puis active son entrée et « MIDI Clock » dans Daslight. Choisis « MIDI Clock Sync » comme source BPM. Entre deux machines, utilise une session MIDI réseau.</p></div><div><h3>grandMA2</h3><p>Envoie une note par beat vers une entrée MIDI de la régie. Dans Setup → Remote Input Setup → MIDI Remotes, ajoute le canal et la note choisis, type CMD, commande <code>Learn SpecialMaster 3.1</code>. Active les MIDI Remotes. Cette sortie règle le Speed Master 1 par tap tempo.</p></div><div><h3>OSC & réseau</h3><p>Les messages sont <code>/djlink/bpm</code> (float), <code>/djlink/beat</code> (1–4), <code>/djlink/deck</code> et <code>/djlink/playing</code> (entiers). Ils nécessitent un mapping dans le logiciel destinataire. Ouvre l’adresse du Mac sur le port 8080 pour voir le mix depuis une tablette sur le même réseau.</p></div></div></details></section>
   </main>
+  <dialog id="seq-dialog" aria-labelledby="seq-title">
+    <div class="seq-head">
+      <h2 id="seq-title">Séquences</h2>
+      <span id="seq-mode"></span>
+      <time id="seq-time" aria-label="Heure locale"></time>
+      <form method="dialog"><button class="quiet" id="seq-close">Fermer ×</button></form>
+    </div>
+    <div class="seq-layout">
+      <section id="segment">
+        <h3>Timecode CDJ</h3>
+        <div class="tc-screen">
+          <div class="seq-line"><span id="tc-state" role="status">Désarmé</span><span id="tc-source"></span></div>
+          <div id="tc-counter" aria-label="Timecode">N/D</div>
+          <div class="seq-line"><span id="tc-elapsed"></span><span id="tc-remaining"></span></div>
+        </div>
+        <fieldset id="tc-fields">
+          <label>Lecteur et morceau<select id="tc-deck"><option value="">Choisir un morceau</option></select></label>
+          <div class="tc-grid">
+            <label>Entrée (s)<input type="number" id="tc-in" step="0.001" min="0" value="0"></label>
+            <label>Sortie (s)<input type="number" id="tc-out" step="0.001" min="0" placeholder="Fin exclue"></label>
+            <label>Images par seconde<select id="tc-fps"><option>24</option><option selected>25</option><option>30</option></select></label>
+            <label>Décalage (images)<input type="number" id="tc-offset" step="1" value="0"></label>
+          </div>
+          <button type="button" id="tc-now" class="quiet">Préparer 10 s à partir d’ici</button>
+        </fieldset>
+        <p id="tc-reason" role="status"></p>
+        <button id="tc-arm" type="button" class="primary">Armer le segment</button>
+        <button id="tc-stop" type="button" class="quiet" hidden>Désarmer</button>
+        <small>Position du morceau + décalage. Affichage seul, sans sortie LTC ou MTC. Le tempo lumière reste indépendant.</small>
+      </section>
+      <div class="seq-side">
+        <section id="local-player"></section>
+        <section id="tc-demo" hidden>
+          <h3>Tester le désarmement</h3>
+          <small>Choisis un morceau, prépare 10 s puis arme le segment. Teste ensuite une interruption du simulateur.</small>
+          <div class="seq-line">
+            <button type="button" class="quiet" id="tc-pause">Pause</button>
+            <button type="button" class="quiet" id="tc-jump">Saut +5 s</button>
+            <button type="button" class="quiet" id="tc-loss">Couper les positions</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </dialog>
   <dialog id="regie-dialog" aria-labelledby="regie-title">
     <div class="regie-head">
       <div><h2 id="regie-title">Régie</h2><span id="regie-mode"></span></div>
@@ -159,6 +204,7 @@
       <form method="dialog"><button class="quiet" id="regie-close" aria-label="Fermer la régie" autofocus>Fermer ×</button></form>
     </div>
     <div class="regie-body">
+      <div id="regie-tc" hidden><span id="regie-tc-source"></span><b id="regie-tc-value"></b><button type="button" class="quiet" id="regie-tc-stop">Désarmer</button></div>
       <section class="regie-reference" aria-label="Référence lumière">
         <div class="regie-current">
           <div class="regie-line"><span>Référence lumière</span><span id="regie-status" role="status"></span></div>

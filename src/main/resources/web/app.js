@@ -350,7 +350,9 @@ function syncDecks(decks) {
   }
   if (changed) { updateLayout(); sizeDecks(); }
 }
+const sequences = globalThis.createSequences?.();
 function render(s, requestedAt) {
+  sequences?.update(s, requestedAt);
   const changedSource = waveCache.setGeneration(s.sourceGeneration);
   const previous = changedSource ? null : state;
   syncDecks(s.decks);
@@ -464,6 +466,7 @@ async function poll() {
   } catch {
     if (version !== referenceVersion) return;
     transportOnline = false;
+    sequences?.update(null);
     renderInputs(null);
     $('apply').disabled = $('deck-select').disabled = true;
     $('deck-override').hidden = true;
@@ -584,7 +587,11 @@ document.addEventListener('fullscreenchange', () => {
   $('fullscreen').title = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran';
   $('fullscreen').setAttribute('aria-label', $('fullscreen').title);
 });
-const showTime = () => updateText($('time'), new Date().toLocaleTimeString('fr-FR'));
+const showTime = () => {
+  const localTime = new Date().toLocaleTimeString('fr-FR');
+  updateText($('time'), localTime);
+  if (sequences) updateText($('seq-time'), localTime);
+};
 showTime(); setInterval(showTime, 1000);
 wavePalette.bind();
 if (!['localhost', '127.0.0.1'].includes(location.hostname)) {

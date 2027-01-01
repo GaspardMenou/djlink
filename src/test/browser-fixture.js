@@ -88,6 +88,38 @@
       // With --dump-dom Chrome renders no frame here, so resize observers never fire.
       sizeDecks();
       if (innerWidth >= 940) check(el('title-2').closest('.deck').getBoundingClientRect().bottom <= innerHeight + 1, 'hybrid decks fit');
+      el('seq-open').click();
+      check(el('seq-dialog').open && el('tc-counter').textContent === 'N/D' && el('tc-arm').disabled,
+        'segments must start disarmed');
+      check(el('local-arm').disabled && el('local-play').disabled && !el('local-file').files.length, 'empty local player');
+      const chooseTrack = el('tc-deck');
+      check(chooseTrack.options.length === 3, 'only two hybrid decks as timecode sources');
+      chooseTrack.selectedIndex = 1;
+      chooseTrack.dispatchEvent(new Event('change'));
+      el('tc-now').click();
+      el('tc-arm').click();
+      check(!el('tc-stop').hidden && el('tc-fields').disabled && /^00:00:56:/.test(el('tc-counter').textContent), 'active deck 1 segment');
+      check(el('seq-dialog').scrollWidth <= el('seq-dialog').clientWidth + 1
+        && el('local-player').scrollWidth <= el('local-player').clientWidth + 1, 'sequences overflow');
+      el('seq-close').click();
+      regie('open').click();
+      check(!el('regie-tc').hidden && el('regie-tc-source').textContent.includes('Deck 1')
+        && regie('name').textContent === 'CDJ 2', 'independent lighting and timecode decks');
+      regie('tc-stop').click();
+      check(regie('tc').hidden && el('tc-counter').textContent === 'N/D', 'stop from comparison');
+      regie('close').click(); el('seq-open').click();
+      el('tc-arm').click(); el('tc-pause').click();
+      check(el('tc-counter').textContent === 'N/D' && el('tc-arm').disabled, 'pause must disarm');
+      el('tc-pause').click();
+      check(el('tc-counter').textContent === 'N/D' && !el('tc-arm').disabled, 'must not rearm on resume');
+      el('tc-arm').click(); el('tc-jump').click();
+      check(el('tc-counter').textContent === 'N/D' && el('tc-stop').hidden, 'jump must disarm');
+      el('tc-arm').click(); el('tc-loss').click();
+      check(el('tc-counter').textContent === 'N/D' && el('tc-arm').disabled, 'loss of absolute position');
+      el('tc-loss').click();
+      check(el('tc-counter').textContent === 'N/D' && !el('tc-arm').disabled, 'no timecode on position return');
+      reference('CDJ 2', '150.0', 'active');
+      el('seq-close').click();
       const frame = {at:0, state:{decks:Array.from({length:4}, (_, i) => ({number:i+1, statusAvailable:true}))}};
       frame.state.sources = [{kind:'link', id:'link:session', label:'Ableton Link', fresh:true, peers:2, bpm:145}];
       const transfer = new DataTransfer();
@@ -454,6 +486,7 @@
       sources:live.sources.map(x => x.kind === 'midi' ? {...x, transport:'playing'} : x)};
     render({...base, captureRemaining:null}); regie('open').click();
     const choose = () => regieCard('midi:live').querySelector('button');
+    check(el('seq-open').hidden && !el('local-file'), 'remote transport exposed');
     check(regie('dialog').open && regie('lock').hidden && choose().hidden, 'remote comparison must be read only');
     check(regieCard('xone').querySelector('[data-channel="1"]').value === 'cdj:1', 'preserve Xone channel association');
     const phased = () => ({...base, sources:base.sources.map(x => x.kind === 'cdj' ? {...x, phase:.8} : x)});

@@ -55,6 +55,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Simulation checks failed' }
           node src/test/rhythm-check.js
           if ($LASTEXITCODE -ne 0) { throw 'Rhythm checks failed' }
+          node src/test/timecode-check.js
+          if ($LASTEXITCODE -ne 0) { throw 'Segment timecode checks failed' }
+          node src/test/local-player-check.js
+          if ($LASTEXITCODE -ne 0) { throw 'Local player checks failed' }
           node src/test/browser-check.js
           if ($LASTEXITCODE -ne 0) { throw 'Edge browser checks failed' }
       - uses: actions/upload-artifact@v7.0.1

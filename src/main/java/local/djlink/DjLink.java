@@ -628,7 +628,7 @@ public final class DjLink {
             stats == null ? 0 : stats.count + stats.beatCount, position);
     }
 
-    // ReplayExport v1 and POST responses retain their original contract.
+    // ReplayExport v1 omits the live transport metadata.
     Map<String, Object> state() { return state(false); }
 
     private Map<String, Object> state(boolean live) {
@@ -1252,7 +1252,8 @@ public final class DjLink {
                 if (reference) {
                     String conflict = chooseReference(LightReference.parse(body));
                     if (conflict != null) json(e, 409, Map.of("error", conflict));
-                    else json(e, 200, state());
+                    // This reply replaces the UI snapshot, including any independently armed segment.
+                    else json(e, 200, state(true));
                     return;
                 }
                 if (inputs) {

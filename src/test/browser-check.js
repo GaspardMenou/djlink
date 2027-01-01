@@ -6,11 +6,12 @@ const {pathToFileURL} = require('node:url');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'djlink-browser-'));
 try {
   const web = 'src/main/resources/web';
-  for (const name of ['style.css', 'motion.js', 'waves.js', 'simulation.js', 'player.js', 'palette.js', 'wave-renderer.js', 'rhythm.js', 'regie.js', 'app.js']) fs.copyFileSync(`${web}/${name}`, path.join(dir, name));
+  for (const name of ['style.css', 'motion.js', 'waves.js', 'simulation.js', 'player.js', 'palette.js', 'wave-renderer.js', 'rhythm.js', 'regie.js', 'timecode.js', 'local-player.js', 'app.js']) fs.copyFileSync(`${web}/${name}`, path.join(dir, name));
   fs.copyFileSync('src/test/browser-fixture.js', path.join(dir, 'fixture.js'));
   let html = fs.readFileSync(`${web}/index.html`, 'utf8').replaceAll('src="/', 'src="').replaceAll('href="/style.css', 'href="style.css');
   // Hold MIDI discovery open while the first state arrives. No real network requests.
-  const preload = `<script>window.fixturePosts = 0; window.fixtureRequests = 0; window.fetch = (url, options) => {
+  const preload = `<script>if (location.search === '?simulation=1') document.documentElement.setAttribute('data-offline', '');
+    window.fixturePosts = 0; window.fixtureRequests = 0; window.fetch = (url, options) => {
     window.fixtureRequests++;
     if (options?.method === 'POST') window.fixturePosts++;
     if (url === '/api/midi') return new Promise(resolve => { window.sendPorts = resolve; });

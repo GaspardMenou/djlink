@@ -43,6 +43,8 @@ class RecordedSession {
 }
 
 class SessionPlayer {
+  transportRevision = 0;
+  positionsLost = false;
   offset = 0;
   paused = false;
   waveFor(number) { return this.session.waveFor(number); }
@@ -123,7 +125,21 @@ class SessionPlayer {
     const draw = this.redraw = (reset = false) => {
       const t = this.time();
       const s = this.session.stateAt(t);
-      if (reset || t < this.last) for (const d of s.decks) motions.set(d.number, new DeckMotion());
+      if (reset || t < this.last) {
+        this.transportRevision++;
+        for (const d of s.decks) motions.set(d.number, new DeckMotion());
+      }
+      if (this.session instanceof DjSimulation) {
+        for (const d of s.decks) {
+          d.positionAgeMs = this.positionsLost ? null : 0;
+          d.transportRevision = this.transportRevision;
+          if (this.positionsLost) { d.position = null; d.positionPrecise = false; }
+        }
+        if (this.positionsLost) for (const source of s.sources || []) {
+          source.position = source.unit = null;
+          source.capabilities = source.capabilities.filter(c => c !== 'position');
+        }
+      }
       this.last = t;
       renderFrame(s);
       this.renderSources(s, t, id => this.setLightReference(id, false));
@@ -134,6 +150,7 @@ class SessionPlayer {
     const setup = $('sim-setup');
     const load = session => {
       this.session = session;
+      this.positionsLost = false;
       this.offset = 0; this.origin = performance.now(); this.paused = false;
       seek.max = session.durationMs - 1;
       setup.hidden = session instanceof RecordedSession;
