@@ -66,7 +66,7 @@ Après un passage volontaire, tester pause, saut arrière, perte et retour du si
 
 ## 3. Trois verdicts indépendants
 
-Joindre le [dépouillement CSV](mesure-reception.md) par trajet et condition. Indiquer effectif, p50/p95/p99/max en ms, décalage fixe, gigue, dérive sur la durée, manquants et doublons. Ne pas soustraire les temps monotones d’hôtes différents sans correspondance étalonnée. Le demi-aller-retour du Pi reste une estimation.
+Joindre les [mesures logicielles](qualification-logicielle.md) et le [dépouillement CSV](mesure-reception.md) par trajet et condition. Indiquer effectif, p50/p95/p99/max en ms, décalage fixe, gigue, dérive sur la durée, manquants et doublons. Ne pas soustraire les temps monotones d’hôtes différents sans correspondance étalonnée. Le demi-aller-retour du Pi reste une estimation.
 
 | Verdict | Preuve requise | Conclusion, limites et référence |
 | --- | --- | --- |

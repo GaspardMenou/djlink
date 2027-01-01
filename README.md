@@ -30,7 +30,7 @@ Les fichiers `.sha256` servent à vérifier les téléchargements. Sur Mac, la s
 3. **Depuis un autre écran**, ouvre `http://ADRESSE_DU_SERVEUR:8080/` sur le même réseau. Le monitoring est accessible sans authentification. Réserve ce réseau à la régie.
 4. **Pour envoyer le tempo**, choisis une destination dans [Régie lumière](#lumière) sur le poste serveur. Les sorties sont coupées au lancement. Vérifie le résultat côté réception avant le spectacle.
 
-Pour une première installation, consulte la [fiche d’essai en régie](docs/recette-regie.md). Pour compiler le projet, choisis [macOS](#construire-sur-mac), [Linux](#linux) ou [Windows](#windows).
+Pour une première installation, consulte la [fiche d’essai en régie](docs/recette-regie.md). Pour mesurer le moteur sans matériel, utilise les [essais logiciels isolés](docs/qualification-logicielle.md). Pour compiler le projet, choisis [macOS](#construire-sur-mac), [Linux](#linux) ou [Windows](#windows).
 
 ## Brancher les CDJ
 

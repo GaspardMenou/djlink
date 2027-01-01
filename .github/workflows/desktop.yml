@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      endurance:
+        description: Run a one-hour synthetic MIDI and waveform load on Linux ARM64
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -89,3 +94,43 @@ jobs:
               "$3/bin/java" -ea -Djava.awt.headless=true -cp target/checks:target/djlink-1.1.0.jar \
               local.djlink.NativeLinkCheck "$4"
           ' -- "$(id -u)" "$(id -g)" "$JAVA_HOME" "$binary"
+
+  timing:
+    name: Synthetic timing · Linux ARM64
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and check
+        run: ./check.sh
+      - name: Measure in-memory outputs on the runner clock
+        shell: bash
+        env:
+          ENDURANCE: ${{ inputs.endurance }}
+        run: |
+          set -euo pipefail
+          mkdir -p target/timing
+          java -ea -Djava.awt.headless=true -cp target/checks:target/djlink-1.1.0.jar \
+            local.djlink.StageCheck | tee target/timing/loopback.log
+          for profile in 1 2 6 hybrid; do
+            duration=15
+            if [[ "$profile" == hybrid && "$ENDURANCE" == true ]]; then duration=3600; fi
+            base="target/timing/$profile"
+            java -ea -Djava.awt.headless=true -Xmx256m -cp target/checks:target/djlink-1.1.0.jar \
+              local.djlink.Qualification "$profile" "$duration" "$base.csv" | tee "$base.json"
+            python3 scripts/mesure-reception.py --horloge-commune "$base.csv" | tee "$base.txt"
+          done
+      - uses: actions/upload-artifact@v7.0.1
+        if: always()
+        with:
+          name: synthetic-timing-linux-arm64
+          path: target/timing/
+          retention-days: 14
+          if-no-files-found: error

@@ -45,6 +45,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Check compilation failed' }
           java -ea -cp 'target/checks;target/djlink-1.1.0.jar' local.djlink.SelfCheck
           if ($LASTEXITCODE -ne 0) { throw 'Java checks failed' }
+          python src/test/mesure-reception-check.py
+          if ($LASTEXITCODE -ne 0) { throw 'Reception analysis failed' }
           node --check src/main/resources/web/app.js
           if ($LASTEXITCODE -ne 0) { throw 'JavaScript syntax failed' }
           node src/test/motion-check.js

@@ -7,6 +7,7 @@
 | Simuler deux ou six CDJ, configurer les decks, les couleurs et le zoom | [Affichage de la régie](../README.md#affichage-de-la-régie) |
 | Relier Daslight, grandMA2 ou une sortie OSC | [Lumière](../README.md#lumière) |
 | Vérifier le master, la reprise après coupure et les boucles sur XDJ-AZ | [Essai en régie](recette-regie.md) |
+| Mesurer le moteur et préparer la qualification hors spectacle | [Essais logiciels](qualification-logicielle.md) · [Fiche de banc](banc-regie.md) · [Mesures CSV](mesure-reception.md) |
 | Rejouer une session et lire les diagnostics | [Boucles et relecture](../README.md#boucles-et-relecture-hors-ligne) · [Journaux](../README.md#diagnostic-réseau-et-logs) |
 | Observer une machine MIDI et un Xone:96 en local ou depuis la scène | [Entrées MIDI et Raspberry Pi](entrees-midi-et-pi.md) |
 | Suivre le tempo et la phase d’une session Link | [Ableton Link en régie ou sur le Pi](ableton-link.md) |

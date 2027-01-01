@@ -16,7 +16,14 @@ final class StageCheck {
     private static final String REMOTE = "192.0.2.2";
     private static final String DISABLE = "{\"clock\":\"\",\"xone\":\"\"}";
 
-    static void run() throws Exception {
+    public static void main(String[] args) throws Exception {
+        if (!StageCheck.class.desiredAssertionStatus()) throw new IllegalStateException("Use java -ea");
+        run(true);
+    }
+
+    static void run() throws Exception { run(false); }
+
+    private static void run(boolean measure) throws Exception {
         api();
         protocol();
         Path dir = Files.createTempDirectory("stage-test");
@@ -44,6 +51,10 @@ final class StageCheck {
                 SourceState after = session(receiver, paired, 2);
                 assert before.id().equals(after.id()) && !before.sessionId().equals(after.sessionId());
                 recovery(dir, receiver, paired);
+                if (measure) {
+                    roundTrips(receiver, paired, false);
+                    roundTrips(receiver, paired, true);
+                }
             }
         } finally {
             try (var files = Files.list(dir)) {
@@ -175,6 +186,34 @@ final class StageCheck {
         var clock = new Reading("midi", session, 24, true, 0L, bpm, .9, "playing", null, false, null);
         write(new DataOutputStream(socket.getOutputStream()), new Frame(VERSION, poll.id(), poll.link(),
             poll.sequence(), boot, poll.sequence() * 50 * MS, List.of(clock)));
+    }
+
+    /** The next poll confirms the receiver has published the preceding reply. */
+    private static void roundTrips(StageReceiver receiver, StageConfig paired, boolean delayed) throws Exception {
+        var times = new ArrayList<Long>();
+        var differences = new ArrayList<Long>();
+        try (var socket = connect(paired, receiver)) {
+            paired.authenticate(socket);
+            var in = new DataInputStream(socket.getInputStream());
+            var out = new DataOutputStream(socket.getOutputStream());
+            Poll poll = read(in, Poll.class);
+            for (int i = 0; i < 120; i++) {
+                long sequence = poll.sequence();
+                var clock = new Reading("midi", "clock", sequence, true, 0L, 120., .0, "playing", null, false, null);
+                var frame = new Frame(VERSION, poll.id(), poll.link(), sequence, "bench", System.nanoTime(), List.of(clock));
+                if (delayed && i % 4 == 0) Thread.sleep(25);
+                write(out, frame);
+                poll = read(in, Poll.class);
+                var view = receiver.view(System.nanoTime());
+                assert poll.sequence() == sequence + 1 && view.status().connected();
+                assert view.sources().get(0).sequence() == sequence;
+                long rtt = Math.round(view.status().rttMs() * MS);
+                if (i > 0) differences.add(Math.abs(rtt - times.get(i - 1)));
+                times.add(rtt);
+            }
+        }
+        System.out.println(DjLink.JSON.toJson(Map.of("loopbackDelayEveryFourthMs", delayed ? 25 : 0,
+            "rttMs", Qualification.ms(times), "absoluteSuccessiveDifferenceMs", Qualification.ms(differences))));
     }
 
     private static void oscState(DjLink app, DatagramSocket socket, float bpm, int deck) throws IOException {
