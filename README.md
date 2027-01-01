@@ -8,6 +8,8 @@ DJ Link suit les lecteurs **XDJ-AZ, CDJ-3000 et CDJ-3000X** sur Ethernet et envo
 
 **Régie hybride expérimentale** · Cette branche ajoute le suivi en lecture seule de MIDI Clock et des faders Xone:96, en local ou via une passerelle de scène facultative. [Installation et essais hors spectacle](docs/entrees-midi-et-pi.md). Le [suivi facultatif d’Ableton Link](docs/ableton-link.md) affiche aussi le tempo, la phase et les participants de la session via Carabiner, à installer séparément. La [vue Régie LIVE](docs/regie-live.md) compare les sources, estime les prochaines pulsations et permet de choisir puis de verrouiller la référence lumière. Pour l’essayer hors ligne, lance `python3 scripts/build-demo.py --regie` et ouvre `target/DJ-Link-Regie.html`.
 
+**Séquences** · Sur le poste local, [prépare un segment de timecode visuel ou lis un fichier audio sur le PC](docs/sequences.md). Les deux fonctions demandent un armement explicite. Pour tester sans platine, lance `python3 scripts/build-demo.py --sequences` et ouvre `target/DJ-Link-Sequences.html`. La [fiche de compatibilité](docs/compatibilite-timecode-cdj.md) distingue le lecteur intégré, les commandes CDJ et la synchronisation grandMA2.
+
 ## Télécharger DJ Link 1.1.0 bêta 4
 
 Choisis l’archive de ton système sur la [page de la version](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.4) ou utilise un lien direct ci-dessous. Java est inclus. Conserve le dossier complet après extraction.

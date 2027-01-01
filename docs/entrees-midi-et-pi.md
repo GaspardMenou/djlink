@@ -2,7 +2,7 @@
 
 **Version expérimentale pour essais hors spectacle.** Une machine live et un Xone:96 peuvent être suivis sur l’ordinateur de régie. Une passerelle facultative peut en observer deux autres sur scène. Le Pi fonctionne seul en Java, sans interface graphique ni découverte PRO DJ LINK. Les lecteurs restent gérés par le moteur de régie.
 
-Activer ces entrées laisse le master CDJ et le routage lumière inchangés. Pour utiliser le tempo de la machine en sortie, choisis explicitement sa session dans la [vue Régie LIVE](regie-live.md). Pour les essais, laisse MIDI et OSC désactivés et déconnecte le DMX. Aucun pilotage artiste, transfert audio, Ableton Link natif ou timecode dans cette version.
+Activer ces entrées laisse le master CDJ et le routage lumière inchangés. Pour utiliser le tempo de la machine en sortie, choisis explicitement sa session dans la [vue Régie LIVE](regie-live.md). Pour les essais, laisse MIDI et OSC désactivés et déconnecte le DMX. Aucun pilotage artiste, transfert audio, Ableton Link natif ou timecode sur la passerelle. Le [repère visuel de segment CDJ](sequences.md) reste local à la régie.
 
 ## Essai local sans Pi
 
