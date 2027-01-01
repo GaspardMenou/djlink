@@ -162,12 +162,13 @@ final class StageCheck {
         mixer.receive(new byte[]{(byte)0xbf, 0, 0}, System.nanoTime(), -1);
         var clock = new MidiDecoder.Clock();
         var present = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var playing = new java.util.concurrent.atomic.AtomicBoolean();
         var linkSequence = new java.util.concurrent.atomic.AtomicLong();
         SourceState.Input link = now -> {
             boolean joined = present.get();
             return new SourceState("link:session", LINK, "Ableton Link", joined ? "session" : "empty", "direct",
                 List.of(), joined, now / MS, 0L, linkSequence.incrementAndGet(), joined ? 133. : null,
-                joined ? .25 : null, "unknown", null, null, null, false, joined ? 2 : 0);
+                joined ? .25 : null, joined && playing.get() ? "playing" : "unknown", null, null, null, false, joined ? 2 : 0);
         };
         var pool = Executors.newSingleThreadExecutor();
         var app = new DjLink();
@@ -190,6 +191,7 @@ final class StageCheck {
             assert session.id().equals("bridge:stage:link:session") && session.origin().equals("bridge");
             assert session.peers() == 2 && session.bpm() == 133. && session.transport().equals("unknown");
             assert app.state().get("outputBpm") == null && app.state().get("referenceId") == null;
+            LightReferenceCheck.choose(app, session, true, 0, 409);
             present.set(false);
             await(() -> receiver.view(System.nanoTime()).sources().stream().anyMatch(s ->
                 LINK.equals(s.kind()) && !s.fresh() && Integer.valueOf(0).equals(s.peers()) && s.bpm() == null));
@@ -206,11 +208,22 @@ final class StageCheck {
             assert ((List<?>)state.get("sources")).size() == 3 && state.get("referenceId") == null;
             assert state.get("outputBpm") == null && app.sentClock + app.sentBeat + app.sentOsc == 0;
             assert receiver.view(System.nanoTime() + 1200 * MS).sources().isEmpty();
+            playing.set(true);
+            present.set(true);
+            await(() -> receiver.view(System.nanoTime()).sources().stream().anyMatch(s ->
+                LINK.equals(s.kind()) && "playing".equals(s.transport())));
+            var returned = receiver.view(System.nanoTime()).sources().get(2);
+            assert !session.sessionId().equals(returned.sessionId());
+            LightReferenceCheck.choose(app, session, true, 0, 409);
+            LightReferenceCheck.choose(app, returned, true, 0, 200);
+            assert app.outputTempo(System.nanoTime()) == 133 && app.midiReceiver == null && !app.settings.osc;
             closing.set(true);
             socket.close();
             task.get(3, TimeUnit.SECONDS);
             await(() -> receiver.view(System.nanoTime()).status().interruptions() == number);
             assert receiver.view(System.nanoTime()).sources().isEmpty();
+            assert app.state().get("referenceId").equals(returned.id()) && app.outputTempo(System.nanoTime()) == 0;
+            LightReferenceCheck.choose(app, returned, false, 1, 200);
             return xone;
         } finally { pool.shutdownNow(); app.oscSocket.close(); }
     }

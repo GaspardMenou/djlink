@@ -58,6 +58,7 @@ final class RegressionCheck {
         try {
             PlayerNetworkCheck.run(root);
             SourceStateCheck.run(root);
+            LightReferenceCheck.run(root);
             BeatCheck.run(root);
             MidiInputsCheck.run();
             HybridFixture.check(root.resolve("hybrid.jsonl"));
@@ -368,6 +369,7 @@ final class RegressionCheck {
         assert first.version() == 1 && first.frames().size() == 2;
         assert first.frames().get(0).at() == 0 && first.frames().get(1).at() == 100;
         var state = first.frames().get(1).state();
+        assert !state.has("lightReference") && !state.has("referenceId") && !state.has("sources");
         var deck = state.getAsJsonArray("decks").get(0).getAsJsonObject();
         assert state.get("received").getAsLong() == 3 : "Ignore duplicated capture rows and replay out-of-order rows by packet time";
         assert deck.get("position").getAsLong() == 1290 && deck.get("beat").getAsInt() == 2;

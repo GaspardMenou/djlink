@@ -71,6 +71,13 @@ public final class DjLink {
     volatile String oscError = "";
     String midiError = "";
     volatile Settings settings = new Settings();
+    // Writers take oscLock, then this (MIDI), then inputLock. Never hold inputLock for output I/O.
+    private final Object oscLock = new Object();
+    private volatile LightReference lightReference = LightReference.FOLLOW;
+    private final ExternalBeats externalBeats = new ExternalBeats();
+    private long lastBeatSent, lastBoundary;
+    private Long transferredAt;
+    private OutputSource lastBeatSource;
     final DatagramSocket oscSocket;
     final MidiInputs midiInputs;
     StageReceiver.Status stageError;
@@ -131,6 +138,7 @@ public final class DjLink {
 
     void selectNetwork(PlayerNetwork next) {
         boolean stop;
+        LightReference choice;
         synchronized (inputLock) {
             if (next.equals(network)) return;
             Set<Integer> changed = new HashSet<>();
@@ -139,7 +147,8 @@ public final class DjLink {
                 if (!Objects.equals(network.playerFor(n), next.playerFor(n))) changed.add(n);
                 else if (next.playerFor(n) != null) shared = true;
             }
-            stop = changed.contains(selectedDeck(settings.deck, nanoTime.getAsLong()));
+            choice = lightReference;
+            stop = changed.contains(choice.explicit() ? choice.deck() : selectedDeck(settings.deck, nanoTime.getAsLong()));
             if (!shared) {
                 sourceGeneration = UUID.randomUUID().toString();
                 deckGenerations.clear();
@@ -163,7 +172,9 @@ public final class DjLink {
             if (!network.azAddress().equals(next.azAddress())) lightingError = "";
             network = next;
         }
-        if (stop) stopClock();
+        if (stop) synchronized (this) {
+            if (choice.sameChoice(lightReference)) stopClock();
+        }
     }
 
     static final class NetworkStats {
@@ -485,7 +496,7 @@ public final class DjLink {
     int selectedDeck(long now) {
         synchronized (inputLock) {
             resumeStandardStatuses(now);
-            return selectedDeck(settings.deck, now);
+            return lightReference.explicit() ? lightReference.deck() : selectedDeck(settings.deck, now);
         }
     }
 
@@ -493,18 +504,85 @@ public final class DjLink {
         return configured > 0 ? configured : statusSelection.masterDeck(now);
     }
 
-    record OutputSource(int deck, DataReference track, String generation, double bpm, long beatTime) { }
+    record OutputSource(int deck, DataReference track, String generation, double bpm, long beatTime,
+                        SourceState external) { }
+
+    private List<SourceState> externalSources(long now, StageReceiver.View stageView) {
+        List<SourceState> sources = new ArrayList<>();
+        for (var input : monitorInputs) sources.add(input.snapshot(now));
+        sources.addAll(midiInputs.snapshots(now));
+        if (linkInput != null) sources.add(linkInput.snapshot(now));
+        if (stageView != null) sources.addAll(stageView.sources());
+        return sources;
+    }
+
+    private List<SourceState> observations(LightReference choice, long now) {
+        // Normal player routing never needs a MIDI, Link or bridge snapshot on the clock thread.
+        if (!choice.explicit() || (choice.deck() != 0 && monitorInputs.isEmpty())) return List.of();
+        return externalSources(now, stage == null ? null : stage.view(now));
+    }
 
     OutputSource outputSource(long now, Settings cfg) {
+        LightReference choice = lightReference;
+        return resolve(now, cfg, choice, observations(choice, now));
+    }
+
+    private OutputSource resolve(long now, Settings cfg, LightReference choice, List<SourceState> observations) {
+        if (choice.explicit() && choice.deck() == 0) {
+            SourceState match = SourceState.reference(observations, choice.id());
+            if (match == null || !choice.sessionId().equals(match.sessionId()) || !match.externalTempo())
+                return new OutputSource(0, null, choice.sessionId(), 0, 0, null);
+            return new OutputSource(0, null, choice.sessionId(), match.bpm(), 0, match);
+        }
         synchronized (inputLock) {
             resumeStandardStatuses(now);
-            int n = selectedDeck(cfg.deck, now);
+            int n = choice.explicit() ? choice.deck() : selectedDeck(cfg.deck, now);
             CdjStatus status = statuses.get(n);
             DataReference track = trackReference(status);
             double bpm = fresh(status, now) && status.isPlaying() && track != null ? tempo(status, beats.get(n), now) : 0;
-            // Only changing the playing device or its track should reset the clock.
-            // A linked USB change invalidates metadata and waves independently.
-            return new OutputSource(n, track, sourceGeneration, bpm, beatTimes.getOrDefault(n, 0L));
+            if (choice.explicit()) {
+                // Check the player id when pinning. Subsequent reads only need the session token,
+                // which rotates on device replacement but not when a linked USB source changes.
+                if (!choice.sessionId().equals(playerSessions.get(n))) bpm = 0;
+                for (var observation : observations) if (choice.id().equals(observation.id())) bpm = 0;
+            }
+            return new OutputSource(n, track, sourceGeneration, bpm, beatTimes.getOrDefault(n, 0L), null);
+        }
+    }
+
+    /** Serialize compare-and-set with both output paths. Changing a lock alone never restarts the clock. */
+    private String chooseReference(LightReference next) {
+        synchronized (oscLock) {
+            synchronized (this) {
+                LightReference current = lightReference;
+                if (next.revision() != current.revision()) return "La référence a changé. Actualise la régie.";
+                boolean change = !current.sameChoice(next);
+                if (current.locked() && change) return "Déverrouille d’abord la référence lumière.";
+                long now = nanoTime.getAsLong();
+                List<SourceState> observations = observations(next, now);
+                boolean transfer;
+                synchronized (inputLock) {
+                    var target = resolve(now, settings, next, observations);
+                    boolean unlock = current.locked() && !next.locked() && !change;
+                    if (next.explicit() && !unlock) {
+                        if (target.bpm() <= 0) return "Source indisponible ou session modifiée. Vérifie la référence.";
+                        if (target.deck() != 0) {
+                            var player = playerSource(target.deck(), now, null);
+                            if (player == null || !next.id().equals(player.id()))
+                                return "Le lecteur a changé. Vérifie la référence.";
+                        }
+                    }
+                    transfer = change && (target.deck() == 0 || target.deck() != selectedDeck(now)
+                        || (current.explicit() && !current.sessionId().equals(playerSessions.get(target.deck()))));
+                    lightReference = next.nextRevision();
+                }
+                if (change) externalBeats.reset();
+                if (transfer) {
+                    transferredAt = now;
+                    stopClock();
+                }
+                return null;
+            }
         }
     }
 
@@ -525,22 +603,27 @@ public final class DjLink {
 
     Map<String, Object> state() {
         long now = nanoTime.getAsLong();
-        Settings cfg = settings;
+        StageReceiver.View stageView = stage == null ? null : stage.view(now);
+        var observations = externalSources(now, stageView);
+        Settings cfg;
         Map<String, Object> s = new LinkedHashMap<>();
         List<Map<String, Object>> decks = new ArrayList<>();
         List<SourceState> sources = new ArrayList<>();
         synchronized (inputLock) {
             resumeStandardStatuses(now);
             int count = network.deckCount();
-            OutputSource source = outputSource(now, cfg);
-            String reference = null;
+            LightReference choice = lightReference;
+            OutputSource source = resolve(now, settings, choice, observations);
+            String reference = choice.explicit() ? choice.id() : null;
+            cfg = settings;
+            s.put("lightReference", choice.state(source.bpm() > 0));
             for (int i = 1; i <= count; i++) {
                 var deck = deckSnapshot(i, now);
                 decks.add(deck);
                 SourceState player = playerSource(i, now, (Long)deck.get("position"));
                 if (player == null) continue;
                 sources.add(player);
-                if (i == source.deck()) reference = player.id();
+                if (!choice.explicit() && i == source.deck()) reference = player.id();
             }
             s.put("referenceId", reference);
             s.put("target", network.players().values().stream().map(PlayerNetwork.Player::address).distinct().sorted()
@@ -553,13 +636,8 @@ public final class DjLink {
             s.put("selectedDeck", source.deck());
             s.put("outputBpm", source.bpm() > 0 ? source.bpm() : null);
         }
-        // Observations only. Additional sources cannot arm outputs or take over the DJ master.
-        for (var input : monitorInputs) sources.add(input.snapshot(now));
-        sources.addAll(midiInputs.snapshots(now));
-        if (linkInput != null) sources.add(linkInput.snapshot(now));
+        sources.addAll(observations);
         s.put("inputError", midiInputs.error());
-        StageReceiver.View stageView = stage == null ? null : stage.view(now);
-        if (stageView != null) sources.addAll(stageView.sources());
         s.put("bridge", stageView == null ? stageError : stageView.status());
         s.put("sources", sources);
         s.put("connected", decks.stream().anyMatch(d -> Boolean.TRUE.equals(d.get("statusAvailable"))));
@@ -685,14 +763,41 @@ public final class DjLink {
             stats.observeBeat(timestamp, beat.getBeatWithinBar(), beatInterval(beat), phaseReliable);
             beats.put(n, beat); beatTimes.put(n, timestamp);
         }
-        synchronized (this) {
-            OutputSource source = outputSource(nanoTime.getAsLong(), settings);
-            if (n != source.deck() || source.bpm() <= 0) return;
-            if (!settings.midiMode.equals("clock")
-                && midi(ShortMessage.NOTE_ON, settings.channel - 1, settings.note, 127)
-                && midi(ShortMessage.NOTE_OFF, settings.channel - 1, settings.note, 0)) sentBeat++;
+        // A callback may have waited while another deck took over, paused or changed track.
+        synchronized (oscLock) {
+            synchronized (this) {
+                if (lightReference.explicit() && lightReference.deck() != n) return;
+                long now = nanoTime.getAsLong();
+                OutputSource source = outputSource(now, settings);
+                if (n != source.deck() || source.bpm() <= 0 || beats.get(n) != beat || !fresh(beat, now)
+                    || !acceptOutputBeat(source, beat.getTimestamp(), now)) return;
+                tap();
+            }
+            int withinBar = beat.getBeatWithinBar();
+            if (settings.osc && withinBar >= 1 && withinBar <= 4) sendOsc("/djlink/beat", withinBar);
         }
-        if (settings.osc) sendOsc("/djlink/beat", beat.getBeatWithinBar());
+    }
+
+    /** Per-deck packet deduplication cannot see the same boundary arriving from two sources. */
+    private boolean acceptOutputBeat(OutputSource source, long boundary, long now) {
+        if (transferredAt != null && boundary < transferredAt) return false;
+        if (lastBeatSource != null) {
+            boolean external = source.external() != null || lastBeatSource.external() != null;
+            boolean handoff = external || (source.deck() != lastBeatSource.deck()
+                && source.generation().equals(lastBeatSource.generation()));
+            if (handoff && (now - lastBeatSent < BEAT_DEDUP_WINDOW_NS
+                || boundary - lastBoundary < BEAT_DEDUP_WINDOW_NS)) return false;
+        }
+        lastBeatSource = source;
+        lastBeatSent = now;
+        lastBoundary = boundary;
+        return true;
+    }
+
+    private void tap() {
+        if (!settings.midiMode.equals("clock")
+            && midi(ShortMessage.NOTE_ON, settings.channel - 1, settings.note, 127)
+            && midi(ShortMessage.NOTE_OFF, settings.channel - 1, settings.note, 0)) sentBeat++;
     }
 
     void connect() {
@@ -826,7 +931,9 @@ public final class DjLink {
 
     void configure(Settings next) throws Exception {
         // Serialize both directions without blocking the clock while opening an input.
-        synchronized (midiInputs) { configureOutputs(next); }
+        synchronized (midiInputs) {
+            synchronized (oscLock) { configureOutputs(next); }
+        }
     }
 
     private synchronized void configureOutputs(Settings next) throws Exception {
@@ -869,8 +976,16 @@ public final class DjLink {
             midiDevice = replacement; midiReceiver = receiver;
             midiError = "";
         }
-        if (!next.midiMode.equals(settings.midiMode) || next.deck != settings.deck) stopClock();
-        settings = next;
+        if (lightReference.explicit()) next.deck = settings.deck;
+        boolean deckChanged = next.deck != settings.deck;
+        if (!next.midiMode.equals(settings.midiMode) || deckChanged) stopClock();
+        synchronized (inputLock) {
+            if (deckChanged) {
+                lightReference = lightReference.nextRevision();
+                transferredAt = nanoTime.getAsLong();
+            }
+            settings = next;
+        }
         oscError = "";
     }
 
@@ -880,6 +995,7 @@ public final class DjLink {
         midiReceiver = null;
         midiDevice = null;
         clockRunning = false;
+        externalBeats.reset();
         try { if (receiver != null) receiver.close(); }
         catch (RuntimeException e) { if (midiError.isEmpty()) midiError = midiErrorMessage(e); }
         try { if (device != null) device.close(); }
@@ -912,7 +1028,13 @@ public final class DjLink {
     }
 
     synchronized long clockStep(ClockSchedule schedule, long now) {
+        if (midiReceiver == null) {
+            externalBeats.reset();
+            stopClock(); schedule.reset(); return 0;
+        }
         OutputSource source = outputSource(now, settings);
+        Long boundary = externalBeats.crossing(source.external(), now);
+        if (boundary != null && acceptOutputBeat(source, boundary, now)) tap();
         if (source.bpm() <= 0 || midiReceiver == null || settings.midiMode.equals("tap")) {
             stopClock(); schedule.reset(); return 0;
         }
@@ -924,7 +1046,7 @@ public final class DjLink {
             clockRunning = true;
         }
         schedule.source = source;
-        if (schedule.due(now, source.bpm(), source.beatTime())) {
+        if (schedule.due(now, source.bpm(), boundary == null ? source.beatTime() : boundary)) {
             if (!midi(ShortMessage.TIMING_CLOCK, 0, 0, 0)) {
                 schedule.reset();
                 return 0;
@@ -965,11 +1087,13 @@ public final class DjLink {
     }
 
     void oscTick() {
-        if (!settings.osc) return;
-        OutputSource source = outputSource(nanoTime.getAsLong(), settings);
-        sendOsc("/djlink/playing", source.bpm() > 0 ? 1 : 0);
-        sendOsc("/djlink/bpm", (float) source.bpm());
-        sendOsc("/djlink/deck", source.deck());
+        synchronized (oscLock) {
+            if (!settings.osc) return;
+            OutputSource source = outputSource(nanoTime.getAsLong(), settings);
+            sendOsc("/djlink/playing", source.bpm() > 0 ? 1 : 0);
+            sendOsc("/djlink/bpm", (float) source.bpm());
+            sendOsc("/djlink/deck", source.deck());
+        }
     }
 
     void waveformTick() {
@@ -1057,8 +1181,9 @@ public final class DjLink {
         try {
             String path = e.getRequestURI().getPath();
             boolean inputs = path.equals("/api/inputs");
+            boolean reference = path.equals("/api/reference");
             boolean post = e.getRequestMethod().equals("POST");
-            if ((post && (path.equals("/api/settings") || path.equals("/api/capture") || inputs))
+            if ((post && (path.equals("/api/settings") || path.equals("/api/capture") || inputs || reference))
                 || (inputs && e.getRequestMethod().equals("GET"))) {
                 String origin = e.getRequestHeaders().getFirst("Origin");
                 String host = e.getRequestHeaders().getFirst("Host");
@@ -1070,10 +1195,16 @@ public final class DjLink {
                 }
                 if (!post) { json(e, 200, inputSettings()); return; }
                 if (!"application/json".equals(e.getRequestHeaders().getFirst("Content-Type"))) {
-                    json(e, 415, Map.of("error", "Content-Type application/json requis.")); return;
+                    json(e, reference ? 400 : 415, Map.of("error", "Content-Type application/json requis.")); return;
                 }
                 byte[] body = e.getRequestBody().readNBytes(4097);
-                if (body.length > 4096) { json(e, 413, Map.of("error", "Requête trop grande.")); return; }
+                if (body.length > 4096) { json(e, reference ? 400 : 413, Map.of("error", "Requête trop grande.")); return; }
+                if (reference) {
+                    String conflict = chooseReference(LightReference.parse(body));
+                    if (conflict != null) json(e, 409, Map.of("error", conflict));
+                    else json(e, 200, state());
+                    return;
+                }
                 if (inputs) {
                     try { configureInputs(body); }
                     catch (com.google.gson.JsonParseException | MidiUnavailableException ex) {
@@ -1111,7 +1242,7 @@ public final class DjLink {
                     data.put("playing", bpm > 0); data.put("deck", source.deck()); data.put("timestamp", System.currentTimeMillis());
                     json(e, 200, data);
                 }
-                case "/", "/app.js", "/motion.js", "/waves.js", "/simulation.js", "/player.js", "/wave-renderer.js", "/palette.js", "/style.css" -> {
+                case "/", "/app.js", "/regie.js", "/rhythm.js", "/motion.js", "/waves.js", "/simulation.js", "/player.js", "/wave-renderer.js", "/palette.js", "/style.css" -> {
                     String asset = path.equals("/") ? "index.html" : path.substring(1);
                     try (InputStream in = getClass().getResourceAsStream("/web/" + asset)) {
                         if (in == null) { json(e, 404, Map.of("error", "Fichier absent.")); return; }

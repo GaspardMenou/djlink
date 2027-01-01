@@ -34,6 +34,15 @@ record SourceState(String id, String kind, String label, String sessionId, Strin
         return match;
     }
 
+    boolean externalTempo() {
+        boolean link = "link".equals(kind);
+        return (link || "midi".equals(kind)) && ("direct".equals(origin) || "bridge".equals(origin))
+            && !portLost && observedMs != null && ageMs != null && ageMs >= 0 && sequence > 0
+            && ageMs < (link ? StageProtocol.LINK_STALE_MS : DjLink.STALE_MS)
+            && (!link || (peers != null && peers > 0))
+            && capabilities.contains("tempo") && capabilities.contains("transport");
+    }
+
     static SourceState player(int number, String model, String session, String origin,
                               CdjStatus status, Beat beat, long now, long sequence, Long position) {
         String kind = model.equalsIgnoreCase("XDJ-AZ") ? "xdj-az" : "cdj";

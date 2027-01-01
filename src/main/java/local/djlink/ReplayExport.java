@@ -182,6 +182,7 @@ public final class ReplayExport {
         snapshot.remove("inputError");
         snapshot.remove("sources");
         snapshot.remove("referenceId");
+        snapshot.remove("lightReference");
         JsonObject state = DjLink.JSON.toJsonTree(snapshot).getAsJsonObject();
         state.getAsJsonObject("settings").remove("oscHost");
         state.getAsJsonObject("settings").remove("midiPort");
