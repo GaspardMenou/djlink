@@ -3,17 +3,23 @@ package local.djlink;
 import org.deepsymmetry.beatlink.CdjStatus;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /** Called under the input lock, alongside the effective status and track caches. */
 final class DeckStatusSelection {
     private final Map<Integer, CdjStatus> statuses;
     private final Map<Integer, CdjStatus> standardFallbacks = new HashMap<>();
+    private final Set<Integer> returning = new HashSet<>();
     private int master;
 
     DeckStatusSelection(Map<Integer, CdjStatus> statuses) { this.statuses = statuses; }
 
+    void resetSession() { returning.clear(); }
+
     void remove(int deck) {
+        if (statuses.containsKey(deck)) returning.add(deck);
         standardFallbacks.remove(deck);
         if (master == deck) master = 0;
     }
@@ -83,6 +89,7 @@ final class DeckStatusSelection {
     }
 
     void observeMaster(CdjStatus previous, CdjStatus update, long now) {
+        boolean rejoined = returning.remove(update.getDeviceNumber());
         CdjStatus incumbent = statuses.get(master);
         if (!announcesMaster(incumbent, now)) {
             master = masterDeck(now);
@@ -94,8 +101,9 @@ final class DeckStatusSelection {
             if (announcesMaster(successor, now) && cessionTarget(successor) == 0
                 && successor.getTimestamp() - incumbent.getTimestamp() >= 0) master = yieldedTo;
         } else if (update.getDeviceNumber() != master && announcesMaster(update, now) && cessionTarget(update) == 0
-            && (previous == null || !previous.isTempoMaster())) {
-            // A new assertion can precede the old master's update. Repeated assertions cannot switch it back.
+            && !rejoined && (previous == null || !previous.isTempoMaster())) {
+            // The first packet after reconnect can repeat an old flag.
+            // A named handoff above or release by the incumbent still works on the first packet.
             master = update.getDeviceNumber();
         }
     }

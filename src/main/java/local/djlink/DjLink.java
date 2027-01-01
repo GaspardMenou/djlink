@@ -135,6 +135,7 @@ public final class DjLink {
                 statuses.remove(n); loopChanges.remove(n); diagnostics.remove(n);
                 beats.remove(n); beatTimes.remove(n); beatNotBefore.remove(n); loops.remove(n);
             }
+            if (!shared) statusSelection.resetSession();
             for (int n = 1; n <= MAX_DECK; n++) {
                 CdjStatus status = statuses.get(n);
                 // A track can be loaded over LINK from a different player's USB.

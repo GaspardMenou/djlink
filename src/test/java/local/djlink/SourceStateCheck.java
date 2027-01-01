@@ -68,6 +68,20 @@ final class SourceStateCheck {
             var replaced = source(app, "cdj:3");
             assert !replaced.get("sessionId").getAsString().equals(session);
             assert replaced.get("sequence").getAsLong() == 0 && replaced.get("phase").isJsonNull();
+
+            // An old master reconnects while another player is still announcing master.
+            app.selectNetwork(PlayerNetwork.discover(List.of(az, other), ""));
+            app.acceptStatus(playing(az, 1, 148, true, now.get()));
+            app.acceptStatus(playing(other, 3, 150, false, now.get()));
+            app.selectNetwork(PlayerNetwork.discover(List.of(other), ""));
+            app.acceptStatus(playing(other, 3, 150, true, now.addAndGet(50_000_000L)));
+            app.selectNetwork(PlayerNetwork.discover(List.of(az, other), ""));
+            app.acceptStatus(playing(az, 1, 148, true, now.addAndGet(50_000_000L)));
+            app.acceptStatus(playing(az, 1, 148, true, now.addAndGet(50_000_000L)));
+            assert state(app).get("referenceId").getAsString().equals("cdj:3")
+                : "A returning master flag must not displace a healthy incumbent";
+            app.acceptStatus(playing(other, 3, 150, false, now.addAndGet(50_000_000L)));
+            assert state(app).get("referenceId").getAsString().equals("xdj-az:1");
         } finally { close(app); }
     }
 }
