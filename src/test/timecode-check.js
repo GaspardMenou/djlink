@@ -7,6 +7,8 @@ const snapshot = (at, change = {}, generation = 'players') => {
   return {at, requestedAt:at, deck, key:Segment.key(deck, generation)};
 };
 const sample = snapshot(0);
+for (const field of ['source','trackType']) for (const value of ['NO_TRACK','UNKNOWN',null])
+  assert.equal(snapshot(0,{[field]:value}).key, '', 'Cannot bind an unidentified medium');
 const cfg = {key:sample.key, start:56000, end:60000, fps:25, offset:0};
 const tc = new Segment();
 assert.equal(tc.read(0), null);

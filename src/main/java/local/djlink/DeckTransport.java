@@ -13,7 +13,8 @@ final class DeckTransport {
     private static final long SEEK_TOLERANCE_MS = 50; // TimeFinder's default interpolation tolerance.
     private long revision;
     private long notBefore = Long.MIN_VALUE;
-    private boolean statusLost, positionLost;
+    private boolean statusLost, positionLost, stalled;
+    private long lastMove;
     private PrecisePosition sample;
 
     long revision() { return revision; }
@@ -26,7 +27,7 @@ final class DeckTransport {
         advance();
         notBefore = Math.max(notBefore, at);
         sample = null;
-        statusLost = positionLost = false;
+        statusLost = positionLost = stalled = false;
     }
 
     void expire(CdjStatus status, long now) {
@@ -66,10 +67,23 @@ final class DeckTransport {
             sample = null;
             return;
         }
-        if (positionLost || (sample != null && Math.abs(next.getPlaybackPosition() - project(status, at))
+        // A fresh packet is not necessarily fresh motion. Compare the raw positions
+        // before interpolating, including changes too short for the browser to observe.
+        if (sample != null && status.isPlaying() && next.getPlaybackPosition() == sample.getPlaybackPosition()) {
+            if (!stalled && at - lastMove >= GAP_NS) {
+                advance();
+                stalled = true;
+            }
+            sample = next;
+            return;
+        }
+        boolean backward = sample != null && !status.isPlayingBackwards()
+            && next.getPlaybackPosition() < sample.getPlaybackPosition();
+        if (positionLost || stalled || backward || (sample != null && Math.abs(next.getPlaybackPosition() - project(status, at))
                 > (status.isPlaying() ? SEEK_TOLERANCE_MS : 0))) {
             reset(at);
         }
+        lastMove = at;
         sample = next;
     }
 
@@ -82,7 +96,7 @@ final class DeckTransport {
     record Position(long value, boolean reverse, Long ageMs, Long sampleMs) { }
 
     Position precise(CdjStatus status, long now) {
-        if (sample == null || now < sample.getTimestamp() || !DjLink.fresh(sample, now)) return null;
+        if (sample == null || stalled || now < sample.getTimestamp() || !DjLink.fresh(sample, now)) return null;
         long value = project(status, now);
         return value < 0 ? null : new Position(value, status.isPlayingBackwards(),
             TimeUnit.NANOSECONDS.toMillis(now - sample.getTimestamp()), TimeUnit.NANOSECONDS.toMillis(sample.getTimestamp()));

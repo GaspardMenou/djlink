@@ -156,6 +156,21 @@ final class DeckTransportCheck {
             assert app.sentBeat == 0 && app.sentClock == 0 && app.sentOsc == 0;
         } finally { close(app); }
 
+        var motion = new DeckTransport();
+        var status = playing(0);
+        motion.accept(sample(0, 5000), status);
+        long start = motion.revision();
+        motion.accept(sample(30 * MS, 4990), status);
+        motion.accept(sample(60 * MS, 5020), status);
+        assert motion.revision() != start : "A short backward move can happen between two GETs";
+        long afterRewind = motion.revision();
+        for (int i = 3; i <= 30; i++) motion.accept(sample(i * 30 * MS, 5020), status);
+        assert motion.revision() != afterRewind : "Identical packets cannot refresh transport";
+        assert motion.precise(status, 905 * MS) == null : "Do not extrapolate frozen playback";
+        long frozen = motion.revision();
+        motion.accept(sample(930 * MS, 5050), status);
+        assert motion.revision() != frozen && motion.precise(status, 935 * MS) != null;
+
         var transport = new DeckTransport();
         var beatBased = new TrackPositionUpdate(0, 100, 1, true, true, 1, false, null, true, true);
         assert transport.estimate(beatBased, MS) == null : "Beat-inherited precision is not a measurement";

@@ -1,8 +1,10 @@
 // Display only. The sample comes from the chosen track, never the light reference or a BPM.
 class TimecodeSegment {
   static key(deck, generation) {
-    if (!deck || !generation || !Number.isInteger(deck.number) || !deck.sourcePlayer
-        || !deck.source || !deck.trackType || !Number.isSafeInteger(deck.trackId) || deck.trackId <= 0) return '';
+    const known = value => typeof value === 'string' && value && value !== 'NO_TRACK' && value !== 'UNKNOWN';
+    if (!deck || !generation || !Number.isInteger(deck.number) || !Number.isInteger(deck.sourcePlayer)
+        || deck.sourcePlayer <= 0 || !known(deck.source) || !known(deck.trackType)
+        || !Number.isSafeInteger(deck.trackId) || deck.trackId <= 0) return '';
     return JSON.stringify([generation, deck.sourceGeneration, deck.number, deck.sourcePlayer,
       deck.source, deck.trackType, deck.trackId]);
   }

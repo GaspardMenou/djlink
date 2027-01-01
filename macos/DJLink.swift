@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 import WebKit
 
 @MainActor
@@ -80,6 +81,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) { closing = true; if engine?.isRunning == true { engine?.terminate() } }
+    // WKWebView on macOS cancels file inputs unless the UI delegate provides a panel.
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
+        guard frame.isMainFrame, frame.securityOrigin.protocol == address.scheme,
+              frame.securityOrigin.host == address.host, frame.securityOrigin.port == address.port,
+              let parent = webView.window else { return nil }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.audio, .json]
+        guard await panel.beginSheetModal(for: parent) == .OK,
+              let url = panel.url, url.isFileURL, !closing else { return nil }
+        return [url]
+    }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = navigationAction.request.url else { return .cancel }
         if url.scheme == "about" || (url.host == "localhost" && url.port == 8080) { return .allow }
