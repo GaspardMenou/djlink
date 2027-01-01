@@ -74,8 +74,11 @@ globalThis.Regie = (() => {
       deck.master && 'Master', deck.synced && 'Sync', deck.onAir && 'On air',
       deck.looping && 'Boucle', deck.reverse && 'Reverse'
     ].filter(Boolean).join(' · ') : '';
-    set('.regie-pattern', deck ? flags : row.pattern ? 'En cours · ' + row.pattern : 'Motif inconnu');
-    set('.regie-pending', row.pending ? 'En attente confirmée · ' + row.pending : '');
+    const loop = row.patternLoop;
+    const position = loop ? ` · boucle, temps ${loop.beat}/${loop.length}` : '';
+    set('.regie-pattern', deck ? flags : row.pattern ? 'En cours · ' + row.pattern + position : 'Motif inconnu');
+    const at = row.pendingBar ? ' · mesure ' + row.pendingBar : '';
+    set('.regie-pending', row.pending ? 'En attente confirmée · ' + row.pending + at : '');
     const button = card.querySelector('button');
     button.hidden = !writable();
     button.disabled = !!request || !!choice?.locked || !selectable(s) || row.selected && !!choice?.id;

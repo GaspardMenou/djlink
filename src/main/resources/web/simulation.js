@@ -86,7 +86,7 @@ class DjSimulation {
         id, kind, label, sessionId: `${this.sourceGeneration}:${id}:1`, origin: 'simulation', capabilities,
         observedMs: values.ageMs == null ? null : Math.floor(t) - values.ageMs,
         fresh: true, ageMs: null, sequence: 0, bpm: null, phase: null, transport: 'unknown',
-        position: null, unit: null, controls: null, grid:null, pattern:null, pending:null, ...values
+        position: null, unit: null, controls: null, grid:null, pattern:null, patternLoop:null, pending:null, ...values
       };
     };
     const cdjs = [1, 2].map(number => {
@@ -121,7 +121,7 @@ class DjSimulation {
     const transport = !clock || session === 2 || t < h.start ? 'unknown'
       : t >= h.stop && t < h.resume ? 'stopped' : 'playing';
     // Clock alone has no beat origin. Continue resumes where Stop left off.
-    let phase = null, grid = null, pattern = null, pending = null;
+    let phase = null, grid = null, pattern = null, patternLoop = null, pending = null;
     if (transport === 'playing') {
       const beats = h.clocks.filter(c => c.session === 1).reduce((sum, c) => {
         const run = (from, to) => Math.max(0, Math.min(t, to, c.to) - Math.max(from, c.from));
@@ -130,12 +130,14 @@ class DjSimulation {
       phase = beats % 1;
       // The demo supplies a separate, explicit grid and clip feed. Clock alone has neither.
       grid = {meter:4, beatIndex:Math.floor(beats)};
-      pattern = t < 15500 ? 'A1' : 'B1';
-      if (t >= 7500 && t < 9500) pending = {confirmed:true, from:'A1', name:'A2'};
-      if (t >= 13000 && t < 15500) pending = {confirmed:true, from:'A1', name:'B1'};
+      pattern = beats < 20 ? 'A1' : 'B1';
+      const length = pattern === 'A1' ? 8 : 4;
+      patternLoop = {name:pattern, beat:grid.beatIndex % length + 1, length};
+      if (t >= 7500 && t < 9500) pending = {confirmed:true, from:'A1', name:'A2', beatIndex:12};
+      if (t >= 13000 && beats < 20) pending = {confirmed:true, from:'A1', name:'B1', beatIndex:20};
     }
     return {sessionId: `${this.sourceGeneration}:midi:live:${session}`, fresh: !!clock, ageMs: Math.floor(t - last),
-      sequence, bpm: clock?.bpm ?? null, phase, transport, grid, pattern, pending};
+      sequence, bpm: clock?.bpm ?? null, phase, transport, grid, pattern, patternLoop, pending};
   }
 
   mixerAt(t) {

@@ -107,7 +107,7 @@ assert.equal(sourcesAt(22499)['midi:live'].sequence, 740 + 528 + 3, 'Clock and t
 assert.equal(sourcesAt(35000)['midi:live'].sequence, 1, 'No catch-up after the return');
 assert.notEqual(sourcesAt(35000)['midi:live'].sessionId, sourcesAt(0)['midi:live'].sessionId);
 assert.ok(sourcesAt(30000)['midi:live'].ageMs >= 7500);
-const fields = ['ageMs','bpm','capabilities','controls','fresh','grid','id','kind','label','observedMs','origin','pattern','pending','phase','position','sequence','sessionId','transport','unit'];
+const fields = ['ageMs','bpm','capabilities','controls','fresh','grid','id','kind','label','observedMs','origin','pattern','patternLoop','pending','phase','position','sequence','sessionId','transport','unit'];
 // The timeline alone never moves the reference, whichever source the operator chose.
 for (const id of ['cdj:1','cdj:2','midi:live']) {
   hybrid.selectReference(id);

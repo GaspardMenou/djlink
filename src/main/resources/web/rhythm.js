@@ -31,8 +31,15 @@ const Rhythm = (() => {
     // Optional explicit clip telemetry. It is never inferred from Link, a fader or a bar boundary.
     const pattern = running ? label(source.pattern) : null;
     const event = source.pending;
-    const pending = pattern && event?.confirmed === true && event.from === pattern ? label(event.name) : null;
-    return {source, deck, quality, bpm, phase: phased ? sampled : null, running, pattern, pending,
+    const loop = source.patternLoop;
+    const patternLoop = pattern && loop?.name === pattern && Number.isSafeInteger(loop.length)
+      && Number.isSafeInteger(loop.beat) && loop.beat >= 1 && loop.beat <= loop.length ? loop : null;
+    const confirmed = pattern && event?.confirmed === true && event.from === pattern ? label(event.name) : null;
+    const timing = confirmed && event.beatIndex != null ? grid({source, deck}) : null;
+    const scheduled = timing && Number.isSafeInteger(event.beatIndex) && event.beatIndex > timing.beatIndex;
+    const pending = scheduled || event?.beatIndex == null ? confirmed : null;
+    const pendingBar = scheduled && event.beatIndex % timing.meter === 0 ? event.beatIndex / timing.meter + 1 : null;
+    return {source, deck, quality, bpm, phase: phased ? sampled : null, running, pattern, patternLoop, pending, pendingBar,
       selected:false, deltaBpm:null, deltaPhase:null};
   }
 
