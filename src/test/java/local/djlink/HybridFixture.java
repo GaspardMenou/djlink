@@ -16,7 +16,7 @@ import static local.djlink.RegressionCheck.*;
 final class HybridFixture {
     private static final long MS = 1_000_000L;
     private static final String LIVE = "midi:live";
-    private record Row(long receivedNanos, String event, String source, String bytes,
+    record Row(long receivedNanos, String event, String source, String bytes,
                        String kind, Integer deck) { }
 
     private static Row packet(DeviceUpdate update, String kind) {
@@ -71,8 +71,9 @@ final class HybridFixture {
     static void check(Path file) throws Exception {
         List<Row> rows = scenario();
         Files.write(file, rows.stream().map(DjLink.JSON::toJson).toList());
-        var controls = Files.readAllLines(file).stream().map(line -> DjLink.JSON.fromJson(line, Row.class))
-            .filter(r -> !r.event.equals("packet") && !"f8".equals(r.bytes))
+        var decoded = Files.readAllLines(file).stream().map(line -> DjLink.JSON.fromJson(line, Row.class)).toList();
+        HybridReplayCheck.run(file.getParent(), decoded);
+        var controls = decoded.stream().filter(r -> !r.event.equals("packet") && !"f8".equals(r.bytes))
             .map(r -> r.receivedNanos / MS + " " + r.source + " " + (r.bytes == null ? r.event : r.bytes))
             .toList();
         assert controls.equals(List.of(

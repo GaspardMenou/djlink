@@ -32,7 +32,7 @@ public final class ReplayExport {
     private static final int MAX_LINE = 16_384;
     private static final long SIMULATED_START = 10_000 * NANOS_PER_MS;
 
-    private record Packet(int line, long received, String kind, int deck, String bytes, Long position) { }
+    record Packet(int line, long received, String kind, int deck, String bytes, Long position) { }
     private record PacketKey(long received, String kind, String bytes) { }
     record Frame(long at, JsonObject state) { }
     record Recording(int version, List<Frame> frames) { }
@@ -153,7 +153,7 @@ public final class ReplayExport {
         }
     }
 
-    private static void apply(DjLink app, Packet record, long timestamp, InetAddress source, Map<CdjStatus, Long> positions) {
+    static void apply(DjLink app, Packet record, long timestamp, InetAddress source, Map<CdjStatus, Long> positions) {
         try {
             byte[] bytes = HexFormat.of().parseHex(record.bytes());
             if (record.kind().equals("status") && (bytes[10] == 0x0a || bytes[10] == 0x10)) {
@@ -176,7 +176,11 @@ public final class ReplayExport {
     }
 
     private static Frame snapshot(DjLink app, long at, Map<CdjStatus, Long> positions) {
-        JsonObject state = DjLink.JSON.toJsonTree(app.state()).getAsJsonObject();
+        // Preserve the v1 deck-only contract and avoid exporting process-local sessions.
+        var snapshot = app.state();
+        snapshot.remove("sources");
+        snapshot.remove("referenceId");
+        JsonObject state = DjLink.JSON.toJsonTree(snapshot).getAsJsonObject();
         state.getAsJsonObject("settings").remove("oscHost");
         state.addProperty("target", "replay");
         state.addProperty("sourceGeneration", "capture");

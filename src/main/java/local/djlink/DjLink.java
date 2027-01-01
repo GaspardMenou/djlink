@@ -29,6 +29,8 @@ public final class DjLink {
     volatile PlayerNetwork network = PlayerNetwork.EMPTY;
     volatile String sourceGeneration = UUID.randomUUID().toString();
     final Map<Integer, String> deckGenerations = new HashMap<>();
+    // A linked USB replacement changes wave generations, not the playing device's session.
+    final Map<Integer, String> playerSessions = new HashMap<>();
     final Object inputLock = new Object();
     volatile boolean closed;
     boolean listenersRegistered;
@@ -127,6 +129,8 @@ public final class DjLink {
                 deckGenerations.clear();
             }
             for (int n : changed) {
+                if (next.playerFor(n) == null) playerSessions.remove(n);
+                else playerSessions.put(n, UUID.randomUUID().toString());
                 statusSelection.remove(n);
                 statuses.remove(n); loopChanges.remove(n); diagnostics.remove(n);
                 beats.remove(n); beatTimes.remove(n); beatNotBefore.remove(n); loops.remove(n);
@@ -488,6 +492,19 @@ public final class DjLink {
 
     double outputTempo(long now) { return outputSource(now, settings).bpm(); }
 
+    private SourceState playerSource(int number, long now, Long position) {
+        var player = network.playerFor(number);
+        CdjStatus status = statuses.get(number);
+        // Empty slots, conflicts and unannounced AZ fallback slots are not sources.
+        if (player == null || (status == null && (!network.players().containsKey(number) || player.model().isEmpty())))
+            return null;
+        boolean replay = player.model().isEmpty();
+        NetworkStats stats = diagnostics.get(number);
+        return SourceState.player(number, replay ? status.getDeviceName() : player.model(),
+            playerSessions.get(number), replay ? "replay" : "direct", status, beats.get(number), now,
+            stats == null ? 0 : stats.count + stats.beatCount, position);
+    }
+
     Map<String, Object> state() {
         long now = nanoTime.getAsLong();
         Settings cfg = settings;
@@ -496,7 +513,19 @@ public final class DjLink {
         synchronized (inputLock) {
             resumeStandardStatuses(now);
             int count = network.deckCount();
-            for (int i = 1; i <= count; i++) decks.add(deckSnapshot(i, now));
+            List<SourceState> sources = new ArrayList<>();
+            OutputSource source = outputSource(now, cfg);
+            String reference = null;
+            for (int i = 1; i <= count; i++) {
+                var deck = deckSnapshot(i, now);
+                decks.add(deck);
+                SourceState player = playerSource(i, now, (Long)deck.get("position"));
+                if (player == null) continue;
+                sources.add(player);
+                if (i == source.deck()) reference = player.id();
+            }
+            s.put("sources", sources);
+            s.put("referenceId", reference);
             s.put("target", network.players().values().stream().map(PlayerNetwork.Player::address).distinct().sorted()
                 .collect(java.util.stream.Collectors.joining(", ")));
             s.put("sourceGeneration", sourceGeneration);
@@ -504,7 +533,6 @@ public final class DjLink {
             s.put("loopChanges", Map.copyOf(loopChanges));
             s.put("now", System.currentTimeMillis());
             s.put("decks", decks);
-            OutputSource source = outputSource(now, cfg);
             s.put("selectedDeck", source.deck());
             s.put("outputBpm", source.bpm() > 0 ? source.bpm() : null);
         }
