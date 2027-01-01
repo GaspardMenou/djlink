@@ -33,7 +33,7 @@ abstract class MidiDecoder {
                              Double bpm, Double phase, String transport, SourceState.Controls controls) {
         return new SourceState(id, kind, label, session, "direct", capabilities, last != null,
             lastSeen == null ? null : lastSeen / MS, lastSeen == null ? null : Math.max(0, now - lastSeen) / MS,
-            sequence, bpm, phase, transport, null, null, controls, portLost);
+            sequence, bpm, phase, transport, null, null, controls, portLost, null);
     }
 
     /** MIDI Clock, 24 pulses per quarter note. Ticks alone never imply playback or phase. */

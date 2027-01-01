@@ -13,7 +13,14 @@ import java.util.Properties;
 
 /** One explicitly paired endpoint. Never use the platform's public trust store for the stage link. */
 record StageConfig(String id, InetSocketAddress address, SSLContext tls, X509Certificate peer,
-                   String clock, String xone) {
+                   String clock, String xone, Integer linkPort) {
+    static Integer linkPort(String value) {
+        if (value == null || value.isBlank()) return null;
+        int port = Integer.parseInt(value.strip());
+        if (port < 1 || port > LinkInput.MAX_PORT) throw new IllegalArgumentException("Port Carabiner invalide");
+        return port;
+    }
+
     static StageConfig read(Path file) throws Exception {
         Properties p = new Properties();
         try (var reader = Files.newBufferedReader(file)) { p.load(reader); }
@@ -52,7 +59,8 @@ record StageConfig(String id, InetSocketAddress address, SSLContext tls, X509Cer
         trusted.init(trust);
         var context = SSLContext.getInstance("TLSv1.3");
         context.init(keys.getKeyManagers(), trusted.getTrustManagers(), null);
-        return new StageConfig(id, address, context, peer, p.getProperty("clock", ""), p.getProperty("xone", ""));
+        return new StageConfig(id, address, context, peer, p.getProperty("clock", ""), p.getProperty("xone", ""),
+            linkPort(p.getProperty("linkPort")));
     }
 
     private static String required(Properties options, String key) throws IOException {

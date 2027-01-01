@@ -8,7 +8,7 @@ import java.util.function.LongFunction;
 
 import static local.djlink.StageProtocol.*;
 
-/** Standalone MIDI observation process. No HTTP, DJ discovery, routing or MIDI output. */
+/** Standalone MIDI and Link observation process. No HTTP, DJ discovery, routing or MIDI output. */
 public final class StageBridge {
     public static void main(String[] args) throws Exception {
         try (MidiInputs inputs = new MidiInputs()) {
@@ -20,30 +20,45 @@ public final class StageBridge {
             if (!check && args.length != 1)
                 throw new IllegalArgumentException("StageBridge --ports | [--check] fichier.properties");
             StageConfig config = StageConfig.read(Path.of(args[args.length - 1]));
-            if (config.clock().isEmpty() && config.xone().isEmpty())
-                throw new IOException("Sélectionne au moins une entrée MIDI");
+            if (config.clock().isEmpty() && config.xone().isEmpty() && config.linkPort() == null)
+                throw new IOException("Sélectionne une entrée MIDI ou le port local de Carabiner");
             if (check) {
                 inputs.checkSelection(config.clock(), config.xone());
-                System.out.println("Configuration lisible, entrées présentes. Aucun port ouvert.");
+                System.out.println("Configuration lisible. Aucun port ouvert, disponibilité de Carabiner non vérifiée.");
                 return;
             }
             inputs.configure(config.clock(), config.xone());
-            Runtime.getRuntime().addShutdownHook(new Thread(inputs::close));
-            inputs.startMonitoring();
-            String boot = UUID.randomUUID().toString();
-            boolean retry = false;
-            while (!Thread.currentThread().isInterrupted()) {
-                try (var socket = (SSLSocket)config.tls().getSocketFactory().createSocket()) {
-                    socket.connect(config.address(), 2000);
-                    config.authenticate(socket);
-                    retry = false;
-                    System.err.println("Régie authentifiée pour " + config.id());
-                    serve(socket, config.id(), boot, inputs::snapshots);
-                } catch (IOException e) {
-                    if (!retry) System.err.println("Régie indisponible, nouvelle tentative dans 2 s");
-                    retry = true;
-                    Thread.sleep(2000);
-                }
+            try (LinkInput link = config.linkPort() == null ? null : new LinkInput(config.linkPort())) {
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                    if (link != null) link.close();
+                    inputs.close();
+                }));
+                if (link != null) link.start();
+                inputs.startMonitoring();
+                connect(config, now -> {
+                    var sources = new ArrayList<>(inputs.snapshots(now));
+                    if (link != null) sources.add(link.snapshot(now));
+                    return sources;
+                });
+            }
+        }
+    }
+
+    private static void connect(StageConfig config, LongFunction<List<SourceState>> snapshots)
+        throws InterruptedException {
+        String boot = UUID.randomUUID().toString();
+        boolean retry = false;
+        while (!Thread.currentThread().isInterrupted()) {
+            try (var socket = (SSLSocket)config.tls().getSocketFactory().createSocket()) {
+                socket.connect(config.address(), 2000);
+                config.authenticate(socket);
+                retry = false;
+                System.err.println("Régie authentifiée pour " + config.id());
+                serve(socket, config.id(), boot, snapshots);
+            } catch (IOException e) {
+                if (!retry) System.err.println("Régie indisponible, nouvelle tentative dans 2 s");
+                retry = true;
+                Thread.sleep(2000);
             }
         }
     }
@@ -63,7 +78,7 @@ public final class StageBridge {
             var snapshot = inputs.apply(System.nanoTime());
             // A callback may run during collection. Date all observations after taking the snapshot.
             long now = System.nanoTime();
-            var observations = snapshot.stream().filter(s -> poll.kinds().contains(s.kind()))
+            var observations = snapshot.stream().filter(s -> poll.accepts(s.kind()))
                 .map(s -> Reading.from(s, now)).toList();
             write(out, new Frame(VERSION, id, link, seq, boot, now, observations));
             Thread.sleep(50);

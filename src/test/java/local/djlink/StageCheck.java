@@ -24,7 +24,10 @@ final class StageCheck {
             identity(dir, "client", "server");
             identity(dir, "unknown", "server");
             var server = StageConfig.read(dir.resolve("server.properties"));
-            StageConfig local = new StageConfig(server.id(), new InetSocketAddress(LOCAL, 0), server.tls(), server.peer(), "", "");
+            assert server.linkPort() == null;
+            Files.writeString(dir.resolve("client.properties"), "linkPort=17000\n", StandardOpenOption.APPEND);
+            StageBridge.main(new String[] { "--check", dir.resolve("client.properties").toString() });
+            StageConfig local = new StageConfig(server.id(), new InetSocketAddress(LOCAL, 0), server.tls(), server.peer(), "", "", null);
             try (var receiver = new StageReceiver(local)) {
                 var stranger = StageConfig.read(dir.resolve("unknown.properties"));
                 try (var socket = connect(stranger, receiver)) {
@@ -51,6 +54,9 @@ final class StageCheck {
     private static void api() throws Exception {
         var app = new DjLink();
         try {
+            app.startLink("");
+            app.startLink("65535");
+            assert app.linkInput == null && app.state().get("sources").equals(List.of());
             assert app.stage == null && app.state().get("bridge") == null;
             app.startStage("missing-stage-file.properties");
             assert app.stage == null && !((StageReceiver.Status)app.state().get("bridge")).connected();
@@ -85,16 +91,34 @@ final class StageCheck {
         var first = Reading.from(mixer.snapshot(100 * MS), 104 * MS);
         var next = Reading.from(mixer.snapshot(150 * MS), 154 * MS);
         assert first.ageMs() == 1 && next.ageMs() == 51;
-        var poll = new Poll(1, "pi", "link", 2, KINDS);
+        var poll = new Poll(1, "pi", "link", 2, KINDS, true);
+        assert !new Poll(1, "pi", "link", 2, KINDS, false).accepts(LINK);
+        var link = new Reading(LINK, "session", 1, true, 10L, 131., .4, "unknown", null, false, 2);
+        link.validate();
+        var offline = new Reading(LINK, "session", 1, false, 60L, null, null, "unknown", null, false, null);
+        var connected = new Frame(1, "pi", "link", 1, "boot", 10 * MS, List.of(link));
+        var disconnected = new Frame(1, "pi", "link", 2, "boot", 60 * MS, List.of(offline));
+        StageReceiver.validate(poll, connected, disconnected, MS);
+        var replay = new Reading(LINK, "session", 1, true, 110L, 131., .4, "unknown", null, false, 2);
+        reject(() -> StageReceiver.validate(new Poll(1, "pi", "link", 3, KINDS, true), disconnected,
+            new Frame(1, "pi", "link", 3, "boot", 110 * MS, List.of(replay)), MS));
+        var phase = link.observation("pi", "link", 1, 50);
+        assert phase.phase() == .4 && phase.transport().equals("unknown") && phase.peers() == 2;
+        var late = link.observation("pi", "link", 1, 990);
+        assert !late.fresh() && late.peers() == null && late.phase() == null && late.bpm() == null;
+        new Reading(LINK, "session", 1, true, 10L, 131., null, "stopped", null, false, 1).validate();
+        reject(() -> new Reading(LINK, "session", 1, true, 10L, 131., .4, "playing", null, false, 0).validate());
+        reject(() -> new Reading(LINK, "session", 0, false, null, null, null, "playing", null, false, null).validate());
+        reject(() -> new Reading(LINK, "session", 0, false, null, null, null, "unknown", null, false, -1).validate());
         StageReceiver.validate(poll, new Frame(1, "pi", "link", 1, "boot", 104 * MS, List.of(first)),
             new Frame(1, "pi", "link", 2, "boot", 154 * MS, List.of(next)), MS);
-        var r = new Reading("midi", "clock", 8, true, 10L, 148., .5, "playing", null, false);
+        var r = new Reading("midi", "clock", 8, true, 10L, 148., .5, "playing", null, false, null);
         var prev = new Frame(1, "pi", "link", 1, "boot", 9, List.of(r));
         var good = new Frame(1, "pi", "link", 2, "boot", 10, List.of(r));
         StageReceiver.validate(poll, prev, good, 4 * MS);
         reject(() -> StageReceiver.validate(poll, prev, good, MAX_RTT + 1));
-        var older = new Reading("midi", "clock", 7, true, 10L, 148., .5, "playing", null, false);
-        var changed = new Reading("midi", "clock", 8, true, 10L, 120., .5, "playing", null, false);
+        var older = new Reading("midi", "clock", 7, true, 10L, 148., .5, "playing", null, false, null);
+        var changed = new Reading("midi", "clock", 8, true, 10L, 120., .5, "playing", null, false, null);
         for (var bad : List.of(prev, new Frame(1, "pi", "link", 2, "boot", 10, List.of(changed)),
                 new Frame(1, "pi", "link", 2, "boot", 500 * MS, List.of(r)),
                 new Frame(1, "pi", "link", 2, "boot", 10, List.of()), new Frame(1, "pi", "old", 2, "boot", 10, List.of(r)),
@@ -106,7 +130,7 @@ final class StageCheck {
             reject(() -> StageReceiver.validate(poll, prev, bad, MS));
         reject(() -> read(new DataInputStream(new ByteArrayInputStream(new byte[]{0, 0, 16, 1})), Frame.class));
         reject(() -> new Reading("mixer", "x", 1, true, 0L, null, null, "unknown",
-            new SourceState.Controls(128, null), false).validate());
+            new SourceState.Controls(128, null), false, null).validate());
         assert r.observation("pi", "link", 1, 200).phase() == null;
         assert !r.observation("pi", "link", 1, 1990).fresh();
     }
@@ -127,6 +151,14 @@ final class StageCheck {
         var mixer = new MidiDecoder.Mixer();
         mixer.receive(new byte[]{(byte)0xbf, 0, 0}, System.nanoTime(), -1);
         var clock = new MidiDecoder.Clock();
+        var present = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var linkSequence = new java.util.concurrent.atomic.AtomicLong();
+        SourceState.Input link = now -> {
+            boolean joined = present.get();
+            return new SourceState("link:session", LINK, "Ableton Link", joined ? "session" : "empty", "direct",
+                List.of(), joined, now / MS, 0L, linkSequence.incrementAndGet(), joined ? 133. : null,
+                joined ? .25 : null, "unknown", null, null, null, false, joined ? 2 : 0);
+        };
         var pool = Executors.newSingleThreadExecutor();
         var app = new DjLink();
         app.stage = receiver;
@@ -135,14 +167,22 @@ final class StageCheck {
             var closing = new java.util.concurrent.atomic.AtomicBoolean();
             var task = pool.submit(() -> {
                 try {
-                    StageBridge.serve(socket, paired.id(), "boot", now -> List.of(clock.snapshot(now), mixer.snapshot(now)));
+                    StageBridge.serve(socket, paired.id(), "boot", now ->
+                        List.of(clock.snapshot(now), mixer.snapshot(now), link.snapshot(now)));
                 } catch (IOException e) { if (!closing.get()) throw e; }
                 return null;
             });
             await(() -> receiver.view(System.nanoTime()).status().connected() || task.isDone());
             if (task.isDone()) task.get();
             var view = receiver.view(System.nanoTime());
-            assert view.status().rttMs() != null && view.sources().size() == 2;
+            assert view.status().rttMs() != null && view.sources().size() == 3;
+            var session = view.sources().get(2);
+            assert session.id().equals("bridge:stage:link:session") && session.origin().equals("bridge");
+            assert session.peers() == 2 && session.bpm() == 133. && session.transport().equals("unknown");
+            assert app.state().get("outputBpm") == null && app.state().get("referenceId") == null;
+            present.set(false);
+            await(() -> receiver.view(System.nanoTime()).sources().stream().anyMatch(s ->
+                LINK.equals(s.kind()) && !s.fresh() && Integer.valueOf(0).equals(s.peers()) && s.bpm() == null));
             assert !view.sources().get(0).fresh() && view.sources().get(0).ageMs() == null;
             var xone = view.sources().get(1);
             assert xone.fresh() && xone.origin().equals("bridge") && xone.controls().fader1() == 0;
@@ -153,7 +193,7 @@ final class StageCheck {
             clock.receive(new byte[]{(byte)0xfa}, System.nanoTime(), -1);
             await(() -> receiver.view(System.nanoTime()).sources().stream().anyMatch(s -> s.transport().equals("playing")));
             var state = app.state();
-            assert ((List<?>)state.get("sources")).size() == 2 && state.get("referenceId") == null;
+            assert ((List<?>)state.get("sources")).size() == 3 && state.get("referenceId") == null;
             assert state.get("outputBpm") == null && app.sentClock + app.sentBeat + app.sentOsc == 0;
             assert receiver.view(System.nanoTime() + 1200 * MS).sources().isEmpty();
             closing.set(true);

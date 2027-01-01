@@ -14,28 +14,45 @@ final class StageProtocol {
     static final long MS = 1_000_000L;
     static final long MAX_RTT = 1000 * MS;
     static final List<String> KINDS = List.of("midi", "mixer");
+    static final String LINK = "link";
+    static final long LINK_STALE_MS = 1000;
     private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
     private static final int MAX_BYTES = 4096;
 
-    record Poll(int version, String id, String link, long sequence, List<String> kinds) { }
+    // Keep v1's original two kinds for MIDI-only bridges, which reject larger lists.
+    record Poll(int version, String id, String link, long sequence, List<String> kinds, boolean linkEnabled) {
+        boolean accepts(String kind) {
+            return kinds.contains(kind) || (linkEnabled && LINK.equals(kind));
+        }
+    }
     record Frame(int version, String id, String link, long sequence, String boot, long sampledNanos,
                  List<Reading> sources) { }
     record Reading(String kind, String session, long sequence, boolean fresh, Long ageMs,
-                   Double bpm, Double phase, String transport, SourceState.Controls controls, boolean portLost) {
+                   Double bpm, Double phase, String transport, SourceState.Controls controls, boolean portLost, Integer peers) {
         static Reading from(SourceState input, long sampledNanos) {
             Long age = input.observedMs() == null ? null : Math.max(0, sampledNanos / MS - input.observedMs());
             return new Reading(input.kind(), input.sessionId(), input.sequence(), input.fresh(), age,
-                input.bpm(), input.phase(), input.transport(), input.controls(), input.portLost());
+                input.bpm(), input.phase(), input.transport(), input.controls(), input.portLost(), input.peers());
         }
 
         void validate() throws IOException {
-            require(kind != null && KINDS.contains(kind) && token(session) && sequence >= 0);
+            boolean link = LINK.equals(kind);
+            require(kind != null && (link || KINDS.contains(kind)) && token(session) && sequence >= 0);
             require(!portLost || !fresh);
-            require(fresh == (sequence > 0));
+
             require(ageMs == null ? !fresh : ageMs >= 0 && ageMs <= 31_536_000_000L);
             require(transport != null && Set.of("unknown", "playing", "stopped").contains(transport));
             require(bpm == null || DjLink.validTempo(bpm));
-            require(phase == null || (bpm != null && transport.equals("playing") && phase >= 0 && phase < 1));
+            require(phase == null || (bpm != null && phase >= 0 && phase < 1));
+            if (link) {
+                require(controls == null && !portLost && (peers == null || peers >= 0));
+                require(fresh == (peers != null && peers > 0));
+                if (fresh) require(bpm != null && sequence > 0);
+                else require(bpm == null && phase == null && transport.equals("unknown"));
+                return;
+            }
+            require(peers == null && fresh == (sequence > 0));
+            require(phase == null || transport.equals("playing"));
             if (kind.equals("midi")) {
                 require(controls == null);
             } else {
@@ -48,20 +65,22 @@ final class StageProtocol {
 
         SourceState observation(String prefix, String link, long now, long elapsedMs) {
             boolean mixer = kind.equals("mixer");
+            boolean ableton = LINK.equals(kind);
             Long age = ageMs == null ? null : ageMs + elapsedMs;
             // A stationary fader produces no events. Its validity is tied to port and link health.
-            boolean valid = fresh && (mixer || age < DjLink.STALE_MS);
+            boolean valid = fresh && (mixer || age < (ableton ? LINK_STALE_MS : DjLink.STALE_MS));
             List<String> features = new ArrayList<>();
             if (valid && mixer) features.add("controls");
             if (valid && bpm != null) features.add("tempo");
             boolean phaseValid = valid && phase != null && age <= 150;
             if (phaseValid) features.add("phase");
             if (valid && !transport.equals("unknown")) features.add("transport");
-            return new SourceState(prefix + (mixer ? ":xone" : ":midi:live"), kind,
-                mixer ? "Xone:96" : "Machine live", link + ":" + session, "bridge",
+            return new SourceState(prefix + (ableton ? ":link:session" : mixer ? ":xone" : ":midi:live"), kind,
+                ableton ? "Ableton Link" : mixer ? "Xone:96" : "Machine live", link + ":" + session, "bridge",
                 features, valid, age == null ? null : now / MS - age, age, sequence,
                 valid ? bpm : null, phaseValid ? phase : null, valid ? transport : "unknown", null, null,
-                !mixer ? null : valid ? controls : new SourceState.Controls(null, null), portLost);
+                !mixer ? null : valid ? controls : new SourceState.Controls(null, null), portLost,
+                ableton && age != null && age < LINK_STALE_MS ? peers : null);
         }
     }
 

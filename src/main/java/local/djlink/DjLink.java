@@ -75,6 +75,7 @@ public final class DjLink {
     final MidiInputs midiInputs;
     StageReceiver.Status stageError;
     StageReceiver stage;
+    LinkInput linkInput;
     volatile MidiDevice midiDevice;
     Receiver midiReceiver;
     boolean clockRunning;
@@ -555,6 +556,7 @@ public final class DjLink {
         // Observations only. Additional sources cannot arm outputs or take over the DJ master.
         for (var input : monitorInputs) sources.add(input.snapshot(now));
         sources.addAll(midiInputs.snapshots(now));
+        if (linkInput != null) sources.add(linkInput.snapshot(now));
         s.put("inputError", midiInputs.error());
         StageReceiver.View stageView = stage == null ? null : stage.view(now);
         if (stageView != null) sources.addAll(stageView.sources());
@@ -1124,6 +1126,17 @@ public final class DjLink {
         finally { e.close(); }
     }
 
+    void startLink(String value) {
+        try {
+            Integer port = StageConfig.linkPort(value);
+            if (port == null) return;
+            linkInput = new LinkInput(port);
+            linkInput.start();
+        } catch (IllegalArgumentException e) {
+            System.err.println("Ableton Link désactivé. Choisis un port Carabiner entre 1 et 32767.");
+        }
+    }
+
     void startStage(String file) {
         if (file == null || file.isBlank()) return;
         try { stage = new StageReceiver(StageConfig.read(Path.of(file))); }
@@ -1138,6 +1151,7 @@ public final class DjLink {
         DjLink app = new DjLink();
         String stageConfig = System.getProperty("djlink.stageConfig", System.getenv("DJLINK_STAGE_CONFIG"));
         app.startStage(stageConfig);
+        app.startLink(System.getProperty("djlink.linkPort", System.getenv("DJLINK_LINK_PORT")));
         app.midiInputs.startMonitoring();
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", 8080), 0);
         server.createContext("/", app::http);
@@ -1168,6 +1182,7 @@ public final class DjLink {
             try { logWorker.awaitTermination(500, TimeUnit.MILLISECONDS); }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             if (app.stage != null) app.stage.close();
+            if (app.linkInput != null) app.linkInput.close();
             app.midiInputs.close();
             app.closeMidi();
             app.oscSocket.close(); server.stop(0);

@@ -75,7 +75,7 @@ final class StageReceiver implements AutoCloseable {
         Frame previous = null;
         Set<String> sessions = new HashSet<>();
         for (long seq = 1; !server.isClosed(); seq++) {
-            var poll = new Poll(VERSION, config.id(), link, seq, KINDS);
+            var poll = new Poll(VERSION, config.id(), link, seq, KINDS, true);
             long start = System.nanoTime();
             write(out, poll);
             Frame frame = read(in, Frame.class);
@@ -100,14 +100,14 @@ final class StageReceiver implements AutoCloseable {
     static void validate(Poll poll, Frame previous, Frame frame, long rtt) throws IOException {
         require(rtt >= 0 && rtt <= MAX_RTT && frame.version() == VERSION && poll.id().equals(frame.id())
             && poll.link().equals(frame.link()) && frame.sequence() == poll.sequence() && token(frame.boot()));
-        require(frame.sources() != null && !frame.sources().isEmpty() && frame.sources().size() <= KINDS.size());
+        require(frame.sources() != null && !frame.sources().isEmpty() && frame.sources().size() <= KINDS.size() + 1);
         if (previous != null) require(previous.boot().equals(frame.boot())
             && frame.sampledNanos() - previous.sampledNanos() > 0);
         Set<String> kinds = new HashSet<>();
         for (Reading r : frame.sources()) {
             require(r != null);
             r.validate();
-            require(poll.kinds().contains(r.kind()) && kinds.add(r.kind()));
+            require(poll.accepts(r.kind()) && kinds.add(r.kind()));
             if (previous == null) continue;
             // The headless configuration cannot change within a connection. No partial snapshots.
             require(previous.sources().size() == frame.sources().size());
@@ -116,14 +116,20 @@ final class StageReceiver implements AutoCloseable {
             if (!old.session().equals(r.session())) continue;
             require(r.sequence() >= old.sequence());
             if (r.sequence() > old.sequence()) {
-                require(r.fresh());
+                require(r.fresh() || LINK.equals(r.kind()));
+                require(r.ageMs() != null);
                 if (old.ageMs() != null)
                     require(r.ageMs() <= old.ageMs() + (frame.sampledNanos() - previous.sampledNanos()) / MS + 1);
             } else {
-                require(r.portLost() == old.portLost() && r.fresh() == old.fresh()
-                    && r.transport().equals(old.transport()) && Objects.equals(r.controls(), old.controls())
-                    && (r.phase() == null || r.phase().equals(old.phase()))
-                    && (r.bpm() == null || r.bpm().equals(old.bpm())));
+                // Socket loss invalidates Link without a new observation. Never revive that sequence.
+                boolean serviceLost = LINK.equals(r.kind()) && r.peers() == null;
+                if (!serviceLost) {
+                    require(Objects.equals(r.peers(), old.peers()) && r.portLost() == old.portLost()
+                        && r.fresh() == old.fresh() && r.transport().equals(old.transport())
+                        && Objects.equals(r.controls(), old.controls())
+                        && (r.phase() == null || r.phase().equals(old.phase()))
+                        && (r.bpm() == null || r.bpm().equals(old.bpm())));
+                }
                 if (old.ageMs() == null) require(r.ageMs() == null);
                 else require(r.ageMs() != null && r.ageMs() >= old.ageMs()
                     && r.ageMs() - old.ageMs() + 1 >= (frame.sampledNanos() - previous.sampledNanos()) / MS);

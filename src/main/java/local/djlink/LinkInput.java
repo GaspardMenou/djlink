@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 
 /** Read-only client for an operator-run Carabiner 1.3.0. Only the worker touches the socket. */
 final class LinkInput implements AutoCloseable, SourceState.Input {
+    static final int MAX_PORT = 32767; // Carabiner 1.3.0 validatePort
     private static final long MS = 1_000_000L, POLL = 100 * MS, TIMEOUT = 1000 * MS;
     private static final byte[] REQUEST = "status\n".getBytes(StandardCharsets.US_ASCII);
     private static final int MAX_LINE = 1024, MAX_LINES_PER_POLL = 128;
@@ -27,7 +28,7 @@ final class LinkInput implements AutoCloseable, SourceState.Input {
     private volatile Observation latest = new Observation(UUID.randomUUID().toString(), 0, null, null);
 
     LinkInput(int port) {
-        if (port < 1 || port > 32776) throw new IllegalArgumentException("Port Carabiner invalide.");
+        if (port < 1 || port > MAX_PORT) throw new IllegalArgumentException("Port Carabiner invalide.");
         this.port = port;
     }
 

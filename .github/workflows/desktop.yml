@@ -51,3 +51,41 @@ jobs:
           path: target/**/DJLink-${{ matrix.platform }}-beta4.*
           retention-days: 14
           if-no-files-found: error
+
+  link-arm64:
+    name: Ableton Link · isolated Linux ARM64
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check headless Java and the stage bridge
+        run: ./check.sh
+      - name: Test two real Link peers inside a private network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          binary="$RUNNER_TEMP/Carabiner"
+          curl -fsSL --retry 3 https://github.com/Deep-Symmetry/carabiner/releases/download/v1.3.0/Carabiner_Linux_arm64.gz -o "$binary.gz"
+          echo "d13a5fa06a498b226d81c467a38e378fe3434a87bfce480ab103cc7de5969596  $binary.gz" | sha256sum --check
+          gzip -dc "$binary.gz" > "$binary"
+          chmod 700 "$binary"
+          # No connection to the runner network. Drop privileges before starting test processes.
+          sudo -n unshare --net bash -eu -c '
+            ip link set lo up
+            ip link add stage0 type veth peer name unplugged0
+            ip addr add 192.0.2.1/24 dev stage0
+            ip link set unplugged0 up
+            ip link set stage0 up
+            ip route add 224.0.0.0/4 dev stage0
+            exec setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs \
+              "$3/bin/java" -ea -Djava.awt.headless=true -cp target/checks:target/djlink-1.1.0.jar \
+              local.djlink.NativeLinkCheck "$4"
+          ' -- "$(id -u)" "$(id -g)" "$JAVA_HOME" "$binary"

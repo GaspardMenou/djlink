@@ -20,11 +20,11 @@ final class LinkInputCheck {
     private static final String LIVE = "status { :peers 2 :bpm 128.500000 :start 73743731220 :beat -2.250000 }\n";
 
     static void run() throws Exception {
-        for (int port : List.of(-1, 0, 32777, 65535)) {
+        for (int port : List.of(-1, 0, 32768, 65535)) {
             try { new LinkInput(port); throw new AssertionError("Invalid port " + port); }
             catch (IllegalArgumentException expected) { }
         }
-        for (int port : List.of(1, 32776)) new LinkInput(port).close();
+        for (int port : List.of(1, 32767)) new LinkInput(port).close();
         try (var server = server()) {
             var input = new LinkInput(server.getLocalPort());
             try (input) { lifecycle(server, input); }

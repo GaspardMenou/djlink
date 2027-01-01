@@ -109,6 +109,7 @@ public final class SelfCheck {
         } finally { app.oscSocket.close(); }
         RegressionCheck.run();
         StageCheck.run();
+        LinkInputCheck.run();
         System.out.println("OK — AZ slot 7, BPM, stale/pause handling, OSC encoding, input validation, metadata recovery and track matching.");
     }
 }

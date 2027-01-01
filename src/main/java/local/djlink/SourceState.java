@@ -9,7 +9,7 @@ import java.util.List;
 record SourceState(String id, String kind, String label, String sessionId, String origin,
                    List<String> capabilities, boolean fresh, Long observedMs, Long ageMs,
                    long sequence, Double bpm, Double phase, String transport,
-                   Long position, String unit, Controls controls, boolean portLost) {
+                   Long position, String unit, Controls controls, boolean portLost, Integer peers) {
     @FunctionalInterface
     interface Input { SourceState snapshot(long nowNanos); }
 
@@ -54,6 +54,6 @@ record SourceState(String id, String kind, String label, String sessionId, Strin
         return new SourceState(kind + ":" + number, kind, model + " · " + number, session, origin,
             capabilities, fresh, status == null ? null : status.getTimestamp() / 1_000_000L,
             status == null ? null : Math.max(0, now - status.getTimestamp()) / 1_000_000L,
-            sequence, tempo > 0 ? tempo : null, phase, transport, position, position == null ? null : "ms", null, false);
+            sequence, tempo > 0 ? tempo : null, phase, transport, position, position == null ? null : "ms", null, false, null);
     }
 }
