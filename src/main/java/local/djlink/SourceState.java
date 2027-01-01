@@ -10,6 +10,9 @@ record SourceState(String id, String kind, String label, String sessionId, Strin
                    List<String> capabilities, boolean fresh, Long observedMs, Long ageMs,
                    long sequence, Double bpm, Double phase, String transport,
                    Long position, String unit, Controls controls) {
+    @FunctionalInterface
+    interface Input { SourceState snapshot(long nowNanos); }
+
     record Controls(Integer fader1, Integer crossfader) { }
 
     SourceState {

@@ -107,7 +107,7 @@ assert.equal(sourcesAt(22499)['midi:live'].sequence, 740 + 528 + 3, 'Clock and t
 assert.equal(sourcesAt(35000)['midi:live'].sequence, 1, 'No catch-up after the return');
 assert.notEqual(sourcesAt(35000)['midi:live'].sessionId, sourcesAt(0)['midi:live'].sessionId);
 assert.ok(sourcesAt(30000)['midi:live'].ageMs >= 7500);
-const fields = ['ageMs','bpm','capabilities','controls','fresh','id','kind','label','origin','phase','position','sequence','sessionId','transport','unit'];
+const fields = ['ageMs','bpm','capabilities','controls','fresh','id','kind','label','observedMs','origin','phase','position','sequence','sessionId','transport','unit'];
 // The timeline alone never moves the reference, whichever source the operator chose.
 for (const id of ['cdj:1','cdj:2','midi:live']) {
   hybrid.selectReference(id);
@@ -120,6 +120,10 @@ for (const id of ['cdj:1','cdj:2','midi:live']) {
       assert.deepEqual(Object.keys(source).sort(), fields);
       assert.ok(source.phase === null || source.phase >= 0 && source.phase < 1);
       assert.ok(source.ageMs === null || source.ageMs >= 0);
+      assert.equal(source.observedMs, source.ageMs == null ? null : time % hybrid.durationMs - source.ageMs);
+      assert.equal(source.capabilities.includes('tempo'), source.bpm != null);
+      assert.equal(source.capabilities.includes('phase'), source.phase != null);
+      if (!source.fresh) assert.deepEqual(source.capabilities, []);
     }
     for (const deck of s.decks) {
       const source = s.sources[deck.number - 1];

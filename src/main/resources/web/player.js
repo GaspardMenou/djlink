@@ -158,11 +158,6 @@ class SessionPlayer {
     setup.onchange = demo;
     demo();
     setInterval(() => { if (!this.paused && !document.hidden) draw(); }, 100);
-    const animate = () => {
-      requestAnimationFrame(animate);
-      if (!this.paused && !document.hidden && this.session.hybrid) this.drawPhases(this.session.sourcesAt(this.time()));
-    };
-    requestAnimationFrame(animate);
   }
 }
 if (typeof module !== 'undefined') module.exports = RecordedSession;

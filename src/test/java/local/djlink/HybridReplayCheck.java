@@ -2,7 +2,6 @@ package local.djlink;
 
 import java.net.InetAddress;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -15,11 +14,11 @@ final class HybridReplayCheck {
 
     static void run(Path root, List<HybridFixture.Row> rows) throws Exception {
         var time = new AtomicLong();
-        DjLink app = RegressionCheck.app(root, time);
-        var address = InetAddress.getLoopbackAddress();
-        app.selectNetwork(PlayerNetwork.replay(address.getHostAddress(), 4));
         var live = new SimulatedMidi.Clock();
         var mixer = new SimulatedMidi.Mixer();
+        var app = new DjLink(root, ref -> null, time::get, live::snapshot, mixer::snapshot);
+        var address = InetAddress.getLoopbackAddress();
+        app.selectNetwork(PlayerNetwork.replay(address.getHostAddress(), 4));
         String selected = null;
         String firstSession = null;
         int next = 0;
@@ -46,12 +45,9 @@ final class HybridReplayCheck {
                 }
                 time.set(ms * MS);
                 var state = app.state();
-                List<SourceState> sources = new ArrayList<>();
-                for (Object player : (List<?>)state.get("sources")) sources.add((SourceState)player);
-                var clock = live.snapshot(time.get());
-                var xone = mixer.snapshot(time.get());
-                sources.add(clock);
-                sources.add(xone);
+                var sources = ((List<?>)state.get("sources")).stream().map(SourceState.class::cast).toList();
+                var clock = sources.get(2);
+                var xone = sources.get(3);
                 assert sources.size() == 4 && sources.stream().map(SourceState::id).distinct().count() == 4;
                 assert state.get("referenceId").equals("cdj:1") && state.get("outputBpm").equals(150.0);
                 assert !app.settings.osc && app.midiReceiver == null && !app.clockRunning;

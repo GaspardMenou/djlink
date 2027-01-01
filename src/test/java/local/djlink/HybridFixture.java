@@ -102,7 +102,7 @@ final class HybridFixture {
         System.out.println("OK — synthetic MIDI timing and CDJ-only replay of hybrid fixture.");
     }
 
-    // Observations, not acceptance criteria. Never open a hardware MIDI port.
+    // Keep the lot 0 probes visible as a quick check. Never open a hardware MIDI port.
     public static void main(String[] args) throws Exception {
         if (!HybridFixture.class.desiredAssertionStatus()) throw new IllegalStateException("Use java -ea");
         Path file = Path.of("target/hybrid.jsonl");
@@ -118,10 +118,12 @@ final class HybridFixture {
             var beat = beat(1, 120, 0, 1, now.get());
             app.acceptBeat(beat);
             app.acceptBeat(beat);
+            assert app.sentBeat == 1;
             System.out.println("Tap count for one beat delivered twice: " + app.sentBeat);
             app.acceptStatus(status(1, 88, 126, false, 1, 7, 1, now.addAndGet(100 * MS)));
             assert app.outputTempo(now.get()) == 0;
             app.acceptStatus(status(88, 126, now.addAndGet(100 * MS)));
+            assert app.outputTempo(now.get()) == 126;
             System.out.println("Resume at 126 BPM, last beat 120 BPM (200 ms old): " + app.outputTempo(now.get()));
             System.out.println("After beat expiry: " + app.outputTempo(now.addAndGet(1800 * MS)));
         } finally { close(app); }

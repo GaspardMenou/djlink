@@ -1,8 +1,24 @@
-# Régie hybride · lot 0 du 1er janvier 2027
+# Régie hybride · lots 0 et 1 du 1er janvier 2027
 
-**Proposition à valider** — Garder le moteur Java. Ajouter d’abord une machine MIDI simulée à côté des CDJ, avec une seule référence lumière choisie par le régisseur. Le test doit démontrer qu’une source peut s’arrêter ou revenir sans prendre la main sur les autres. Le Raspberry Pi restera facultatif.
+Le lot 1 conserve le moteur Java et ajoute un modèle de sources et une simulation hybride hors ligne. Les messages MIDI et Xone proviennent de données synthétiques. Le choix de référence hybride reste une prévisualisation sans sortie. L’entrée matérielle et le Raspberry Pi relèvent du lot 2.
 
-## Point de départ vérifié
+## Contrat des sources
+
+Dans le moteur en direct, `GET /api/state` conserve les champs historiques et ajoute deux champs en lecture seule. `sources` contient les lecteurs observés dans l’ordre des numéros. `referenceId` désigne la source du deck choisi, ou vaut `null` si la sélection ne correspond à aucune source. Seuls `outputBpm` et les indicateurs de sortie existants renseignent sur la disponibilité du tempo de sortie et sur son émission.
+
+| Champ | Interprétation |
+| --- | --- |
+| `id`, `sessionId` | Identifiant comme `cdj:3` ou `xdj-az:1` et session opaque. Comparer les deux. Une nouvelle platine au même numéro ou un redémarrage change la session. Une clé USB distante remplacée peut modifier la génération des waves sans changer la session de la platine qui joue. |
+| `kind`, `label`, `origin` | Famille, libellé et provenance. En direct, seuls les appareils PRO DJ LINK sont pris en charge. La simulation ajoute `midi` et `mixer`. |
+| `fresh`, `ageMs`, `observedMs`, `sequence` | Pour un lecteur, le statut expire à 2 s. Les temps sont locaux et monotones. L’âge reste inconnu avant le premier statut. Le compteur local suit les statuts et beats observés, indépendamment des lectures HTTP. Il ne prouve aucune perte réseau. |
+| `capabilities`, `bpm`, `phase`, `transport` | Données disponibles, tempo et fraction écoulée du temps musical entre 0 inclus et 1 exclu. La phase du lecteur disparaît après un temps sans nouveau beat. Les états de lecture sont `playing`, `stopped` et `unknown`. Une clock seule ne prouve aucune lecture. |
+| `position`, `unit`, `controls` | Position en `ms` lorsqu’elle est disponible. Les commandes du Xone simulé vont de 0 à 127. Une valeur inconnue vaut `null`. La position d’un fader ne mesure aucun niveau sonore. |
+
+Lorsqu’un ancien master revient sur un réseau resté actif, son premier drapeau master ne suffit plus à évincer un titulaire valide. Une cession explicite, le retrait du titulaire ou une nouvelle transition de statut autorisent toujours la bascule. [Test de retour et de remplacement](../src/test/java/local/djlink/SourceStateCheck.java)
+
+Les cases vides et les numéros en conflit restent visibles dans `decks` sans créer de source fictive. Le rejeu v1 garde son format initial. Il n’exporte ni les sessions de sources ni la sélection de prévisualisation.
+
+## Point de départ vérifié au lot 0
 
 Le code audité est [main à 9734d19](https://github.com/GaspardMenou/djlink/commit/9734d196af950b2d6d041cc797b1d6e3e0cb90fd). Les archives de CI portent encore le nom bêta 4. La [préversion publique](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.4) date de `29d7412` et précède le support CDJ.
 
@@ -55,16 +71,21 @@ java -cp target/djlink-1.1.0.jar local.djlink.ReplayExport target/hybrid.jsonl t
 
 [HybridFixture](../src/test/java/local/djlink/HybridFixture.java) produit huit secondes de données synthétiques. Chaque ligne contient un temps relatif en nanosecondes, une source et un événement. Les octets de `packet` et `midi` sont en hexadécimal. `select` simule une décision de l’opérateur et `disconnect` une perte explicite. Ces marqueurs doivent rester internes aux tests. Aucun fichier importé ne doit pouvoir armer une sortie.
 
-**Vérifié aujourd’hui.** Le test contrôle les périodes MIDI, la chronologie des commandes et l’intervalle de silence. Le rejeu v1 ignore les événements autres que `packet`. Il accepte les 84 paquets des deux platines, conserve le deck 1 à 150 BPM sur 81 états et garde les sorties désactivées. Aucune entrée MIDI physique ou virtuelle n’est ouverte. Le fichier `hybrid-cdj.json` permet d’examiner la partie CDJ dans le simulateur.
+**Vérifié au lot 1.** [HybridReplayCheck](../src/test/java/local/djlink/HybridReplayCheck.java) rejoue les quatre sources sur une horloge commune par pas de 50 ms. Les statuts et beats passent par le décodeur du moteur. Deux entrées virtuelles traitent les octets MIDI dans les tests. Les assertions portent sur le tempo indépendant, les transitions, la distinction entre zéro et inconnu, la sélection, la perte et le retour. Le master CDJ reste inchangé pendant que la référence simulée passe sur la machine. Les compteurs de sortie doivent rester à zéro.
 
-**Anomalies observées sur récepteur simulé.** La commande `HybridFixture` affiche aussi deux mesures séparées. Elles restent informatives pour que les correctifs futurs ne soient pas considérés comme des régressions.
+**Compatibilité des captures.** Le rejeu v1 ignore les événements autres que `packet`. Il accepte les 84 paquets des deux platines, conserve le deck 1 à 150 BPM sur 81 états et garde les sorties désactivées. Aucune entrée MIDI physique ou virtuelle n’est ouverte. Le fichier `hybrid-cdj.json` permet d’examiner la partie CDJ dans le simulateur.
 
-1. Un même objet beat présenté deux fois à `acceptBeat` produit deux taps. Vérifier la déduplication par source et génération, y compris côté OSC, sans perdre deux temps légitimes de même phase dans une boucle.
-2. Après un beat à 120 BPM puis une pause à 100 ms et une reprise à 126 à 200 ms, le tempo de sortie calculé vaut encore 120. Il passe à 126 quand le beat atteint deux secondes. Invalider l’ancienne phase à la pause et tester séparément la réception d’un beat retardé. Ce cas synthétique ne démontre pas la cause des écarts constatés sur l’AZ.
+**Correctifs vérifiés hors ligne.** Les [tests de beats](../src/test/java/local/djlink/BeatCheck.java) utilisent un récepteur MIDI factice et un socket OSC sur loopback.
 
-### Critères pour le prochain moteur
+1. Un beat injecté deux fois ne produit qu’un tap et un envoi OSC. Pour chaque deck, les horodatages identiques ou antérieurs sont rejetés. Une répétition de même phase, BPM et pitch est filtrée sous le plus petit de deux seuils, 50 ms et un quart de temps. La capture conserve les paquets bruts. Ce filtre reste une heuristique à qualifier sur les boucles très courtes.
+2. Après un beat à 120 BPM puis une pause à 100 ms et une reprise à 126 à 200 ms, le tempo passe immédiatement à 126. La phase attend un nouveau beat. Les métadonnées et waves du morceau sont conservées.
+3. Sur les 2 802 états des trois sessions privées, la sélection, la connexion, les positions et les compteurs de réception restent identiques au lot 0. La remise à zéro modifie des champs de beat et leurs diagnostics. Sur 17 états en reprise, le tempo de sortie calculé change de moins de 0,001 BPM. Aucune mesure de latence physique.
 
-| Instant de la trace | Attendu à implémenter |
+### Scénario de validation du lot 1
+
+La [démo autonome](../README.md#affichage-de-la-régie) espace les événements de la trace par un facteur cinq pour laisser le temps de choisir une référence. Les tempos musicaux sont inchangés. Le régisseur sélectionne la référence lui-même, même quand la démonstration reboucle. Le scénario automatisé de huit secondes suit les marqueurs ci-dessous.
+
+| Instant de la trace | Résultat attendu dans la trace |
 | --- | --- |
 | 0 à 1,25 s | Deux CDJ à 150, référence 1. Clock seule à 148, transport inconnu. Voie 1 du Xone inconnue puis zéro à 0,5 s. |
 | 1,25 à 2,5 s | Start reçu, fader ouvert puis crossfader à 64. Aucun niveau audio déduit. À 2,1 s, choix explicite de la machine, une seule horloge lumière. |
@@ -72,9 +93,9 @@ java -cp target/djlink-1.1.0.jar local.djlink.ReplayExport target/hybrid.jsonl t
 | 4,5 à 7 s | Perte de la machine puis du Xone à 5. Sortie de la référence perdue suspendue. Les CDJ restent visibles, le mixeur redevient inconnu. |
 | 7 à 8 s | Retour à 148 sans transport ni rattrapage. Revenir volontairement au CDJ 1 à 7,8 s. Aucun réarmement de timecode. |
 
-## Lots proposés et critères de passage
+## Suite proposée et critères de passage
 
-1. **Socle et simulation.** Corriger les deux cas ci-dessus avec des assertions. Ajouter à côté de `decks` une liste de sources identifiées par session, provenance et identifiant. Décrire capacités, séquence, âge local, tempo, phase, transport à trois états et position avec unité. Distinguer une source de son média. Rejouer le tableau complet, tester le retour d’un ancien master et préserver les cas AZ/CDJ seuls. Décider si une bascule volontaire doit relancer la clock ou la maintenir avant d’activer des sorties hybrides.
+1. **Socle et simulation réalisés hors ligne.** La sélection hybride reste isolée du routage physique. Avant tout envoi hybride, décider si une bascule volontaire doit relancer la clock ou la maintenir.
 2. **Entrée MIDI, puis passerelle facultative.** Commencer par une entrée locale seule. Confirmer l’identité du port après débranchement, interdire les retours vers l’artiste et associer manuellement les voies. Sur Pi, tester d’abord le JAR natif. Prévoir une liaison authentifiée hors du serveur web public, des messages bornés, un état complet au retour, une séquence par session et une expiration locale. Refuser les doublons, les anciens états et une passerelle non autorisée. Mesurer l’écart d’horloge entre hôtes avant toute reconstruction de phase.
 3. **Link après examen des licences.** Rejoindre une session isolée sans modifier tempo ni transport. Tester perte de pair et tempo seul. Une session partagée représente une seule source collective.
 4. **Régie simultanée.** Afficher heure réelle, durée du set, sources, écart de BPM, qualité de phase et référence verrouillable. Projeter les temps, puis les mesures et phrases de 4, 8 ou 16 mesures uniquement avec métrique et origine établies. Distinguer attente confirmée, estimation et inconnu. Retirer toute attente annulée ou périmée. Repasser les 17 tailles avec CDJ, machine et mixeur.

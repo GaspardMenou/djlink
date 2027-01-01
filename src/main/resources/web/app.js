@@ -429,6 +429,8 @@ function animateWaves(now) {
   requestAnimationFrame(animateWaves);
   if (now - lastFrame < 15) return;
   lastFrame = now;
+  if (player?.session.hybrid && !player.paused && !document.hidden)
+    player.drawPhases(player.session.sourcesAt(player.time()));
   if (state && !document.hidden) for (const d of state.decks) {
     if ($(`title-${d.number}`).closest('.deck').hidden) continue;
     const wave = waves.get(d.number);

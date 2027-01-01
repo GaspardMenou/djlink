@@ -82,6 +82,17 @@ final class SourceStateCheck {
                 : "A returning master flag must not displace a healthy incumbent";
             app.acceptStatus(playing(other, 3, 150, false, now.addAndGet(50_000_000L)));
             assert state(app).get("referenceId").getAsString().equals("xdj-az:1");
+
+            app.selectNetwork(LOCAL);
+            app.acceptStatus(status(88, 120, now.get()));
+            app.acceptBeat(beat(1, 120, 0, 1, now.get()));
+            app.acceptStatus(status(1, 88, 126, false, 1, 7, 1, now.addAndGet(100_000_000L)));
+            var stopped = source(app, "xdj-az:1");
+            assert stopped.get("phase").isJsonNull() && stopped.get("transport").getAsString().equals("stopped");
+            app.acceptStatus(status(88, 126, now.addAndGet(100_000_000L)));
+            var resumed = source(app, "xdj-az:1");
+            assert resumed.get("phase").isJsonNull() : "Old phase after pause";
+            assert resumed.get("bpm").getAsDouble() == 126;
         } finally { close(app); }
     }
 }

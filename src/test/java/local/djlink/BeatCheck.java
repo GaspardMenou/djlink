@@ -125,6 +125,7 @@ final class BeatCheck {
             assert Arrays.equals(receiveOsc(osc), DjLink.oscMessage("/djlink/beat", 1));
             assertNoOsc(osc);
             assert app.beatTimes.get(1).equals(t0) : "Duplicates/out-of-order must not move the beat anchor";
+            assert app.received.get() == 6 : "Count the status and all five received beats";
             assert capturedBeatCount(app) == 5 : "Raw capture must retain every beat packet";
             Map<String, Object> stats = app.diagnostics.get(1).snapshot(now.get());
             assert stats.get("beatCount").equals(5L) : "Raw diagnostic beat count must not be degraded";

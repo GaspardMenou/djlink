@@ -66,21 +66,30 @@ class DjSimulation {
   sourcesAt(ms) {
     if (!this.hybrid) return [];
     const t = this.wrapTime(ms);
-    const source = (id, kind, label, capabilities, values) => ({
-      id, kind, label, sessionId: `${this.sourceGeneration}:${id}:1`, origin: 'simulation', capabilities,
-      fresh: true, ageMs: null, sequence: 0, bpm: null, phase: null, transport: 'unknown',
-      position: null, unit: null, controls: null, ...values
-    });
+    const source = (id, kind, label, values) => {
+      const capabilities = [];
+      if (values.bpm != null) capabilities.push('tempo');
+      if (values.phase != null) capabilities.push('phase');
+      if (values.transport && values.transport !== 'unknown') capabilities.push('transport');
+      if (values.position != null) capabilities.push('position');
+      if (values.controls && values.fresh) capabilities.push('controls');
+      return {
+        id, kind, label, sessionId: `${this.sourceGeneration}:${id}:1`, origin: 'simulation', capabilities,
+        observedMs: values.ageMs == null ? null : Math.floor(t) - values.ageMs,
+        fresh: true, ageMs: null, sequence: 0, bpm: null, phase: null, transport: 'unknown',
+        position: null, unit: null, controls: null, ...values
+      };
+    };
     const cdjs = [1, 2].map(number => {
       const position = this.hybridPosition(number, t);
-      return source(`cdj:${number}`, 'cdj', `CDJ ${number}`, ['tempo', 'phase', 'transport', 'position'], {
+      return source(`cdj:${number}`, 'cdj', `CDJ ${number}`, {
         ageMs: Math.floor(t % 200), sequence: Math.floor(t / 200) + 1, bpm: this.bpm,
         phase: position * this.bpm / 60000 % 1, transport: 'playing', position, unit: 'ms'
       });
     });
     return [...cdjs,
-      source('midi:live', 'midi', 'Machine live', ['tempo', 'phase', 'transport'], this.liveAt(t)),
-      source('xone', 'mixer', 'Xone:96', ['controls'], this.mixerAt(t))];
+      source('midi:live', 'midi', 'Machine live', this.liveAt(t)),
+      source('xone', 'mixer', 'Xone:96', this.mixerAt(t))];
   }
 
   hybridPosition(number, t) { return (number === 1 ? 56000 : 32000) + t; }

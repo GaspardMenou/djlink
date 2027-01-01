@@ -21,7 +21,7 @@ Les fichiers `.sha256` servent à vérifier les téléchargements. Sur Mac, la s
 
 ## Premier démarrage
 
-1. **Sans lecteur**, ouvre **Simulateur**. La version compilée depuis les sources propose un XDJ-AZ à quatre decks ou une régie de deux ou six CDJ. Utilise **Retour au direct** pour quitter la simulation.
+1. **Sans lecteur**, ouvre **Simulateur**. La version compilée depuis les sources propose un XDJ-AZ à quatre decks, une régie de deux ou six CDJ ou une simulation hybride avec machine MIDI et Xone. Utilise **Retour au direct** pour quitter la simulation.
 2. **Avec les lecteurs**, branche les platines et l’ordinateur sur le même réseau Ethernet de confiance. Ouvre DJ Link, charge un morceau analysé et vérifie le panneau **Réseau**.
 3. **Depuis un autre écran**, ouvre `http://ADRESSE_DU_SERVEUR:8080/` sur le même réseau. Le monitoring est accessible sans authentification. Réserve ce réseau à la régie.
 4. **Pour envoyer le tempo**, choisis une destination dans [Régie lumière](#lumière) sur le poste serveur. Les sorties sont coupées au lancement. Vérifie le résultat côté réception avant le spectacle.
@@ -40,6 +40,8 @@ L’API `/api/state` conserve les quatre premières entrées et s’étend jusqu
 
 [Branchements AlphaTheta du CDJ-3000X](https://downloads.support.alphatheta.com/manuals/dj-players/CDJ-3000X/CDJ-3000X_DRI1956B_manual.pdf#page=32) · [Historique du CDJ-3000](https://downloads.support.alphatheta.com/firmwares/dj-players/CDJ-3000/CDJ-3000-Firmware-Change-History-Ver322-en.pdf) · [Position précise dans Beat Link](https://deepsymmetry.org/beatlink/apidocs/org.deepsymmetry.beatlink/org/deepsymmetry/beatlink/PrecisePosition.html)
 
+La version compilée depuis ces sources ajoute à `/api/state` les champs `sources` et `referenceId`. Chaque appareil annoncé ou deck AZ observé dispose d’une identité de session, d’un âge et d’un état de lecture. Une source peut être présente sans tempo ni position connus. [Contrat et vérifications](docs/regie-hybride.md#contrat-des-sources)
+
 ## Affichage de la régie
 
 **Grille** place les decks sur deux colonnes à partir de 940 px de largeur. **Bandes** permet de comparer les morceaux sur toute la largeur. L’interface garde le choix en mémoire et adapte la hauteur des waves à la fenêtre et aux decks affichés. Une fenêtre plus étroite passe sur une colonne. Les boutons numérotés masquent ou réaffichent chaque deck. Les decks vides sont réduits au démarrage.
@@ -48,13 +50,16 @@ Le voyant rouge **ON AIR** suit le routage signalé par le lecteur. **OFF AIR** 
 
 **Couleurs** permet de conserver la wave d’origine, de teinter chaque deck ou de choisir une palette. **Personnalisé** règle les couleurs des pics faibles, moyens et forts dans la vue détaillée et la vue d’ensemble. Le réglage est local au navigateur. Le zoom commun va de **0,5 à 32 secondes** avec le curseur, les boutons +/− ou Ctrl + molette.
 
-**Simulateur** propose trois configurations avec des morceaux fictifs. Le master passe au deck suivant toutes les 30 secondes. Utilise **Pause** ou le curseur pour examiner une transition.
+**Simulateur** propose quatre configurations avec des morceaux fictifs. Dans les trois premières, le master passe au deck suivant toutes les 30 secondes. Utilise **Pause** ou le curseur pour examiner une transition.
 
 | Configuration | Durée | À observer |
 | --- | --- | --- |
 | XDJ-AZ · 4 decks | 2 min | Boucle du deck 3 à 1 min 05 |
 | 2 CDJ · 3000 et 3000X | 1 min | Passage du master au CDJ-3000X à 30 s |
 | 6 CDJ · 3000 et 3000X | 3 min | Decks 5 et 6 au master à 2 min puis 2 min 30 |
+| Hybride · 2 CDJ, live, Xone:96 | 40 s | Deux CDJ à 150 BPM et une machine qui passe de 148 à 132 BPM |
+
+Dans **Hybride**, clique sur **Choisir** sous **Machine live**. Le CDJ 1 reste master des platines. La référence lumière simulée attend le Start à 6,25 s, suit le changement de tempo à 12,5 s, se suspend à 17,5 s et reprend à 20 s. À 22,5 s, le signal disparaît. À 35 s, la clock revient seule et la référence reste suspendue. Choisis l’un des CDJ pour reprendre immédiatement sur sa pulsation. Les curseurs du Xone représentent des positions de commande fictives.
 
 Changer de configuration relance la démo. Cette page ne commande aucune sortie et ne coupe pas celles du moteur en direct. **Retour au direct** rouvre la régie. Pour obtenir une page autonome utilisable sans serveur, exécute `python3 scripts/build-demo.py` puis ouvre `target/DJ-Link-Simulateur.html`.
 
@@ -165,7 +170,7 @@ Les logs sont exclus du dépôt et ne sont pas téléchargeables sur le réseau.
 
 Avant de diffuser une nouvelle archive Windows, suivre la [fiche d’essai en régie](docs/recette-regie.md) avec les modèles concernés et le PC cible.
 
-`GET /api/state`, `/api/bpm`, `/api/waveform/1` à `/4`, `/api/midi`. `POST /api/settings` accepte du JSON depuis le loopback avec Host/Origin localhost:8080 ou 127.0.0.1:8080. Les paramètres sont validés et ne sont pas conservés entre deux démarrages. Les réponses de statut et de wave incluent `sourceGeneration`, un identifiant opaque renouvelé au changement de lecteur et au redémarrage du moteur ; les références de morceau incluent aussi `trackType`. `captureDroppedPackets`, le chemin des logs et les détails de capture sont réservés au loopback.
+`GET /api/state`, `/api/bpm`, `/api/waveform/1` à `/6`, `/api/midi`. `POST /api/settings` accepte du JSON depuis le loopback avec Host/Origin localhost:8080 ou 127.0.0.1:8080. Les paramètres sont validés et ne sont pas conservés entre deux démarrages. Les réponses de statut et de wave incluent `sourceGeneration`, un identifiant opaque renouvelé au changement de lecteur et au redémarrage du moteur ; les références de morceau incluent aussi `trackType`. `captureDroppedPackets`, le chemin des logs et les détails de capture sont réservés au loopback.
 
 ```sh
 ./check.sh
