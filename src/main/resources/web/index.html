@@ -3,17 +3,19 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1014"><title>DJ Link — régie live</title>
-  <link rel="stylesheet" href="/style.css?v=10"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=2" defer></script><script src="/player.js?v=2" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script><script src="/app.js?v=9" defer></script>
+  <link rel="stylesheet" href="/style.css?v=11"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=3" defer></script><script src="/player.js?v=3" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script>
+  <script src="/rhythm.js" defer></script><script src="/regie.js" defer></script><script src="/app.js?v=10" defer></script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="DJ Link, accueil"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>DJ Link</span></a>
     <div class="connection"><span class="led" id="led"></span><span id="connection">Recherche de lecteurs</span></div>
     <div class="header-actions"><time id="time">--:--:--</time>
+      <button id="regie-open" class="quiet" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Régie</button>
       <a class="quiet" id="mode" href="?simulation=1">Simulateur</a>
       <button id="inputs-open" class="quiet" type="button" aria-haspopup="dialog" hidden>Entrées</button>
       <button id="network-open" class="quiet" type="button">Réseau</button>
-      <button id="routing-open" class="quiet routing-button" type="button"><span>Régie lumière</span><small id="live-output">Sorties coupées</small></button>
+      <button id="routing-open" class="quiet routing-button" type="button"><span>Sorties lumière</span><small id="live-output">Sorties coupées</small></button>
       <button id="fullscreen" class="quiet" type="button" aria-label="Plein écran" title="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
     </div>
   </header>
@@ -126,7 +128,8 @@
         <div class="section-head"><h2>Vers la lumière</h2><span class="port-indicator" id="output-indicator">Sorties coupées</span></div>
         <div class="tempo-display"><span>Tempo envoyé</span><div><strong id="master-bpm">—</strong><span>BPM</span></div><p id="master-label">En attente du tempo master</p><div class="beat-strip" id="master-beats" aria-label="Temps dans la mesure"><i></i><i></i><i></i><i></i></div></div>
         <form id="output-form">
-          <label for="deck-select">Source du tempo</label>
+          <label for="deck-select" id="deck-select-label">Source du tempo</label>
+          <p class="hint" id="deck-override" hidden>La Régie impose la référence lumière. Reviens au réglage deck dans la Régie pour modifier ce choix.</p>
           <select id="deck-select"><option value="0">Auto · deck master</option><option value="1">Deck 1</option><option value="2">Deck 2</option><option value="3">Deck 3</option><option value="4">Deck 4</option><option value="5">Deck 5</option><option value="6">Deck 6</option></select>
           <div class="route-heading"><h3>MIDI</h3><button type="button" id="refresh-midi" class="text-button">Actualiser les ports</button></div>
           <label for="midi-port">Destination MIDI</label><select id="midi-port"><option value="-1">Désactivé</option></select>
@@ -144,6 +147,64 @@
     </div>
     <section class="help"><details><summary>Brancher la régie lumière</summary><div class="help-grid"><div><h3>Daslight 5</h3><p>Sur Mac, active un bus dans Configuration audio et MIDI → Studio MIDI → Pilote IAC. Sélectionne ce bus ici, puis active son entrée et « MIDI Clock » dans Daslight. Choisis « MIDI Clock Sync » comme source BPM. Entre deux machines, utilise une session MIDI réseau.</p></div><div><h3>grandMA2</h3><p>Envoie une note par beat vers une entrée MIDI de la régie. Dans Setup → Remote Input Setup → MIDI Remotes, ajoute le canal et la note choisis, type CMD, commande <code>Learn SpecialMaster 3.1</code>. Active les MIDI Remotes. Cette sortie règle le Speed Master 1 par tap tempo.</p></div><div><h3>OSC & réseau</h3><p>Les messages sont <code>/djlink/bpm</code> (float), <code>/djlink/beat</code> (1–4), <code>/djlink/deck</code> et <code>/djlink/playing</code> (entiers). Ils nécessitent un mapping dans le logiciel destinataire. Ouvre l’adresse du Mac sur le port 8080 pour voir le mix depuis une tablette sur le même réseau.</p></div></div></details></section>
   </main>
+  <dialog id="regie-dialog" aria-labelledby="regie-title">
+    <div class="regie-head">
+      <div><h2 id="regie-title">Régie</h2><span id="regie-mode"></span></div>
+      <div class="regie-clock"><span>Heure locale</span><time id="regie-time"></time></div>
+      <div class="regie-clock"><span>Durée du set</span><span id="regie-duration" role="timer">00:00:00</span></div>
+      <div class="regie-actions">
+        <button type="button" class="quiet" id="regie-start">Démarrer</button>
+        <button type="button" class="quiet" id="regie-reset" aria-label="Remettre la durée du set à zéro" title="Remettre à zéro" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></svg></button>
+      </div>
+      <form method="dialog"><button class="quiet" id="regie-close" aria-label="Fermer la régie" autofocus>Fermer ×</button></form>
+    </div>
+    <div class="regie-body">
+      <section class="regie-reference" aria-label="Référence lumière">
+        <div class="regie-current">
+          <div class="regie-line"><span>Référence lumière</span><span id="regie-status" role="status"></span></div>
+          <strong id="regie-name"></strong>
+          <div class="regie-line"><div><b id="regie-bpm">—</b> BPM</div><span id="regie-position"></span></div>
+          <div class="regie-actions">
+            <button type="button" class="quiet" id="regie-lock">Verrouiller</button>
+            <button type="button" class="quiet" id="regie-deck">Retour au réglage deck</button>
+            <span id="regie-follow"></span>
+          </div>
+        </div>
+        <div class="regie-forecast">
+          <div class="regie-line"><h3>Prochaines pulsations <span>· estimation</span></h3>
+            <label>Phrase <select id="regie-bars"><option value="4">4 mesures</option><option value="8" selected>8 mesures</option><option value="16">16 mesures</option></select></label>
+          </div>
+          <div id="regie-pulses"><span></span><span></span><span></span><span></span></div>
+          <div class="regie-line regie-grid"><span id="regie-meter"></span><span>Mesure dans <b id="regie-bar">—</b></span><span>Phrase dans <b id="regie-phrase">—</b></span></div>
+        </div>
+      </section>
+      <div class="regie-line regie-summary"><span id="regie-outputs"></span><span id="regie-bridge"></span><span id="regie-loss" role="status"></span></div>
+      <p id="regie-message" role="status"></p>
+      <div class="regie-line regie-caption"><h3>Horloges</h3><span>Écarts par rapport à la référence · phase en fraction de temps</span></div>
+      <div id="regie-sources"></div>
+      <p id="regie-empty">En attente d’une horloge CDJ, XDJ-AZ, MIDI ou Link.</p>
+      <div id="regie-mixers"></div>
+    </div>
+    <template id="regie-source-template">
+      <article class="regie-source">
+        <div class="regie-line"><h3></h3><span class="regie-origin"></span></div>
+        <div class="regie-track"></div>
+        <div class="regie-line"><span class="regie-signal"></span><span class="regie-age"></span></div>
+        <div class="regie-line"><div><b class="regie-tempo"></b> BPM</div><span class="regie-transport"></span></div>
+        <div class="source-phase"><i></i></div>
+        <div class="regie-line"><span>Δ BPM <b class="regie-delta-bpm"></b></span><span>Δ phase <b class="regie-delta-phase"></b></span></div>
+        <div class="regie-line"><span>Confiance</span><span class="regie-quality"></span></div>
+        <div class="regie-pattern"></div><div class="regie-pending"></div>
+        <button type="button" class="quiet regie-select">Choisir</button>
+      </article>
+    </template>
+    <dialog id="regie-confirm-dialog" aria-labelledby="regie-question" aria-describedby="regie-warning regie-confirm-outputs">
+      <h3 id="regie-question"></h3>
+      <p id="regie-warning">Un changement de référence peut provoquer un saut de phase sur les sorties actives.</p>
+      <p id="regie-confirm-outputs"></p>
+      <div class="regie-actions"><button type="button" class="quiet" id="regie-cancel" autofocus>Annuler</button><button type="button" class="primary" id="regie-confirm">Confirmer</button></div>
+    </dialog>
+  </dialog>
   <dialog id="inputs-dialog" aria-labelledby="inputs-title"><form method="dialog" class="dialog-close"><button class="quiet" aria-label="Fermer les entrées">Fermer ×</button></form>
     <h2 id="inputs-title">Entrées MIDI</h2><p>Observation seule, sur ce PC. Désactive le port avant tout échange USB. Si le pilote garde l’ancien appareil, redémarre le moteur avant de confirmer.</p>
     <form id="inputs-form">

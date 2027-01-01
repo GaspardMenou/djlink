@@ -66,6 +66,7 @@ function selectMidi(value, identity) {
   option.selected = true;
 }
 async function ports() {
+  if (simulation) return;
   const request = ++portsRequest;
   try {
     const response = await fetch('/api/midi', {signal: AbortSignal.timeout(3000)}); if (!response.ok) throw new Error('Liste MIDI indisponible.');
@@ -131,8 +132,8 @@ function loopLabel(d) {
 // Xone channel associations live in this page only. They follow one device session, never a replacement.
 const channelMap = new Map();
 const signalText = source => source.portLost ? (source.origin === 'bridge' ? 'Port perdu · vérifier puis relancer la passerelle' : 'Port perdu') : source.fresh ? 'Reçu' : source.ageMs == null ? 'En attente' : 'Signal perdu';
-const ageText = ms => ms == null ? 'Âge inconnu' : ms < 1000 ? `Reçu il y a ${Math.round(ms)} ms`
-  : `Reçu il y a ${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+const ageText = (ms, prefix = 'Reçu il y a') => ms == null ? 'Âge inconnu' : ms < 1000 ? `${prefix} ${Math.round(ms)} ms`
+  : `${prefix} ${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 function liveInput(source, bridge) {
   const link = source.kind === 'link';
   const bridgeLost = source.origin === 'bridge' && (!bridge?.connected
@@ -148,6 +149,7 @@ function liveInput(source, bridge) {
   return {...source, lost:false, signal:`${source.peers} participant${source.peers > 1 ? 's' : ''}`};
 }
 function renderInputs(s) {
+  globalThis.Regie?.update(s);
   const local = !!s && s.captureRemaining != null;
   $('inputs-open').hidden = !local;
   if (!local && $('inputs-dialog').open) resetInputsDialog(true);
@@ -214,7 +216,7 @@ function renderMixerChannels(card, mixer, targets) {
     updateText(control.querySelector('b'), value == null ? 'Inconnu' : `${value} / 127`);
     const track = control.querySelector('.source-track');
     track.classList.toggle('unknown', value == null);
-    track.firstElementChild.style.left = `${(value ?? 0) / 127 * 100}%`;
+    track.firstElementChild.style.left = `clamp(2px, ${(value ?? 0) / 127 * 100}%, 100% - 2px)`;
     const select = control.querySelector('select');
     if (!select) continue;
     const key = JSON.stringify([mixer.id, select.dataset.channel]);
@@ -405,6 +407,7 @@ function render(s) {
     markBeat(`beats-${n}`, d.beat, d.playing !== false && d.beatAt != null);
   }
   if (simulation) {
+    globalThis.Regie?.update(s);
     $('connection').textContent = 'Simulation locale';
     $('live-output').textContent = 'Sans envoi';
     $('notice').hidden = true;
@@ -413,8 +416,18 @@ function render(s) {
     return;
   }
   const source = s.decks.find(d => d.number === s.selectedDeck);
+  const choice = s.lightReference;
+  const explicit = !!choice?.id;
+  const reference = explicit && s.sources?.find(x => x.id === choice.id && x.sessionId === choice.sessionId);
+  $('deck-select').disabled = explicit || s.captureRemaining == null;
+  $('deck-override').hidden = !explicit;
+  updateText($('deck-select-label'), explicit ? 'Réglage deck en attente' : 'Source du tempo');
+  if (explicit || previous?.lightReference?.id) $('deck-select').value = s.settings.deck;
+  $('apply').disabled = s.captureRemaining == null || applying;
   $('master-bpm').textContent = bpm(s.outputBpm);
-  $('master-label').textContent = !source ? (s.settings.deck ? `Deck ${s.settings.deck} · sortie en attente` : 'En attente du tempo master') : `Deck ${source.number}${s.settings.deck === 0 ? ' · master automatique' : ' · source manuelle'}${s.outputBpm == null ? ' · sortie en attente' : ''}`;
+  $('master-label').textContent = explicit
+    ? `${reference?.label || choice.id}${reference?.origin === 'bridge' ? ' · Pi' : ''} · référence ${choice.locked ? 'verrouillée' : 'manuelle'}${choice.active ? '' : ' · sortie en attente'}`
+    : !source ? (s.settings.deck ? `Deck ${s.settings.deck} · sortie en attente` : 'En attente du tempo master') : `Deck ${source.number}${s.settings.deck === 0 ? ' · master automatique' : ' · source manuelle'}${s.outputBpm == null ? ' · sortie en attente' : ''}`;
   markBeat('master-beats', source?.beat, s.outputBpm != null && source?.beatAt != null);
   const enabled = s.midiActive || s.settings.osc;
   $('output-indicator').textContent = s.outputError ? 'Erreur de sortie' : enabled ? s.outputBpm != null ? 'Sorties actives' : 'En attente' : 'Sorties coupées';
@@ -432,14 +445,26 @@ function render(s) {
     initialized = true; hint();
   }
 }
+// A GET started before a confirmed change must not restore the previous reference.
+let referenceVersion = 0, applying = false;
+function renderReference(snapshot) {
+  referenceVersion++;
+  render(snapshot);
+}
 async function poll() {
+  const version = referenceVersion;
   try {
     const response = await fetch('/api/state', {signal: AbortSignal.timeout(2000)});
     if (!response.ok) throw new Error('Serveur indisponible');
-    render(await response.json());
+    const snapshot = await response.json();
+    if (version === referenceVersion) render(snapshot);
   } catch {
+    if (version !== referenceVersion) return;
     transportOnline = false;
     renderInputs(null);
+    $('apply').disabled = $('deck-select').disabled = true;
+    $('deck-override').hidden = true;
+    updateText($('deck-select-label'), 'Source du tempo');
     $('capture-panel').hidden = true; $('loop-rows').innerHTML = '';
     $('led').classList.remove('online'); $('connection').textContent = 'Connexion perdue';
     $('notice').hidden = false; $('notice').textContent = 'Le serveur DJ Link ne répond plus. Relance l’application DJ Link.';
@@ -464,22 +489,23 @@ async function poll() {
 }
 $('output-form').addEventListener('submit', async event => {
   event.preventDefault();
-  if (simulation) return;
+  if (simulation || !transportOnline || state?.captureRemaining == null || applying) return;
   const midi = $('midi-port');
   if (!initialized || !midi.value || midi.selectedOptions[0]?.dataset.unavailable) {
     message(missingPort, true); return;
   }
-  $('apply').disabled = true;
+  applying = $('apply').disabled = true;
   try {
     const response = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
-      deck:Number($('deck-select').value), midi:Number(midi.value), midiPort:midi.selectedOptions[0]?.dataset.port || null, midiMode:$('midi-mode').value,
+      deck:state.lightReference?.id ? state.settings.deck : Number($('deck-select').value),
+      midi:Number(midi.value), midiPort:midi.selectedOptions[0]?.dataset.port || null, midiMode:$('midi-mode').value,
       channel:Number($('midi-channel').value), note:Number($('midi-note').value), osc:$('osc-enabled').checked,
       oscHost:$('osc-host').value.trim(), oscPort:Number($('osc-port').value)
     }), signal:AbortSignal.timeout(5000)});
     const data = await response.json(); if (!response.ok) throw new Error(data.error);
     message('Sorties appliquées.');
   } catch (e) { message(e.message, true); }
-  finally { $('apply').disabled = false; }
+  finally { applying = false; $('apply').disabled = !transportOnline || state?.captureRemaining == null; }
 });
 function updateZoom(delta = 0) {
   $('wave-zoom').value = Math.max(0, Math.min(6, Number($('wave-zoom').value) + delta));
