@@ -21,14 +21,16 @@ final class StageProtocol {
     record Frame(int version, String id, String link, long sequence, String boot, long sampledNanos,
                  List<Reading> sources) { }
     record Reading(String kind, String session, long sequence, boolean fresh, Long ageMs,
-                   Double bpm, Double phase, String transport, SourceState.Controls controls) {
+                   Double bpm, Double phase, String transport, SourceState.Controls controls, boolean portLost) {
         static Reading from(SourceState input) {
             return new Reading(input.kind(), input.sessionId(), input.sequence(), input.fresh(), input.ageMs(),
-                input.bpm(), input.phase(), input.transport(), input.controls());
+                input.bpm(), input.phase(), input.transport(), input.controls(), input.portLost());
         }
 
         void validate() throws IOException {
             require(kind != null && KINDS.contains(kind) && token(session) && sequence >= 0);
+            require(!portLost || !fresh);
+            require(fresh == (sequence > 0));
             require(ageMs == null ? !fresh : ageMs >= 0 && ageMs <= 31_536_000_000L);
             require(transport != null && Set.of("unknown", "playing", "stopped").contains(transport));
             require(bpm == null || DjLink.validTempo(bpm));
@@ -58,7 +60,7 @@ final class StageProtocol {
                 mixer ? "Xone:96" : "Machine live", link + ":" + session, "bridge",
                 features, valid, age == null ? null : now / MS - age, age, sequence,
                 valid ? bpm : null, phaseValid ? phase : null, valid ? transport : "unknown", null, null,
-                !mixer ? null : valid ? controls : new SourceState.Controls(null, null));
+                !mixer ? null : valid ? controls : new SourceState.Controls(null, null), portLost);
         }
     }
 

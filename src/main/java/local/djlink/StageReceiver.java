@@ -23,7 +23,8 @@ final class StageReceiver implements AutoCloseable {
         this.config = config;
         server = (SSLServerSocket)config.tls().getServerSocketFactory().createServerSocket();
         server.setNeedClientAuth(true);
-        server.bind(config.address(), 2);
+        try { server.bind(config.address(), 2); }
+        catch (IOException e) { server.close(); throw e; }
         worker = new Thread(this::accept, "stage-monitor");
         worker.setDaemon(true);
         worker.start();
@@ -72,6 +73,7 @@ final class StageReceiver implements AutoCloseable {
         var out = new DataOutputStream(socket.getOutputStream());
         String link = UUID.randomUUID().toString();
         Frame previous = null;
+        Set<String> sessions = new HashSet<>();
         for (long seq = 1; !server.isClosed(); seq++) {
             var poll = new Poll(VERSION, config.id(), link, seq, KINDS);
             long start = System.nanoTime();
@@ -80,6 +82,12 @@ final class StageReceiver implements AutoCloseable {
             long received = System.nanoTime();
             long rtt = received - start;
             validate(poll, previous, frame, rtt);
+            for (Reading r : frame.sources()) {
+                if (previous == null || previous.sources().stream().noneMatch(old -> old.kind().equals(r.kind())
+                        && old.session().equals(r.session()))) {
+                    require(sessions.add(r.kind() + ":" + r.session()) && sessions.size() <= 256);
+                }
+            }
             Sample last = latest;
             double jitter = previous == null ? 0 : last.jitter() + (Math.abs(rtt - last.rtt()) - last.jitter()) / 16;
             latest = new Sample(frame, received, rtt, jitter, last.interruptions(), "");
@@ -92,7 +100,7 @@ final class StageReceiver implements AutoCloseable {
     static void validate(Poll poll, Frame previous, Frame frame, long rtt) throws IOException {
         require(rtt >= 0 && rtt <= MAX_RTT && frame.version() == VERSION && poll.id().equals(frame.id())
             && poll.link().equals(frame.link()) && frame.sequence() == poll.sequence() && token(frame.boot()));
-        require(frame.sources() != null && frame.sources().size() <= KINDS.size());
+        require(frame.sources() != null && !frame.sources().isEmpty() && frame.sources().size() <= KINDS.size());
         if (previous != null) require(previous.boot().equals(frame.boot())
             && frame.sampledNanos() - previous.sampledNanos() > 0);
         Set<String> kinds = new HashSet<>();
@@ -100,9 +108,25 @@ final class StageReceiver implements AutoCloseable {
             require(r != null);
             r.validate();
             require(poll.kinds().contains(r.kind()) && kinds.add(r.kind()));
-            if (previous != null) for (Reading old : previous.sources()) {
-                if (r.kind().equals(old.kind()) && r.session().equals(old.session()))
-                    require(r.sequence() >= old.sequence());
+            if (previous == null) continue;
+            // The headless configuration cannot change within a connection. No partial snapshots.
+            require(previous.sources().size() == frame.sources().size());
+            Reading old = previous.sources().stream().filter(o -> o.kind().equals(r.kind())).findFirst()
+                .orElseThrow(() -> new IOException("Source inattendue"));
+            if (!old.session().equals(r.session())) continue;
+            require(r.sequence() >= old.sequence());
+            if (r.sequence() > old.sequence()) {
+                require(r.fresh());
+                if (old.ageMs() != null)
+                    require(r.ageMs() <= old.ageMs() + (frame.sampledNanos() - previous.sampledNanos()) / MS + 1);
+            } else {
+                require(r.portLost() == old.portLost() && r.fresh() == old.fresh()
+                    && r.transport().equals(old.transport()) && Objects.equals(r.controls(), old.controls())
+                    && (r.phase() == null || r.phase().equals(old.phase()))
+                    && (r.bpm() == null || r.bpm().equals(old.bpm())));
+                if (old.ageMs() == null) require(r.ageMs() == null);
+                else require(r.ageMs() != null && r.ageMs() >= old.ageMs()
+                    && r.ageMs() - old.ageMs() + 1 >= (frame.sampledNanos() - previous.sampledNanos()) / MS);
             }
         }
     }

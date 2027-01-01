@@ -12,6 +12,7 @@ abstract class MidiDecoder {
     private static final long MS = 1_000_000L;
 
     Long last, lastSeen;
+    boolean portLost;
     long sequence;
     String session = UUID.randomUUID().toString();
 
@@ -32,7 +33,7 @@ abstract class MidiDecoder {
                              Double bpm, Double phase, String transport, SourceState.Controls controls) {
         return new SourceState(id, kind, label, session, "direct", capabilities, last != null,
             lastSeen == null ? null : lastSeen / MS, lastSeen == null ? null : Math.max(0, now - lastSeen) / MS,
-            sequence, bpm, phase, transport, null, null, controls);
+            sequence, bpm, phase, transport, null, null, controls, portLost);
     }
 
     /** MIDI Clock, 24 pulses per quarter note. Ticks alone never imply playback or phase. */

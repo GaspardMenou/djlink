@@ -33,6 +33,9 @@ record StageConfig(String id, InetSocketAddress address, SSLContext tls, X509Cer
             identity.load(input, password);
             if (identity.size() != 1 || !identity.isKeyEntry(identity.aliases().nextElement()))
                 throw new IOException("Le fichier PKCS12 doit contenir une seule identité");
+            if (!(identity.getCertificate(identity.aliases().nextElement()) instanceof X509Certificate local))
+                throw new IOException("Certificat local absent");
+            local.checkValidity();
             keys.init(identity, password);
         } finally { Arrays.fill(password, '\0'); }
 

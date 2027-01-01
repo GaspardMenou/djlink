@@ -23,10 +23,7 @@ public final class StageBridge {
             if (config.clock().isEmpty() && config.xone().isEmpty())
                 throw new IOException("Sélectionne au moins une entrée MIDI");
             if (check) {
-                var ports = inputs.ports();
-                for (String id : List.of(config.clock(), config.xone()))
-                    if (!id.isEmpty() && ports.stream().noneMatch(p -> id.equals(p.id())))
-                        throw new IOException("Entrée MIDI absente");
+                inputs.checkSelection(config.clock(), config.xone());
                 System.out.println("Configuration lisible, entrées présentes. Aucun port ouvert.");
                 return;
             }

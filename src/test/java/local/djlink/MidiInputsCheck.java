@@ -99,6 +99,7 @@ final class MidiInputsCheck {
         mixer();
         identity();
         lifecycle();
+        routing();
         nonBlocking();
         System.out.println("OK — passive MIDI ports, identity, loss, clock decoding and Xone:96 controls.");
     }
@@ -335,6 +336,54 @@ final class MidiInputsCheck {
         inputs.configure("", "");
         assert inputs.snapshots(time.get()).isEmpty() && inputs.error().isEmpty() && !inputs.conflicts(output.info);
         inputs.close();
+    }
+
+    private static void routing() throws Exception {
+        var clock = new Device("Machine", "In", -1);
+        var output = new Device("Machine", "Out", 0);
+        var lights = new Device("Lights", "Out", 0);
+        var driver = new Ports(clock, output, lights);
+        try (var inputs = new MidiInputs(driver, System::nanoTime)) {
+            var app = new DjLink(inputs, java.nio.file.Path.of("."), ref -> null, System::nanoTime);
+            try {
+                var get = new RegressionCheck.Exchange("/api/inputs", "GET", "", "127.0.0.1");
+                app.http(get);
+                assert get.code == 200 && get.output.toString().contains("Machine") && !clock.open;
+                String id = inputs.ports().get(0).id();
+                String body = DjLink.JSON.toJson(java.util.Map.of("clock", id, "xone", ""));
+                app.midiDevice = output;
+                var denied = new RegressionCheck.Exchange("/api/inputs", "POST", body, "127.0.0.1");
+                app.http(denied);
+                assert denied.code == 400 && !clock.open;
+                app.midiDevice = null;
+                var post = new RegressionCheck.Exchange("/api/inputs", "POST", body, "127.0.0.1");
+                app.http(post);
+                assert post.code == 200 && inputs.clockId().equals(id) && clock.open;
+                var settings = new DjLink.Settings();
+                settings.midi = 1;
+                settings.midiPort = MidiInputs.id(output.info);
+                try { app.configure(settings); throw new AssertionError("MIDI feedback"); }
+                catch (IllegalArgumentException expected) { }
+                assert app.midiPorts().size() == 1;
+                settings.midi = 2;
+                settings.midiPort = MidiInputs.id(lights.info);
+                driver.devices.set(2, new Device("Artist", "Out", 0));
+                try { app.configure(settings); throw new AssertionError("Stale output index"); }
+                catch (IllegalArgumentException expected) { }
+                driver.devices.set(2, lights);
+                driver.devices.add(new Device("Lights", "Out", 0));
+                try { app.configure(settings); throw new AssertionError("Ambiguous output"); }
+                catch (IllegalArgumentException expected) { }
+                assert driver.devices.stream().noneMatch(d -> d.transmitters == 0 && d.open);
+                var replacement = new Device("Machine", "In", -1);
+                driver.devices.set(0, replacement);
+                inputs.refresh();
+                assert !clock.open && !replacement.open && inputs.snapshots(0).get(0).portLost();
+                driver.devices.add(clock);
+                try { inputs.checkSelection(id, ""); throw new AssertionError("Ambiguous input"); }
+                catch (IllegalArgumentException expected) { }
+            } finally { app.oscSocket.close(); }
+        }
     }
 
     private static void nonBlocking() throws Exception {

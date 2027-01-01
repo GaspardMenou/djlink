@@ -72,7 +72,8 @@ public final class DjLink {
     String midiError = "";
     volatile Settings settings = new Settings();
     final DatagramSocket oscSocket;
-    final MidiInputs midiInputs = new MidiInputs();
+    final MidiInputs midiInputs;
+    StageReceiver.Status stageError;
     StageReceiver stage;
     volatile MidiDevice midiDevice;
     Receiver midiReceiver;
@@ -82,6 +83,7 @@ public final class DjLink {
     static class Settings {
         int deck = 0;
         int midi = -1;
+        String midiPort;
         String midiMode = "clock";
         int channel = 1;
         int note = 60;
@@ -99,6 +101,12 @@ public final class DjLink {
 
     DjLink(Path logs, Function<DataReference, WaveformDetail> fetch, LongSupplier time,
            SourceState.Input... inputs) throws SocketException {
+        this(new MidiInputs(), logs, fetch, time, inputs);
+    }
+
+    DjLink(MidiInputs midiInputs, Path logs, Function<DataReference, WaveformDetail> fetch, LongSupplier time,
+           SourceState.Input... inputs) throws SocketException {
+        this.midiInputs = midiInputs;
         monitorInputs = List.of(inputs);
         logDirectory = logs; waveformFetch = fetch; nanoTime = time;
         oscSocket = new DatagramSocket();
@@ -550,7 +558,7 @@ public final class DjLink {
         s.put("inputError", midiInputs.error());
         StageReceiver.View stageView = stage == null ? null : stage.view(now);
         if (stageView != null) sources.addAll(stageView.sources());
-        s.put("bridge", stageView == null ? null : stageView.status());
+        s.put("bridge", stageView == null ? stageError : stageView.status());
         s.put("sources", sources);
         s.put("connected", decks.stream().anyMatch(d -> Boolean.TRUE.equals(d.get("statusAvailable"))));
         s.put("linkMessage", linkMessage);
@@ -775,15 +783,20 @@ public final class DjLink {
         } catch (Exception e) { lightingError = "Initialisation Lighting : " + e.getMessage(); }
     }
 
+    private boolean isOutput(MidiDevice.Info info) {
+        try {
+            MidiDevice d = midiInputs.driver.device(info);
+            return d.getMaxReceivers() != 0 && !(d instanceof Synthesizer) && !(d instanceof Sequencer);
+        } catch (MidiUnavailableException ignored) { return false; }
+    }
+
     List<Map<String, Object>> midiPorts() {
         List<Map<String, Object>> result = new ArrayList<>();
-        MidiDevice.Info[] infos = MidiSystem.getMidiDeviceInfo();
+        MidiDevice.Info[] infos = midiInputs.driver.infos();
         for (int i = 0; i < infos.length; i++) {
-            try {
-                MidiDevice d = MidiSystem.getMidiDevice(infos[i]);
-                if (!midiInputs.conflicts(infos[i]) && d.getMaxReceivers() != 0 && !(d instanceof Synthesizer) && !(d instanceof Sequencer))
-                    result.add(Map.of("id", i, "name", infos[i].getName(), "description", infos[i].getDescription()));
-            } catch (MidiUnavailableException ignored) { }
+            if (!midiInputs.conflicts(infos[i]) && isOutput(infos[i]))
+                result.add(Map.of("id", i, "port", MidiInputs.id(infos[i]), "name", infos[i].getName(),
+                    "description", infos[i].getDescription()));
         }
         return result;
     }
@@ -824,14 +837,18 @@ public final class DjLink {
             throw new IllegalArgumentException("Adresse OSC invalide.");
         MidiDevice candidate = null;
         if (next.midi != -1) {
-            var infos = MidiSystem.getMidiDeviceInfo();
+            var infos = midiInputs.driver.infos();
             if (next.midi < 0 || next.midi >= infos.length || midiInputs.conflicts(infos[next.midi]))
                 throw new IllegalArgumentException("Port MIDI indisponible ou réservé en entrée. Actualise la liste.");
-            candidate = MidiSystem.getMidiDevice(infos[next.midi]);
+            if (!MidiInputs.id(infos[next.midi]).equals(next.midiPort)
+                || Arrays.stream(infos).filter(info -> MidiInputs.id(info).equals(next.midiPort))
+                    .filter(this::isOutput).count() != 1)
+                throw new IllegalArgumentException("Destination MIDI modifiée ou ambiguë. Actualise puis confirme le port.");
+            candidate = midiInputs.driver.device(infos[next.midi]);
             if (candidate.getMaxReceivers() == 0 || candidate instanceof Synthesizer || candidate instanceof Sequencer)
                 throw new IllegalArgumentException("Port de sortie MIDI indisponible.");
         }
-        if (next.midi != settings.midi || (next.midi >= 0 && midiReceiver == null)) {
+        if (next.midi != settings.midi || (next.midi >= 0 && (midiReceiver == null || candidate != midiDevice))) {
             MidiDevice replacement = null;
             Receiver receiver = null;
             if (next.midi >= 0) {
@@ -1105,11 +1122,20 @@ public final class DjLink {
         finally { e.close(); }
     }
 
+    void startStage(String file) {
+        if (file == null || file.isBlank()) return;
+        try { stage = new StageReceiver(StageConfig.read(Path.of(file))); }
+        catch (Exception e) {
+            String error = "Vérifie la configuration, les certificats et le port TLS, puis redémarre DJ Link.";
+            System.err.println("Passerelle indisponible (" + e.getClass().getSimpleName() + "). " + error);
+            stageError = new StageReceiver.Status("", false, null, null, null, 0, error);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         DjLink app = new DjLink();
         String stageConfig = System.getProperty("djlink.stageConfig", System.getenv("DJLINK_STAGE_CONFIG"));
-        if (stageConfig != null && !stageConfig.isBlank())
-            app.stage = new StageReceiver(StageConfig.read(Path.of(stageConfig)));
+        app.startStage(stageConfig);
         app.midiInputs.startMonitoring();
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", 8080), 0);
         server.createContext("/", app::http);

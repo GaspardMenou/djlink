@@ -184,6 +184,7 @@ public final class ReplayExport {
         snapshot.remove("referenceId");
         JsonObject state = DjLink.JSON.toJsonTree(snapshot).getAsJsonObject();
         state.getAsJsonObject("settings").remove("oscHost");
+        state.getAsJsonObject("settings").remove("midiPort");
         state.addProperty("target", "replay");
         state.addProperty("sourceGeneration", "capture");
         state.addProperty("logDirectory", "");

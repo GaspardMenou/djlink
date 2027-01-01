@@ -52,17 +52,18 @@ function hint() {
 let portsRequest = 0;
 const portError = 'Liste MIDI indisponible. Actualise les ports.';
 const missingPort = 'Choisis un port MIDI disponible ou désactive explicitement la sortie MIDI.';
-function selectMidi(value) {
+function selectMidi(value, identity) {
   const select = $('midi-port');
   select.querySelectorAll('option[data-unavailable]').forEach(option => option.remove());
   const id = String(value);
-  if (![...select.options].some(option => option.value === id)) {
-    const option = document.createElement('option');
-    option.value = id; option.dataset.unavailable = 'true';
-    option.textContent = `Port MIDI ${id} indisponible`;
-    select.append(option);
-  }
-  select.value = id;
+  const matches = [...select.options].filter(option => identity
+    ? option.dataset.port === identity : option.value === id);
+  if (matches.length === 1) { matches[0].selected = true; return; }
+  const option = new Option('Destination MIDI indisponible ou ambiguë', id);
+  option.dataset.unavailable = 'true';
+  option.dataset.port = identity || '';
+  select.append(option);
+  option.selected = true;
 }
 async function ports() {
   const request = ++portsRequest;
@@ -70,8 +71,13 @@ async function ports() {
     const response = await fetch('/api/midi', {signal: AbortSignal.timeout(3000)}); if (!response.ok) throw new Error('Liste MIDI indisponible.');
     const devices = await response.json(); const current = $('midi-port').value;
     if (request !== portsRequest) return;
-    $('midi-port').innerHTML = '<option value="-1">Désactivé</option>' + devices.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
-    selectMidi(current);
+    const select = $('midi-port'), identity = select.selectedOptions[0]?.dataset.port;
+    select.replaceChildren(new Option('Désactivé', '-1'), ...devices.map(p => {
+      const option = new Option(p.name, String(p.id));
+      option.dataset.port = p.port || '';
+      return option;
+    }));
+    selectMidi(current, identity);
     if ($('form-message').textContent === portError ||
         ($('form-message').textContent === missingPort && devices.some(p => String(p.id) === current))) message('');
     if (devices.length) hint();
@@ -124,7 +130,7 @@ function loopLabel(d) {
 }
 // Xone channel associations live in this page only. They follow one device session, never a replacement.
 const channelMap = new Map();
-const signalText = source => source.fresh ? 'Reçu' : source.ageMs == null ? 'En attente' : 'Signal perdu';
+const signalText = source => source.portLost ? (source.origin === 'bridge' ? 'Port perdu · vérifier puis relancer la passerelle' : 'Port perdu') : source.fresh ? 'Reçu' : source.ageMs == null ? 'En attente' : 'Signal perdu';
 const ageText = ms => ms == null ? 'Âge inconnu' : ms < 1000 ? `Reçu il y a ${Math.round(ms)} ms`
   : `Reçu il y a ${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 function renderInputs(s) {
@@ -157,7 +163,7 @@ function renderInputs(s) {
     ? `Passerelle ${bridge.id} · connectée · RTT ${bridge.rttMs == null ? 'inconnu' : Math.round(bridge.rttMs) + ' ms'}`
       + (bridge.jitterMs == null ? '' : ` · Gigue ${bridge.jitterMs.toFixed(1)} ms · Coupures ${bridge.interruptions}`)
     : `Passerelle ${bridge.id} · liaison perdue${bridge.error ? ' · ' + bridge.error : ''}`);
-  const lost = inputs.filter(x => !x.fresh && x.ageMs != null).length;
+  const lost = inputs.filter(x => !x.fresh && (x.ageMs != null || x.portLost)).length;
   updateText($('live-lost'), lost ? `${lost} ${lost > 1 ? 'signaux perdus' : 'signal perdu'}` : '');
   const list = $('live-sources');
   for (const card of [...list.children])
@@ -256,6 +262,7 @@ async function inputsCall(body) {
       }
       select.value = current; select.disabled = false;
     }
+    if (body) ports();
     inputsMessage(data.error || (body ? 'Entrées appliquées.' : data.ports.length ? '' : 'Aucun port d’entrée MIDI détecté.'), !!data.error);
   } catch (e) {
     if (request !== inputsRequest) return;
@@ -404,7 +411,7 @@ function render(s) {
   $('routing-open').classList.toggle('output-active', !s.outputError && enabled && s.outputBpm != null);
   $('output-detail').textContent = s.outputError || (enabled ? `${s.sentClock.toLocaleString('fr-FR')} ticks MIDI · ${s.sentBeat.toLocaleString('fr-FR')} taps · ${s.sentOsc.toLocaleString('fr-FR')} messages OSC` : 'Les sorties s’arrêtent si la source est en pause ou perdue.');
   if (!initialized) {
-    $('deck-select').value = s.settings.deck; selectMidi(s.settings.midi);
+    $('deck-select').value = s.settings.deck; selectMidi(s.settings.midi, s.settings.midiPort);
     $('midi-mode').value = s.settings.midiMode; $('midi-channel').value = s.settings.channel;
     $('midi-note').value = s.settings.note; $('osc-enabled').checked = s.settings.osc;
     $('osc-host').value = s.settings.oscHost; $('osc-port').value = s.settings.oscPort;
@@ -451,7 +458,7 @@ $('output-form').addEventListener('submit', async event => {
   $('apply').disabled = true;
   try {
     const response = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
-      deck:Number($('deck-select').value), midi:Number($('midi-port').value), midiMode:$('midi-mode').value,
+      deck:Number($('deck-select').value), midi:Number(midi.value), midiPort:midi.selectedOptions[0]?.dataset.port || null, midiMode:$('midi-mode').value,
       channel:Number($('midi-channel').value), note:Number($('midi-note').value), osc:$('osc-enabled').checked,
       oscHost:$('osc-host').value.trim(), oscPort:Number($('osc-port').value)
     }), signal:AbortSignal.timeout(5000)});

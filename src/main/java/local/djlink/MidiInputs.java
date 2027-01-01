@@ -9,6 +9,9 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -42,19 +45,19 @@ final class MidiInputs implements AutoCloseable {
     private static final Slot OFF = new Slot("", null, null, null, "");
     private static final Pattern WINDOWS_PORT = Pattern.compile("midi(?:in|out)\\d*\\s*\\((.*?)\\)?");
 
-    private final Driver driver;
+    final Driver driver;
     private final LongSupplier time;
     private boolean closed;
-    private java.util.concurrent.ScheduledExecutorService monitor;
+    private ScheduledExecutorService monitor;
 
     synchronized void startMonitoring() {
         if (closed || monitor != null) return;
-        monitor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+        monitor = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "midi-plug-monitor");
             t.setDaemon(true);
             return t;
         });
-        monitor.scheduleWithFixedDelay(this::refresh, 500, 500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        monitor.scheduleWithFixedDelay(this::refresh, 500, 500, TimeUnit.MILLISECONDS);
     }
     // Readers never wait for a driver call. Only configure, refresh and close take the monitor.
     private volatile Selection selection = new Selection(OFF, OFF);
@@ -84,9 +87,7 @@ final class MidiInputs implements AutoCloseable {
      * On failure the previous selection stays active. */
     synchronized void configure(String clock, String xone) throws Exception {
         if (closed) throw new IllegalStateException("Les entrées MIDI sont fermées.");
-        if (clock == null || xone == null) throw new IllegalArgumentException("Choix d’entrée MIDI invalide.");
-        if (!clock.isEmpty() && clock.equals(xone))
-            throw new IllegalArgumentException("Choisis deux ports différents pour la clock et le Xone:96.");
+        checkRoles(clock, xone);
         Selection before = selection;
         Slot nextClock = connect(clock, before.clock, new MidiDecoder.Clock());
         Slot nextXone;
@@ -98,6 +99,26 @@ final class MidiInputs implements AutoCloseable {
         selection = new Selection(nextClock, nextXone);
         if (nextClock != before.clock) release(before.clock);
         if (nextXone != before.xone) release(before.xone);
+    }
+
+    private static void checkRoles(String clock, String xone) {
+        if (clock == null || xone == null) throw new IllegalArgumentException("Choix d’entrée MIDI invalide.");
+        if (!clock.isEmpty() && clock.equals(xone))
+            throw new IllegalArgumentException("Choisis deux ports différents pour la clock et le Xone:96.");
+    }
+
+    void checkSelection(String clock, String xone) {
+        checkRoles(clock, xone);
+        if (clock.isEmpty() && xone.isEmpty()) return;
+        var infos = driver.infos();
+        for (String id : List.of(clock, xone)) if (!id.isEmpty()) resolve(infos, id);
+    }
+
+    private MidiDevice.Info resolve(MidiDevice.Info[] infos, String id) {
+        var found = inputs(infos, id);
+        if (found.isEmpty()) throw new IllegalArgumentException("Le port d’entrée MIDI n’est plus disponible. Actualise la liste.");
+        if (found.size() > 1) throw new IllegalArgumentException("Plusieurs entrées MIDI ont la même identité. Débranche le doublon.");
+        return found.get(0);
     }
 
     String clockId() { return selection.clock.id; }
@@ -146,10 +167,13 @@ final class MidiInputs implements AutoCloseable {
 
     private Slot check(Slot slot, MidiDevice.Info[] infos, String label, MidiDecoder unheard) {
         if (slot.device == null) return slot;
-        int count = inputs(infos, slot.id).size();
+        var found = inputs(infos, slot.id);
+        int count = found.size();
         try {
-            if (count == 1 && slot.device.isOpen()) return slot;
-        } catch (RuntimeException ignored) { }
+            if (count == 1 && slot.device.isOpen() && driver.device(found.get(0)) == slot.device) return slot;
+        } catch (MidiUnavailableException | RuntimeException ignored) { }
+        System.err.println("Entrée " + label + " perdue ou remplacée. Confirmation requise.");
+        unheard.portLost = true;
         synchronized (slot.decoder) { unheard.lastSeen = slot.decoder.lastSeen; }
         return new Slot(slot.id, unheard, null, null, count > 1
             ? "Entrée " + label + " ambiguë : plusieurs ports identiques. Débranche le doublon puis confirme le port."
@@ -158,14 +182,13 @@ final class MidiInputs implements AutoCloseable {
 
     private Slot connect(String id, Slot current, MidiDecoder decoder) throws Exception {
         if (id.isEmpty()) return OFF;
-        if (id.equals(current.id) && current.device != null) return current;
-        var found = inputs(driver.infos(), id);
-        if (found.isEmpty()) throw new IllegalArgumentException("Le port d’entrée MIDI n’est plus disponible. Actualise la liste.");
-        if (found.size() > 1) throw new IllegalArgumentException("Plusieurs entrées MIDI ont la même identité. Débranche le doublon.");
+        var info = resolve(driver.infos(), id);
+        if (id.equals(current.id) && current.device != null && current.device.isOpen()
+            && driver.device(info) == current.device) return current;
         MidiDevice device = null;
         Transmitter transmitter = null;
         try {
-            device = driver.device(found.get(0));
+            device = driver.device(info);
             if (!device.isOpen()) device.open();
             transmitter = device.getTransmitter();
             transmitter.setReceiver(new Receiver() {
@@ -201,7 +224,7 @@ final class MidiInputs implements AutoCloseable {
     }
 
     /** The first part identifies the name for matches, the second the exact input. */
-    private static String id(MidiDevice.Info info) {
+    static String id(MidiDevice.Info info) {
         return nameKey(info) + "-" + hash(text(info.getName()) + "\0" + text(info.getVendor()) + "\0" + text(info.getDescription()));
     }
 

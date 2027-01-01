@@ -93,7 +93,7 @@
       check(parseFloat(getComputedStyle(el(id)).fontSize) >= 14, `network text below 14px: ${id}`);
     }
     const port = el('midi-port');
-    const devices = [{id:0, name:'Other'}, {id:7, name:'Lights'}];
+    const devices = [{id:0, name:'Other'}, {id:7, name:'Lights', port:'route-lights'}];
     window.sendPorts({ok:true, json:async () => devices});
     await new Promise(resolve => setTimeout(resolve, 0));
     check(port.value === '7', 'late port list lost configured destination');
@@ -109,6 +109,14 @@
     window.fetch = async () => ({ok:true, json:async () => devices});
     await ports();
     check(port.value === '7', 'reconnected MIDI destination not restored');
+    window.fetch = async () => ({ok:true, json:async () => [{id:7,name:'Other',port:'other'}, {id:2,name:'Lights',port:'route-lights'}]});
+    await ports();
+    check(port.value === '2', 'MIDI route followed the old USB index');
+    window.fetch = async () => ({ok:true, json:async () => [{id:2,name:'Artist',port:'new'}]});
+    await ports();
+    check(port.selectedOptions[0]?.dataset.unavailable, 'replacement port silently selected');
+    window.fetch = async () => ({ok:true, json:async () => devices});
+    await ports();
     window.fetch = originalFetch;
     render({...sample, settings:{...sample.settings,osc:true}, outputError:'MIDI : test'});
     check(/erreur/i.test(el('live-output').textContent) && el('output-detail').textContent.includes('MIDI'), 'MIDI error hidden while OSC enabled');
@@ -314,6 +322,10 @@
     check(el('bridge-status').textContent.includes('perdue') && !el('bridge-status').textContent.includes('RTT')
       && inputCard('pi-1/midi:live').querySelector('.source-bpm').textContent === '—'
       && inputCard('pi-1/xone').querySelector('[data-control=fader2] b').textContent === 'Inconnu', 'bridge loss');
+    render({...remote, bridge:{...remote.bridge, connected:false}, sources:[]});
+    check(!inputCard('pi-1/xone') && el('bridge-status').textContent.includes('perdue'), 'lost bridge kept old card');
+    render({...remote, sources:remote.sources.map(x => x.origin !== 'bridge' ? x : ({...x, sessionId:'reconnect', fresh:false, ageMs:null, portLost:true}))});
+    check(inputCard('pi-1/midi:live').textContent.includes('Port perdu'), 'unplug before first MIDI event');
     render({...live, sources:[], inputError:'Port perdu'});
     check(!el('live-inputs').hidden && el('input-error').textContent === 'Port perdu' && !el('live-sources').children.length, 'input error');
 
