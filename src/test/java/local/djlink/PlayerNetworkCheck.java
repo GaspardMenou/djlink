@@ -14,14 +14,14 @@ import static local.djlink.RegressionCheck.*;
 
 /** Real Beat Link decoders, synthetic packets, and no physical network or MIDI output. */
 final class PlayerNetworkCheck {
-    private static DeviceAnnouncement player(String model, int number, int address) throws Exception {
+    static DeviceAnnouncement player(String model, int number, int address) throws Exception {
         byte[] bytes = new byte[54];
         ByteBuffer.wrap(bytes).put(HexFormat.of().parseHex("5173707431576d4a4f4c0600"))
             .put(model.getBytes(StandardCharsets.US_ASCII)).put(0x24, (byte)number);
         return new DeviceAnnouncement(new DatagramPacket(bytes, bytes.length, InetAddress.getByName("192.0.2." + address), 50000));
     }
 
-    private static CdjStatus playing(DeviceAnnouncement player, int usb, int bpm, boolean master, long time) throws Exception {
+    static CdjStatus playing(DeviceAnnouncement player, int usb, int bpm, boolean master, long time) throws Exception {
         int n = player.getDeviceNumber();
         byte[] bytes = status(n, 88, bpm, true, usb, 3, 1, time).getPacketBytes();
         ByteBuffer.wrap(bytes).position(11).put(player.getDeviceName().getBytes(StandardCharsets.US_ASCII))
@@ -32,8 +32,12 @@ final class PlayerNetworkCheck {
         return announcement(cdj, 0x0a, master, 0xff);
     }
 
-    private static Beat pulse(DeviceAnnouncement player, int bpm, long time) throws Exception {
-        byte[] bytes = beat(player.getDeviceNumber(), bpm, 0, 3, time).getPacketBytes();
+    static Beat pulse(DeviceAnnouncement player, int bpm, long time) throws Exception {
+        return pulse(player, bpm, 3, time);
+    }
+
+    static Beat pulse(DeviceAnnouncement player, int bpm, int phase, long time) throws Exception {
+        byte[] bytes = beat(player.getDeviceNumber(), bpm, 0, phase, time).getPacketBytes();
         ByteBuffer.wrap(bytes).position(11).put(player.getDeviceName().getBytes(StandardCharsets.US_ASCII));
         return new Beat(new DatagramPacket(bytes, bytes.length, player.getAddress(), 50001)) {
             @Override public long getTimestamp() { return time; }

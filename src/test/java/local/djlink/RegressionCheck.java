@@ -57,6 +57,7 @@ final class RegressionCheck {
         Path root = Files.createTempDirectory("djlink-check-");
         try {
             PlayerNetworkCheck.run(root);
+            HybridFixture.check(root.resolve("hybrid.jsonl"));
             clock(root); statusPriority(root); masterHandoff(root); loopReports(root); midiFailure(root); outputLoopback(root);
             tracks(root); waveforms(root); diagnostics(); capturesAndLogs(root); replayExport(root); http(root);
         } finally {
