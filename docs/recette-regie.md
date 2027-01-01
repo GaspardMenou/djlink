@@ -4,7 +4,7 @@ Pour le lot 6, remplir la [fiche de banc hors spectacle](banc-regie.md) pour cha
 
 Essai à réaliser en répétition avec les platines et le poste de régie. Pour les CDJ, utiliser la [version compilée avec la prise en charge des CDJ](../README.md#brancher-les-cdj). Utiliser un moniteur MIDI et un récepteur OSC de test pour comparer les messages effectivement reçus aux compteurs de DJ Link. Laisser le Mixer en mode live.
 
-Noter la date, la version du firmware, le système, la version exacte du logiciel (tag ou commit et modifications locales), le nom du port MIDI et le mode de liaison. Pour une archive Windows, relever aussi son empreinte avec `Get-FileHash .\DJLink-Windows-beta4.zip`.
+Noter la date, la version du firmware, le système, la version exacte du logiciel (tag ou commit et modifications locales), le nom du port MIDI et le mode de liaison. Pour une archive Windows, relever aussi son empreinte avec `Get-FileHash .\DJLink-Windows-beta5.zip`.
 
 | Essai | Manipulation | Résultat attendu |
 | --- | --- | --- |

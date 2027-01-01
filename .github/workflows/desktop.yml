@@ -49,11 +49,11 @@ jobs:
             ./build-linux.sh target/linux
             cd target/linux
           fi
-          shasum -a 256 -c DJLink-${{ matrix.platform }}-beta4.*.sha256
+          shasum -a 256 -c DJLink-${{ matrix.platform }}-beta5.*.sha256
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: DJLink-${{ matrix.platform }}-beta4
-          path: target/**/DJLink-${{ matrix.platform }}-beta4.*
+          name: DJLink-${{ matrix.platform }}-beta5
+          path: target/**/DJLink-${{ matrix.platform }}-beta5.*
           retention-days: 14
           if-no-files-found: error
 
@@ -72,6 +72,12 @@ jobs:
           java-version: '17'
       - name: Check headless Java and the stage bridge
         run: ./check.sh
+      - name: Verify the standalone JAR for the experimental stage bridge
+        working-directory: target
+        run: |
+          unzip -p djlink-1.1.0.jar META-INF/MANIFEST.MF | grep -Fx 'Implementation-Version: 1.1.0-beta.5'
+          java -Djava.awt.headless=true -cp djlink-1.1.0.jar local.djlink.StageBridge --ports
+          sha256sum djlink-1.1.0.jar > djlink-1.1.0.jar.sha256
       - name: Test two real Link peers inside a private network namespace
         shell: bash
         run: |
@@ -94,6 +100,15 @@ jobs:
               "$3/bin/java" -ea -Djava.awt.headless=true -cp target/checks:target/djlink-1.1.0.jar \
               local.djlink.NativeLinkCheck "$4"
           ' -- "$(id -u)" "$(id -g)" "$JAVA_HOME" "$binary"
+
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: DJLink-Java-beta5
+          path: |
+            target/djlink-1.1.0.jar
+            target/djlink-1.1.0.jar.sha256
+          retention-days: 14
+          if-no-files-found: error
 
   timing:
     name: Synthetic timing · Linux ARM64

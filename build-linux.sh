@@ -36,11 +36,11 @@ if (( $# == 1 )); then
     output=$(cd -- "$1" && pwd)
 else
     mkdir -p -- "$repo/target"
-    output=$(mktemp -d "$repo/target/beta4-linux-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+    output=$(mktemp -d "$repo/target/beta5-linux-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
 fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-artifact=DJLink-Linux-x86_64-beta4.tar.gz
+artifact=DJLink-Linux-x86_64-beta5.tar.gz
 jar=djlink-1.1.0.jar
 
 python3 "$repo/build.py"

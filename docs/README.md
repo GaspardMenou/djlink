@@ -16,7 +16,7 @@
 | Comparer les tempos, lire les estimations et verrouiller la référence lumière | [Régie LIVE](regie-live.md) |
 | Préparer une régie hybride CDJ, MIDI et Xone | [Audit, compatibilité et scénario de test](regie-hybride.md) |
 | Comprendre les limites des niveaux audio et des contrôles d’EQ | [Étude du mixeur XDJ-AZ](etude-mixeur-xdj-az.md) |
-| Compiler l’application | [macOS](../README.md#construire-sur-mac) · [Linux](../README.md#linux) · [Windows](beta-4-windows.md) |
+| Compiler l’application | [macOS](../README.md#construire-sur-mac) · [Linux](../README.md#linux) · [Windows](beta-5-windows.md) |
 | Examiner les sources et les licences | [Licence du projet](../LICENSE) · [Composants tiers](../THIRD_PARTY.md) |
 
 ## Communauté
