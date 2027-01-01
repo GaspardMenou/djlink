@@ -71,6 +71,14 @@ final class HybridFixture {
     static void check(Path file) throws Exception {
         List<Row> rows = scenario();
         Files.write(file, rows.stream().map(DjLink.JSON::toJson).toList());
+        var controls = Files.readAllLines(file).stream().map(line -> DjLink.JSON.fromJson(line, Row.class))
+            .filter(r -> !r.event.equals("packet") && !"f8".equals(r.bytes))
+            .map(r -> r.receivedNanos / MS + " " + r.source + " " + (r.bytes == null ? r.event : r.bytes))
+            .toList();
+        assert controls.equals(List.of(
+            "0 cdj:1 select", "500 xone bf0000", "1250 midi:live fa", "1500 xone bf007f",
+            "2000 xone bf0540", "2100 midi:live select", "3500 midi:live fc", "4000 midi:live fb",
+            "4500 midi:live disconnect", "5000 xone disconnect", "7800 cdj:1 select")) : controls;
         for (int start : List.of(0, 1250, 2500, 7000)) {
             var ticks = rows.stream().filter(r -> "f8".equals(r.bytes) && r.receivedNanos >= start * MS)
                 .limit(25).toList();

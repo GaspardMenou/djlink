@@ -8,6 +8,7 @@
 | Relier Daslight, grandMA2 ou une sortie OSC | [Lumière](../README.md#lumière) |
 | Vérifier le master, la reprise après coupure et les boucles sur XDJ-AZ | [Essai en régie](recette-regie.md) |
 | Rejouer une session et lire les diagnostics | [Boucles et relecture](../README.md#boucles-et-relecture-hors-ligne) · [Journaux](../README.md#diagnostic-réseau-et-logs) |
+| Préparer une régie hybride CDJ, MIDI et Xone | [Audit, compatibilité et scénario de test](regie-hybride.md) |
 | Comprendre les limites des niveaux audio et des contrôles d’EQ | [Étude du mixeur XDJ-AZ](etude-mixeur-xdj-az.md) |
 | Compiler l’application | [macOS](../README.md#construire-sur-mac) · [Linux](../README.md#linux) · [Windows](beta-4-windows.md) |
 | Examiner les sources et les licences | [Licence du projet](../LICENSE) · [Composants tiers](../THIRD_PARTY.md) |
