@@ -848,7 +848,9 @@ public final class DjLink {
             if (candidate.getMaxReceivers() == 0 || candidate instanceof Synthesizer || candidate instanceof Sequencer)
                 throw new IllegalArgumentException("Port de sortie MIDI indisponible.");
         }
-        if (next.midi != settings.midi || (next.midi >= 0 && (midiReceiver == null || candidate != midiDevice))) {
+        // An index change alone must not close and reopen the same Java Sound device.
+        if (candidate != midiDevice || (candidate != null && midiReceiver == null)
+            || (candidate == null && settings.midi != -1)) {
             MidiDevice replacement = null;
             Receiver receiver = null;
             if (next.midi >= 0) {

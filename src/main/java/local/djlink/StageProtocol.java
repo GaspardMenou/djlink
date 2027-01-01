@@ -22,8 +22,9 @@ final class StageProtocol {
                  List<Reading> sources) { }
     record Reading(String kind, String session, long sequence, boolean fresh, Long ageMs,
                    Double bpm, Double phase, String transport, SourceState.Controls controls, boolean portLost) {
-        static Reading from(SourceState input) {
-            return new Reading(input.kind(), input.sessionId(), input.sequence(), input.fresh(), input.ageMs(),
+        static Reading from(SourceState input, long sampledNanos) {
+            Long age = input.observedMs() == null ? null : Math.max(0, sampledNanos / MS - input.observedMs());
+            return new Reading(input.kind(), input.sessionId(), input.sequence(), input.fresh(), age,
                 input.bpm(), input.phase(), input.transport(), input.controls(), input.portLost());
         }
 

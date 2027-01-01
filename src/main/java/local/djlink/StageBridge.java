@@ -60,9 +60,11 @@ public final class StageBridge {
             require(poll.kinds() != null && !poll.kinds().isEmpty() && poll.kinds().size() <= KINDS.size()
                 && poll.kinds().stream().allMatch(k -> k != null && KINDS.contains(k)));
             link = poll.link();
+            var snapshot = inputs.apply(System.nanoTime());
+            // A callback may run during collection. Date all observations after taking the snapshot.
             long now = System.nanoTime();
-            var observations = inputs.apply(now).stream().filter(s -> poll.kinds().contains(s.kind()))
-                .map(Reading::from).toList();
+            var observations = snapshot.stream().filter(s -> poll.kinds().contains(s.kind()))
+                .map(s -> Reading.from(s, now)).toList();
             write(out, new Frame(VERSION, id, link, seq, boot, now, observations));
             Thread.sleep(50);
         }

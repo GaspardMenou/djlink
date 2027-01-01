@@ -79,7 +79,15 @@ final class StageCheck {
     }
 
     private static void protocol() throws Exception {
+        // A message arrives 3 ms after sampling starts, while the callback and snapshot overlap.
+        var mixer = new MidiDecoder.Mixer();
+        mixer.receive(new byte[]{(byte)0xbf, 0, 0}, 103 * MS, -1);
+        var first = Reading.from(mixer.snapshot(100 * MS), 104 * MS);
+        var next = Reading.from(mixer.snapshot(150 * MS), 154 * MS);
+        assert first.ageMs() == 1 && next.ageMs() == 51;
         var poll = new Poll(1, "pi", "link", 2, KINDS);
+        StageReceiver.validate(poll, new Frame(1, "pi", "link", 1, "boot", 104 * MS, List.of(first)),
+            new Frame(1, "pi", "link", 2, "boot", 154 * MS, List.of(next)), MS);
         var r = new Reading("midi", "clock", 8, true, 10L, 148., .5, "playing", null, false);
         var prev = new Frame(1, "pi", "link", 1, "boot", 9, List.of(r));
         var good = new Frame(1, "pi", "link", 2, "boot", 10, List.of(r));

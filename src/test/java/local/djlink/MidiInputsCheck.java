@@ -375,6 +375,20 @@ final class MidiInputsCheck {
                 try { app.configure(settings); throw new AssertionError("Ambiguous output"); }
                 catch (IllegalArgumentException expected) { }
                 assert driver.devices.stream().noneMatch(d -> d.transmitters == 0 && d.open);
+                driver.devices.remove(3);
+                var receiver = new RegressionCheck.TestMidiReceiver();
+                lights.open();
+                app.midiDevice = lights;
+                app.midiReceiver = receiver;
+                app.settings.midi = 2;
+                app.settings.midiPort = settings.midiPort;
+                app.clockRunning = true;
+                Collections.swap(driver.devices, 1, 2);
+                settings.midi = 1;
+                app.configure(settings);
+                assert app.clockRunning && lights.open && app.midiReceiver == receiver && receiver.closeCount == 0;
+                app.configure(new DjLink.Settings());
+                assert !app.clockRunning && !lights.open && receiver.closeCount == 1;
                 var replacement = new Device("Machine", "In", -1);
                 driver.devices.set(0, replacement);
                 inputs.refresh();
