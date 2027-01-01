@@ -17,6 +17,58 @@
         check(el('badge-1').textContent === (count === 4 ? 'XDJ-AZ' : 'CDJ-3000'), 'simulated model');
         check(document.documentElement.scrollWidth <= innerWidth + 1, 'simulator overflow');
       }
+      check(el('hybrid').hidden, 'hybrid panel outside its setup');
+      setup.value = 'hybrid'; setup.dispatchEvent(new Event('change'));
+      check(!el('hybrid').hidden && Number(seek.max) === 39999, 'hybrid setup');
+      const card = id => document.querySelector(`[data-source="${id}"]`);
+      const go = t => { seek.value = t; seek.dispatchEvent(new Event('input')); };
+      const shows = (id, text) => check(card(id).textContent.includes(text), `${id} at ${seek.value}: ${text}`);
+      const reference = (name, tempo, status) => check(el('reference-name').textContent === name
+        && el('reference-bpm').textContent === tempo && el('reference-status').textContent.includes(status),
+        `reference at ${seek.value}: ${el('reference').textContent}`);
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const before = Number(seek.value); await wait(250);
+      check(Number(seek.value) > before, 'hybrid playback');
+      el('sim-play').click();
+      const held = [seek.value, card('midi:live').querySelector('.source-phase i').style.transform].join();
+      await wait(250);
+      check([seek.value, card('midi:live').querySelector('.source-phase i').style.transform].join() === held, 'hybrid pause');
+      go(0); shows('midi:live', '148.0'); shows('midi:live', 'Transport inconnu'); shows('xone', 'Inconnu');
+      check(card('midi:live').querySelector('.source-phase').classList.contains('unknown'), 'phase without transport');
+      reference('CDJ 1', '150.0', 'active');
+      go(3000); shows('xone', '0 / 127');
+      check(card('xone').querySelector('[data-control=crossfader] b').textContent === 'Inconnu', 'zero and unknown confused');
+      go(10500); shows('xone', '64 / 127'); reference('CDJ 1', '150.0', 'active');
+      card('midi:live').querySelector('button').click(); reference('Machine live', '148.0', 'active');
+      check(document.querySelectorAll('.source-select[aria-pressed=true]').length === 1, 'single reference');
+      go(13000); reference('Machine live', '132.0', 'active');
+      go(18000); reference('Machine live', '—', 'arrêtée'); shows('midi:live', '132.0');
+      go(21000); reference('Machine live', '132.0', 'active');
+      go(26000); reference('Machine live', '—', 'perdu'); shows('xone', 'Signal perdu'); shows('cdj:1', '150.0');
+      check(card('xone').querySelector('[data-control=fader1] b').textContent === 'Inconnu', 'lost fader kept');
+      go(36000); reference('Machine live', '—', 'inconnu'); shows('midi:live', '148.0');
+      card('cdj:2').querySelector('button').click(); reference('CDJ 2', '150.0', 'active');
+      go(39900); el('sim-play').click(); await wait(300);
+      check(Number(seek.value) < 2000, 'hybrid loop'); reference('CDJ 2', '150.0', 'active');
+      check(el('air-1').textContent === 'AIR —' && el('badge-1').textContent === 'Master', 'hybrid decks');
+      check(document.querySelectorAll('.deck:not([hidden])').length === 2, 'two hybrid decks');
+      check(card('xone').querySelector('button').hidden, 'mixer as reference');
+      check(document.documentElement.scrollWidth <= innerWidth + 1, 'hybrid overflow');
+      for (const node of document.querySelectorAll('.source, .source *, #reference *'))
+        check(node.scrollWidth <= node.clientWidth + 1 || getComputedStyle(node).display === 'inline', 'hybrid clipping ' + node.className);
+      // With --dump-dom Chrome renders no frame here, so resize observers never fire.
+      sizeDecks();
+      if (innerWidth >= 940) check(el('title-2').closest('.deck').getBoundingClientRect().bottom <= innerHeight + 1, 'hybrid decks fit');
+      const frame = {at:0, state:{decks:Array.from({length:4}, (_, i) => ({number:i+1, statusAvailable:true}))}};
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([], 'session.json'));
+      el('sim-file').files = transfer.files;
+      // Real file reads can outlast Chrome's virtual clock.
+      el('sim-file').files[0].text = async () => JSON.stringify({version:1, frames:[frame]});
+      el('sim-file').dispatchEvent(new Event('change'));
+      await wait(0);
+      check(!el('sim-name').hidden && el('hybrid').hidden, 'import after hybrid');
+      el('sim-reset').click(); check(!el('hybrid').hidden, 'hybrid after import');
       check(window.fixtureRequests === 0, 'simulation contacted the live engine');
     } catch (error) { failures.push(error.message); }
     window.parent.postMessage({simulation:true, result:failures.length ? failures.join(', ') : 'PASS'}, '*');

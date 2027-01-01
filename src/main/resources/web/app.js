@@ -406,7 +406,7 @@ function sizeDecks() {
 }
 if (typeof ResizeObserver !== 'undefined') {
   const observer = new ResizeObserver(sizeDecks);
-  for (const el of document.querySelectorAll('.topbar, #notice, #sim-controls, .monitor-toolbar, #mixer-status')) observer.observe(el);
+  for (const el of document.querySelectorAll('.topbar, #notice, #sim-controls, #hybrid, .monitor-toolbar, #mixer-status')) observer.observe(el);
   window.addEventListener('resize', sizeDecks);
   sizeDecks();
 }

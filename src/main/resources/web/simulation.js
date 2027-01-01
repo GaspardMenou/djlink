@@ -1,18 +1,132 @@
 // A deterministic, offline session. Times and cue positions are in milliseconds.
 let djSimulationSequence = 0;
+// Hybrid stage session, from docs/regie-hybride.md. Events are spread out five times, tempos are real.
+const HYBRID = {
+  durationMs: 40000, cdjBpm: 150,
+  clocks: [
+    {from: 0, to: 12500, bpm: 148, session: 1},
+    {from: 12500, to: 22500, bpm: 132, session: 1},
+    {from: 35000, to: 40000, bpm: 148, session: 2}
+  ],
+  start: 6250, stop: 17500, resume: 20000, liveLost: 22500, liveBack: 35000,
+  fader: [[2500, 0], [7500, 127]], crossfader: [[10000, 64]], mixerLost: 25000,
+  steps: [
+    [0, 'Clock live à 148 BPM, transport inconnu'],
+    [2500, 'Xone:96 · fader 1 reçu à 0'],
+    [6250, 'Machine live · Start reçu'],
+    [7500, 'Xone:96 · fader 1 ouvert'],
+    [10000, 'Xone:96 · crossfader à mi-course'],
+    [12500, 'Machine live · passage à 132 BPM'],
+    [17500, 'Machine live · Stop reçu, la clock continue'],
+    [20000, 'Machine live · Continue reçu'],
+    [22500, 'Machine live · signal perdu'],
+    [25000, 'Machine live et Xone:96 · signaux perdus'],
+    [35000, 'Machine live · clock revenue à 148 BPM, sans transport']
+  ]
+};
 class DjSimulation {
   constructor(count = 4) {
-    if (![2, 4, 6].includes(count)) throw new RangeError('Unsupported simulation setup');
-    this.count = count;
-    this.durationMs = count * 30000;
+    this.hybrid = count === 'hybrid';
+    if (!this.hybrid && ![2, 4, 6].includes(count)) throw new RangeError('Unsupported simulation setup');
+    this.count = this.hybrid ? 2 : count;
+    this.durationMs = this.hybrid ? HYBRID.durationMs : count * 30000;
+    this.bpm = this.hybrid ? HYBRID.cdjBpm : 126;
+    this.referenceId = this.hybrid ? 'cdj:1' : null;
     this.sourceGeneration = `simulation-${Date.now()}-${++djSimulationSequence}`;
     this.waveforms = new Map();
   }
 
-  stateAt(ms) {
+  wrapTime(ms) {
     if (!Number.isFinite(ms)) throw new TypeError('Simulation time must be finite');
-    const t = ((ms % this.durationMs) + this.durationMs) % this.durationMs;
-    const master = Math.floor(t / 30000) + 1;
+    return ((ms % this.durationMs) + this.durationMs) % this.durationMs;
+  }
+
+  // Only the operator calls this. The timeline never changes the reference.
+  selectReference(id) {
+    if (!this.hybrid || !['cdj:1', 'cdj:2', 'midi:live'].includes(id)) throw new RangeError('Unsupported light reference');
+    this.referenceId = id;
+  }
+
+  static referenceStatus(sources, id) {
+    const source = sources.find(s => s.id === id) || null;
+    const reason = !source ? 'Source absente'
+      : !source.fresh ? source.ageMs == null ? 'Signal en attente' : 'Signal perdu'
+      : source.transport === 'stopped' ? 'Source arrêtée'
+      : source.transport !== 'playing' ? 'Transport inconnu'
+      : source.bpm == null ? 'Tempo inconnu' : null;
+    return {source, reason, bpm: reason ? null : source.bpm};
+  }
+
+  stepAt(ms) {
+    if (!this.hybrid) return null;
+    const t = this.wrapTime(ms);
+    return HYBRID.steps.findLast(([at]) => at <= t)[1];
+  }
+
+  sourcesAt(ms) {
+    if (!this.hybrid) return [];
+    const t = this.wrapTime(ms);
+    const source = (id, kind, label, capabilities, values) => ({
+      id, kind, label, sessionId: `${this.sourceGeneration}:${id}:1`, origin: 'simulation', capabilities,
+      fresh: true, ageMs: null, sequence: 0, bpm: null, phase: null, transport: 'unknown',
+      position: null, unit: null, controls: null, ...values
+    });
+    const cdjs = [1, 2].map(number => {
+      const position = this.hybridPosition(number, t);
+      return source(`cdj:${number}`, 'cdj', `CDJ ${number}`, ['tempo', 'phase', 'transport', 'position'], {
+        ageMs: Math.floor(t % 200), sequence: Math.floor(t / 200) + 1, bpm: this.bpm,
+        phase: position * this.bpm / 60000 % 1, transport: 'playing', position, unit: 'ms'
+      });
+    });
+    return [...cdjs,
+      source('midi:live', 'midi', 'Machine live', ['tempo', 'phase', 'transport'], this.liveAt(t)),
+      source('xone', 'mixer', 'Xone:96', ['controls'], this.mixerAt(t))];
+  }
+
+  hybridPosition(number, t) { return (number === 1 ? 56000 : 32000) + t; }
+
+  liveAt(t) {
+    const h = HYBRID, clock = h.clocks.find(c => t >= c.from && t < c.to);
+    const session = t >= h.liveBack ? 2 : 1;
+    let sequence = 0, last = 0;
+    for (const c of h.clocks) {
+      if (c.session !== session || t < c.from) continue;
+      const rate = 24 * c.bpm / 60000;
+      const ticks = t < c.to ? Math.floor((t - c.from) * rate) + 1 : Math.ceil((c.to - c.from) * rate);
+      sequence += ticks;
+      last = c.from + (ticks - 1) / rate;
+    }
+    if (session === 1) for (const at of [h.start, h.stop, h.resume]) if (t >= at) {
+      sequence++;
+      last = Math.max(last, at);
+    }
+    const transport = !clock || session === 2 || t < h.start ? 'unknown'
+      : t >= h.stop && t < h.resume ? 'stopped' : 'playing';
+    // Clock alone has no beat origin. Continue resumes where Stop left off.
+    let phase = null;
+    if (transport === 'playing') {
+      const beats = h.clocks.filter(c => c.session === 1).reduce((sum, c) => {
+        const run = (from, to) => Math.max(0, Math.min(t, to, c.to) - Math.max(from, c.from));
+        return sum + (run(h.start, h.stop) + run(h.resume, h.liveLost)) * c.bpm / 60000;
+      }, 0);
+      phase = beats % 1;
+    }
+    return {sessionId: `${this.sourceGeneration}:midi:live:${session}`, fresh: !!clock, ageMs: Math.floor(t - last),
+      sequence, bpm: clock?.bpm ?? null, phase, transport};
+  }
+
+  mixerAt(t) {
+    const h = HYBRID, received = [...h.fader, ...h.crossfader].map(([at]) => at).filter(at => at <= t);
+    // Control changes are sent on movement only, so a growing age does not mean a loss.
+    const fresh = received.length > 0 && t < h.mixerLost;
+    const value = changes => fresh ? changes.findLast(([at]) => at <= t)?.[1] ?? null : null;
+    return {fresh, ageMs: received.length ? Math.floor(t - Math.max(...received)) : null, sequence: received.length,
+      controls: {fader1: value(h.fader), crossfader: value(h.crossfader)}};
+  }
+
+  stateAt(ms) {
+    const t = this.wrapTime(ms);
+    const master = this.hybrid ? 1 : Math.floor(t / 30000) + 1;
     const tracks = [
       ['Glass Horizon', 'Mira Sol', '8A'],
       ['Night Transit', 'Arden Vale', '9A'],
@@ -21,7 +135,7 @@ class DjSimulation {
       ['Low Tide', 'Iris Westbrook', '9B'],
       ['Signal Garden', 'Theo Lune', '10B']
     ].slice(0, this.count);
-    const beatLength = 60000 / 126;
+    const beatLength = 60000 / this.bpm;
     const loopStart = 144000, loopLength = 4 * beatLength;
     const third = t < 20000 ? 43000 : t < 55000 ? 43000 + t - 20000
       : t < 65000 ? 134000 + t - 55000
@@ -32,19 +146,20 @@ class DjSimulation {
       t < 70000 ? 23000 : t < 85000 ? 23000 + t - 70000 : t < 90000 ? 38000 : 38000 + t - 90000,
       12000 + Math.max(0, t - starts[4]), 32000 + Math.max(0, t - starts[5])];
     const decks = tracks.map(([title, artist, key], index) => {
-      const number = index + 1, position = positions[index];
+      const number = index + 1, position = this.hybrid ? this.hybridPosition(number, t) : positions[index];
       const playing = t >= starts[index] && !(number === 4 && t >= 85000 && t < 90000);
       const model = this.count === 4 ? 'XDJ-AZ' : number % 2 ? 'CDJ-3000' : 'CDJ-3000X';
       const sourcePlayer = this.count === 4 ? 1 : number - index % 2;
       const beatNumber = Math.floor(position / beatLength) + 1;
       const looping = number === 3 && t >= 65000 && t < 77000;
-      const onAir = t < 30000 ? number <= 2 : t < 60000 ? number === 2 || number === 3
+      // The Xone does not report on-air over PRO DJ LINK.
+      const onAir = this.hybrid ? null : t < 30000 ? number <= 2 : t < 60000 ? number === 2 || number === 3
         : t < 90000 ? number === 3 || (number === 4 && playing)
         : number === master || (number === master + 1 && playing);
       return {
         number, title, artist, key, model, sourcePlayer, trackId: 1001 + index, trackType: 'REKORDBOX', source: 'USB_SLOT',
         online: true, statusAvailable: true, master: number === master, onAir, playing, ended: false,
-        synced: number !== master, reverse: false, bpm: 126, pitch: 0, beat: (beatNumber - 1) % 4 + 1,
+        synced: number !== master, reverse: false, bpm: this.bpm, pitch: 0, beat: (beatNumber - 1) % 4 + 1,
         beatAt: playing ? t : null, beatNumber, position, positionPrecise: true, duration: 240,
         looping, loopStart: looping ? loopStart : null, loopEnd: looping ? loopStart + loopLength : null,
         loopBeats: looping ? 4 : null, loopInferred: false,
@@ -56,19 +171,25 @@ class DjSimulation {
         network: null
       };
     });
-    return {
+    const state = {
       sourceGeneration: this.sourceGeneration, target: 'Simulation locale', connected: true,
       linkMessage: 'Session fictive', lightingError: '', outputError: '', logError: '', logDirectory: '',
       received: 0, decks, selectedDeck: master, outputBpm: null, midiActive: false,
       sentClock: 0, sentBeat: 0, sentOsc: 0,
       settings: {deck: 0, midi: -1, midiMode: 'clock', channel: 1, note: 60, osc: false, oscHost: '127.0.0.1', oscPort: 9000}
     };
+    if (this.hybrid) {
+      state.sources = this.sourcesAt(t);
+      state.referenceId = this.referenceId;
+      state.selectedDeck = {'cdj:1': 1, 'cdj:2': 2}[this.referenceId] ?? null;
+    }
+    return state;
   }
 
   waveFor(number) {
     if (!Number.isInteger(number) || number < 1 || number > this.count) return null;
     if (this.waveforms.has(number)) return this.waveforms.get(number);
-    const duration = 240000, step = 10, beatLength = 60000 / 126;
+    const duration = 240000, step = 10, beatLength = 60000 / this.bpm;
     const samples = [];
     for (let i = 0; i < duration / step; i++) {
       const time = i * step;

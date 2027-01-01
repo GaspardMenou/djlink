@@ -77,6 +77,65 @@ for (const count of [2,6]) {
     assert.ok(cdjs.waveFor(n).samples.some(sample => sample[0] > 0));
   }
 }
+const hybrid = new DjSimulation('hybrid');
+const sourcesAt = t => Object.fromEntries(hybrid.stateAt(t).sources.map(s => [s.id, s]));
+const referenceAt = t => {
+  const s = hybrid.stateAt(t);
+  return DjSimulation.referenceStatus(s.sources, s.referenceId);
+};
+assert.equal(hybrid.durationMs, 40000);
+assert.deepEqual(hybrid.stateAt(40000), hybrid.stateAt(0));
+assert.equal(new DjSimulation(2).stateAt(0).sources, undefined, 'Existing setups are unchanged');
+for (const [time, bpm, transport, fresh] of [
+  [0,148,'unknown',true], [6249,148,'unknown',true], [6250,148,'playing',true], [12499,148,'playing',true],
+  [12500,132,'playing',true], [17499,132,'playing',true], [17500,132,'stopped',true], [19999,132,'stopped',true],
+  [20000,132,'playing',true], [22499,132,'playing',true], [22500,null,'unknown',false], [34999,null,'unknown',false],
+  [35000,148,'unknown',true], [39999,148,'unknown',true]
+]) {
+  const live = sourcesAt(time)['midi:live'];
+  assert.deepEqual([live.bpm, live.transport, live.fresh], [bpm, transport, fresh], `Live at ${time}`);
+  assert.equal(live.phase !== null, transport === 'playing', `Live phase at ${time}`);
+}
+for (const [time, fader1, crossfader] of [[0,null,null], [2499,null,null], [2500,0,null], [7499,0,null],
+  [7500,127,null], [9999,127,null], [10000,127,64], [24999,127,64], [25000,null,null], [39999,null,null]])
+  assert.deepEqual(sourcesAt(time).xone.controls, {fader1, crossfader}, `Mixer at ${time}`);
+assert.equal(sourcesAt(0).xone.ageMs, null);
+assert.equal(sourcesAt(0)['midi:live'].sequence, 1);
+assert.equal(sourcesAt(6250)['midi:live'].phase, 0, 'Start is a beat');
+assert.ok(Math.abs(sourcesAt(20000)['midi:live'].phase - sourcesAt(17499.999)['midi:live'].phase) < .001, 'Continue keeps the stopped phase');
+assert.equal(sourcesAt(22499)['midi:live'].sequence, 740 + 528 + 3, 'Clock and transport messages are counted');
+assert.equal(sourcesAt(35000)['midi:live'].sequence, 1, 'No catch-up after the return');
+assert.notEqual(sourcesAt(35000)['midi:live'].sessionId, sourcesAt(0)['midi:live'].sessionId);
+assert.ok(sourcesAt(30000)['midi:live'].ageMs >= 7500);
+const fields = ['ageMs','bpm','capabilities','controls','fresh','id','kind','label','origin','phase','position','sequence','sessionId','transport','unit'];
+// The timeline alone never moves the reference, whichever source the operator chose.
+for (const id of ['cdj:1','cdj:2','midi:live']) {
+  hybrid.selectReference(id);
+  for (let time = 0; time <= 80000; time += 250) {
+    const s = hybrid.stateAt(time);
+    assert.equal(s.referenceId, id);
+    assert.deepEqual([s.outputBpm, s.midiActive, s.settings.midi, s.settings.osc], [null, false, -1, false]);
+    assert.deepEqual(s.sources.map(x => x.id), ['cdj:1','cdj:2','midi:live','xone']);
+    for (const source of s.sources) {
+      assert.deepEqual(Object.keys(source).sort(), fields);
+      assert.ok(source.phase === null || source.phase >= 0 && source.phase < 1);
+      assert.ok(source.ageMs === null || source.ageMs >= 0);
+    }
+    for (const deck of s.decks) {
+      const source = s.sources[deck.number - 1];
+      assert.deepEqual([deck.bpm, deck.position, deck.playing, deck.onAir], [150, source.position, true, null]);
+      assert.equal(deck.master, deck.number === 1, 'Player master is separate from the light reference');
+    }
+    if (id !== 'midi:live') assert.equal(referenceAt(time).bpm, 150);
+  }
+}
+assert.deepEqual([0,7000,13000,18000,21000,23000,36000].map(t => [referenceAt(t).bpm, referenceAt(t).reason]), [
+  [null,'Transport inconnu'], [148,null], [132,null], [null,'Source arrêtée'], [132,null], [null,'Signal perdu'], [null,'Transport inconnu']
+]);
+for (const id of ['xone','cdj:3',null]) assert.throws(() => hybrid.selectReference(id), RangeError);
+assert.equal(hybrid.referenceId, 'midi:live');
+assert.ok(hybrid.stepAt(18000).includes('Stop'));
+assert.throws(() => new DjSimulation('2'), RangeError);
 console.log('Simulation checks passed');
 
 const RecordedSession = require('../main/resources/web/player.js');

@@ -32,7 +32,7 @@ try {
         else { document.body.dataset.browserCheck = e.data.result; document.body.dataset.measurements = e.data.measurements; }
       });</script></body></html>`;
       const parentPath = path.join(dir, `parent-${width}-${height}.html`); fs.writeFileSync(parentPath, parent);
-      const result = spawnSync(browser, ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${path.join(dir, `profile-${width}-${height}`)}`, '--window-size=1500,1000', '--virtual-time-budget=1500', '--dump-dom', pathToFileURL(parentPath).href], {encoding:'utf8', timeout:30000});
+      const result = spawnSync(browser, ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${path.join(dir, `profile-${width}-${height}`)}`, '--window-size=1500,1000', '--virtual-time-budget=5000', '--dump-dom', pathToFileURL(parentPath).href], {encoding:'utf8', timeout:30000});
       const marker = result.stdout?.match(/data-browser-check="([^"]+)"/);
       if (result.status !== 0 || !marker || marker[1] !== 'PASS') throw new Error(`${width}px: ${result.error?.message || result.signal || marker?.[1] || result.stderr || 'no result'}`);
       const simulation = result.stdout.match(/data-simulation-check="([^"]+)"/);

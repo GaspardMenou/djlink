@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1014"><title>DJ Link — régie live</title>
-  <link rel="stylesheet" href="/style.css?v=8"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js" defer></script><script src="/player.js" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script><script src="/app.js?v=7" defer></script>
+  <link rel="stylesheet" href="/style.css?v=9"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=2" defer></script><script src="/player.js?v=2" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script><script src="/app.js?v=8" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -24,6 +24,7 @@
         <option value="4">XDJ-AZ · 4 decks</option>
         <option value="2">2 CDJ · 3000 et 3000X</option>
         <option value="6">6 CDJ · 3000 et 3000X</option>
+        <option value="hybrid">Hybride · 2 CDJ, live, Xone:96</option>
       </select>
       <strong id="sim-name" hidden>Capture locale</strong>
       <button class="quiet" type="button" id="sim-play">Pause</button>
@@ -33,6 +34,29 @@
       <input type="file" id="sim-file" accept=".json,application/json" hidden>
       <button type="button" class="quiet" id="sim-reset" hidden>Mix démo</button>
       <span id="sim-error" role="alert" hidden></span>
+    </section>
+    <section id="hybrid" hidden aria-labelledby="hybrid-title">
+      <div class="hybrid-head"><h2 id="hybrid-title">Régie hybride</h2><span id="hybrid-step"></span><span class="hybrid-outputs">Sorties coupées · aucun envoi</span></div>
+      <div class="hybrid-grid">
+        <div id="reference">
+          <span>Référence lumière simulée</span>
+          <strong id="reference-name"></strong>
+          <div class="source-tempo"><b id="reference-bpm">—</b><small>BPM</small></div>
+          <span id="reference-status" role="status"></span>
+        </div>
+        <div id="hybrid-sources"></div>
+      </div>
+      <template id="source-template">
+        <article class="source">
+          <div class="source-head"><h3></h3><span class="source-signal"></span></div>
+          <div class="source-tempo"><b class="source-bpm"></b><small>BPM</small><span class="source-transport"></span><div class="source-phase"><i></i></div></div>
+          <div class="source-controls" title="Positions des commandes, sans mesure du niveau audio">
+            <div data-control="fader1"><span>Fader 1</span><b></b><div class="source-track"><i></i></div></div>
+            <div data-control="crossfader"><span>Crossfader</span><b></b><div class="source-track"><i></i></div></div>
+          </div>
+          <button type="button" class="quiet source-select"></button>
+        </article>
+      </template>
     </section>
     <div class="workspace">
       <section class="monitor" aria-label="Monitoring des decks">

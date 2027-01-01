@@ -49,6 +49,64 @@ class SessionPlayer {
   time() {
     return (this.offset + (this.paused ? 0 : performance.now()-this.origin)) % this.session.durationMs;
   }
+  // Sources come from the simulation only. A recorded session has none.
+  renderSources(s, t, select) {
+    const sources = s.sources || [];
+    $('hybrid').hidden = !sources.length;
+    if (!sources.length) return;
+    const list = $('hybrid-sources');
+    for (const source of sources) {
+      let card = [...list.children].find(node => node.dataset.source === source.id);
+      if (!card) {
+        card = $('source-template').content.firstElementChild.cloneNode(true);
+        card.dataset.source = source.id;
+        card.querySelector('.source-select').onclick = () => select(source.id);
+        list.append(card);
+      }
+      const text = (selector, value) => updateText(card.querySelector(selector), value);
+      const mixer = source.kind === 'mixer', selected = source.id === s.referenceId;
+      card.classList.toggle('lost', !source.fresh);
+      card.classList.toggle('selected', selected);
+      text('h3', source.label);
+      text('.source-signal', source.fresh ? 'Reçu' : source.ageMs == null ? 'En attente' : 'Signal perdu');
+      card.querySelector('.source-tempo').hidden = card.querySelector('.source-select').hidden = mixer;
+      card.querySelector('.source-controls').hidden = !mixer;
+      if (mixer) {
+        for (const name of ['fader1', 'crossfader']) {
+          const value = source.controls?.[name] ?? null;
+          const control = card.querySelector(`[data-control=${name}]`);
+          updateText(control.querySelector('b'), value == null ? 'Inconnu' : `${value} / 127`);
+          const track = control.querySelector('.source-track');
+          track.classList.toggle('unknown', value == null);
+          track.firstElementChild.style.left = `${(value ?? 0) / 127 * 100}%`;
+        }
+        continue;
+      }
+      text('.source-bpm', bpm(source.bpm));
+      text('.source-transport', {playing:'▶ Lecture', stopped:'■ Stop'}[source.transport] || 'Transport inconnu');
+      card.querySelector('.source-transport').classList.toggle('playing', source.transport === 'playing');
+      const button = card.querySelector('.source-select');
+      button.setAttribute('aria-pressed', String(selected));
+      button.setAttribute('aria-label', `${source.label} comme référence lumière`);
+      updateText(button, selected ? '✓ Référence' : 'Choisir');
+    }
+    const reference = DjSimulation.referenceStatus(sources, s.referenceId);
+    updateText($('reference-name'), reference.source?.label || 'Aucune source');
+    updateText($('reference-bpm'), bpm(reference.bpm));
+    updateText($('reference-status'), reference.reason ? `Suspendue · ${reference.reason.toLowerCase()}` : 'Référence active');
+    $('reference').classList.toggle('suspended', !!reference.reason);
+    updateText($('hybrid-step'), this.session.stepAt(t));
+    this.drawPhases(sources);
+  }
+  drawPhases(sources) {
+    for (const card of $('hybrid-sources').children) {
+      const phase = sources.find(s => s.id === card.dataset.source)?.phase ?? null;
+      const bar = card.querySelector('.source-phase');
+      bar.classList.toggle('unknown', phase == null);
+      bar.title = phase == null ? 'Phase inconnue' : 'Phase dans le temps';
+      bar.firstElementChild.style.transform = `scaleX(${phase ?? 0})`;
+    }
+  }
   start(renderFrame) {
     document.body.classList.add('simulation');
     $('sim-controls').hidden = false;
@@ -62,6 +120,7 @@ class SessionPlayer {
       if (reset || t < this.last) for (const d of s.decks) motions.set(d.number, new DeckMotion());
       this.last = t;
       renderFrame(s);
+      this.renderSources(s, t, id => { this.session.selectReference(id); draw(); });
       seek.value = t;
       $('sim-time').textContent = formatTime(t) + ' / ' + formatTime(this.session.durationMs);
       $('sim-play').textContent = this.paused ? 'Reprendre' : 'Pause';
@@ -94,11 +153,16 @@ class SessionPlayer {
         $('sim-error').textContent = 'Session invalide. Choisis un export JSON de ReplayExport de 16 Mo maximum.';
       } finally { event.target.value = ''; }
     };
-    const demo = () => load(new DjSimulation(Number(setup.value)));
+    const demo = () => load(new DjSimulation(setup.value === 'hybrid' ? 'hybrid' : Number(setup.value)));
     $('sim-reset').onclick = demo;
     setup.onchange = demo;
     demo();
     setInterval(() => { if (!this.paused && !document.hidden) draw(); }, 100);
+    const animate = () => {
+      requestAnimationFrame(animate);
+      if (!this.paused && !document.hidden && this.session.hybrid) this.drawPhases(this.session.sourcesAt(this.time()));
+    };
+    requestAnimationFrame(animate);
   }
 }
 if (typeof module !== 'undefined') module.exports = RecordedSession;
