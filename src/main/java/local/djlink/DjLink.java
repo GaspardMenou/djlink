@@ -81,7 +81,12 @@ public final class DjLink {
     final DatagramSocket oscSocket;
     final MidiInputs midiInputs;
     StageReceiver.Status stageError;
-    StageReceiver stage;
+    volatile StageReceiver stage;
+    PiPairing pairing;
+    private StageReceiver.View stageView(long now) {
+        StageReceiver current = stage;
+        return current == null ? null : current.view(now);
+    }
     LinkInput linkInput;
     volatile MidiDevice midiDevice;
     Receiver midiReceiver;
@@ -545,7 +550,7 @@ public final class DjLink {
     private List<SourceState> observations(LightReference choice, long now) {
         // Normal player routing never needs a MIDI, Link or bridge snapshot on the clock thread.
         if (!choice.explicit() || (choice.deck() != 0 && monitorInputs.isEmpty())) return List.of();
-        return externalSources(now, stage == null ? null : stage.view(now));
+        return externalSources(now, stageView(now));
     }
 
     OutputSource outputSource(long now, Settings cfg) {
@@ -633,7 +638,7 @@ public final class DjLink {
 
     private Map<String, Object> state(boolean live) {
         long now = nanoTime.getAsLong();
-        StageReceiver.View stageView = stage == null ? null : stage.view(now);
+        StageReceiver.View stageView = stageView(now);
         var observations = externalSources(now, stageView);
         Settings cfg;
         Map<String, Object> s = new LinkedHashMap<>();
@@ -1230,17 +1235,24 @@ public final class DjLink {
     void http(HttpExchange e) throws IOException {
         try {
             String path = e.getRequestURI().getPath();
+            boolean pi = path.equals("/api/pi");
             boolean inputs = path.equals("/api/inputs");
             boolean reference = path.equals("/api/reference");
             boolean post = e.getRequestMethod().equals("POST");
             if ((post && (path.equals("/api/settings") || path.equals("/api/capture") || inputs || reference))
-                || (inputs && e.getRequestMethod().equals("GET"))) {
+                || (inputs && e.getRequestMethod().equals("GET"))
+                || (pi && (post || e.getRequestMethod().equals("GET")))) {
                 String origin = e.getRequestHeaders().getFirst("Origin");
                 String host = e.getRequestHeaders().getFirst("Host");
                 if (!e.getRemoteAddress().getAddress().isLoopbackAddress() || host == null
                     || !(host.equals("localhost:8080") || host.equals("127.0.0.1:8080"))
                     || (origin != null && !origin.equals("http://" + host))) {
                     json(e, 403, Map.of("error", "Utilise http://localhost:8080 sur la machine qui héberge DJ Link."));
+                    return;
+                }
+                if (pi) {
+                    if (pairing == null) json(e, 409, Map.of("error", "Configuration manuelle de passerelle active."));
+                    else pairing.http(e);
                     return;
                 }
                 if (!post) { json(e, 200, inputSettings()); return; }
@@ -1293,7 +1305,7 @@ public final class DjLink {
                     data.put("playing", bpm > 0); data.put("deck", source.deck()); data.put("timestamp", System.currentTimeMillis());
                     json(e, 200, data);
                 }
-                case "/", "/app.js", "/regie.js", "/timecode.js", "/local-player.js", "/rhythm.js", "/motion.js", "/waves.js", "/simulation.js", "/player.js", "/wave-renderer.js", "/palette.js", "/style.css" -> {
+                case "/", "/app.js", "/pi.js", "/regie.js", "/timecode.js", "/local-player.js", "/rhythm.js", "/motion.js", "/waves.js", "/simulation.js", "/player.js", "/wave-renderer.js", "/palette.js", "/style.css" -> {
                     if (path.equals("/")) e.getResponseHeaders().set("Content-Security-Policy", "media-src blob:");
                     String asset = path.equals("/") ? "index.html" : path.substring(1);
                     try (InputStream in = getClass().getResourceAsStream("/web/" + asset)) {
@@ -1334,6 +1346,10 @@ public final class DjLink {
         DjLink app = new DjLink();
         String stageConfig = System.getProperty("djlink.stageConfig", System.getenv("DJLINK_STAGE_CONFIG"));
         app.startStage(stageConfig);
+        if (stageConfig == null || stageConfig.isBlank()) {
+            app.pairing = new PiPairing(app, Path.of(System.getProperty("user.home"), ".djlink", "stage"));
+            app.pairing.restore();
+        }
         app.startLink(System.getProperty("djlink.linkPort", System.getenv("DJLINK_LINK_PORT")));
         app.midiInputs.startMonitoring();
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", 8080), 0);
@@ -1364,6 +1380,7 @@ public final class DjLink {
             logWorker.execute(app::diagnosticsTick); logWorker.shutdown();
             try { logWorker.awaitTermination(500, TimeUnit.MILLISECONDS); }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            if (app.pairing != null) app.pairing.close();
             if (app.stage != null) app.stage.close();
             if (app.linkInput != null) app.linkInput.close();
             app.midiInputs.close();

@@ -26,7 +26,40 @@ final class StageProtocol {
         }
     }
     record Frame(int version, String id, String link, long sequence, String boot, long sampledNanos,
-                 List<Reading> sources) { }
+                 List<Reading> sources, Levels meters) {
+        Frame(int version, String id, String link, long sequence, String boot, long sampledNanos, List<Reading> sources) {
+            this(version, id, link, sequence, boot, sampledNanos, sources, null);
+        }
+    }
+
+    // Only aggregates. Never accept PCM, device names, gain commands or arbitrary channel counts.
+    record Channel(String id, double left, double right, double rms, double peak, double low, double mid,
+                   double high, boolean alert) { }
+    record Levels(String state, double threshold, List<Channel> channels) {
+        void validate() throws IOException {
+            require(state != null && Set.of("off", "connecting", "live", "offline").contains(state));
+            require(threshold >= -60 && threshold <= 0 && channels != null);
+            require(channels.size() == ("live".equals(state) ? 5 : 0));
+            for (int i=0; i<channels.size(); i++) {
+                Channel ch = channels.get(i);
+                require(ch != null && List.of("1","2","3","4","mix").get(i).equals(ch.id));
+                for (double db : new double[]{ch.left, ch.right, ch.rms, ch.peak, ch.low, ch.mid, ch.high})
+                    require(db >= -96 && db <= 12);
+                require(ch.alert == (ch.peak >= threshold));
+            }
+        }
+        static Levels load(java.nio.file.Path file) {
+            try {
+                long age = System.currentTimeMillis() - java.nio.file.Files.getLastModifiedTime(file).toMillis();
+                if (age >= 0 && age < 1000 && java.nio.file.Files.size(file) <= MAX_BYTES) {
+                    var value = JSON.fromJson(java.nio.file.Files.readString(file), Levels.class);
+                    value.validate();
+                    return value;
+                }
+            } catch (IOException | RuntimeException ignored) { }
+            return new Levels("offline", -3, List.of());
+        }
+    }
     record Reading(String kind, String session, long sequence, boolean fresh, Long ageMs,
                    Double bpm, Double phase, String transport, SourceState.Controls controls, boolean portLost, Integer peers) {
         static Reading from(SourceState input, long sampledNanos, String sessionId) {

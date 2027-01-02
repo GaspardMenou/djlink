@@ -226,7 +226,7 @@ function checkDecision() {
   const valid = online && (peer ? current.candidates[pc]?.code === peer.code &&
     current.candidates[pc]?.address === peer.address : current.paired === pc);
   const suffix = $('suffix').value.toUpperCase();
-  const matched = !peer || suffix === peer.code.slice(-4);
+  const matched = !peer || /^[0-9A-F]{4}$/.test(suffix);
   if (!valid) $('decisionError').textContent = 'Association indisponible. Annule et vérifie la demande.';
   else if (peer && suffix.length === 4 && !matched) $('decisionError').textContent = 'Code différent. Annule et vérifie le PC.';
   $('proceed').disabled = busy || !valid || !matched || !!peer && !$('matches').checked;
@@ -242,7 +242,7 @@ $('decide').onsubmit = event => {
   if ($('proceed').disabled) return;
   const {peer, pc} = pending;
   action(async () => {
-    await api(peer ? 'approve' : 'revoke', {pc});
+    await api(peer ? 'approve' : 'revoke', peer ? {pc, suffix: $('suffix').value.toUpperCase()} : {pc});
     $('decision').close();
     notice(peer ? 'PC autorisé. Confirme aussi la passerelle dans DJ Link.' : 'PC révoqué. Retire également la passerelle sur le PC.');
   });

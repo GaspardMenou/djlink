@@ -17,10 +17,12 @@ public final class StageBridge {
                 return;
             }
             boolean check = args.length == 2 && args[0].equals("--check");
-            if (!check && args.length != 1)
+            boolean managed = args.length == 2 && args[0].equals("--managed");
+            Path runtime = managed ? Path.of(args[1]).toAbsolutePath().getParent() : null;
+            if (!managed && !check && args.length != 1)
                 throw new IllegalArgumentException("StageBridge --ports | [--check] fichier.properties");
             StageConfig config = StageConfig.read(Path.of(args[args.length - 1]));
-            if (config.clock().isEmpty() && config.xone().isEmpty() && config.linkPort() == null)
+            if (!managed && config.clock().isEmpty() && config.xone().isEmpty() && config.linkPort() == null)
                 throw new IOException("Sélectionne une entrée MIDI ou le port local de Carabiner");
             if (check) {
                 inputs.checkSelection(config.clock(), config.xone());
@@ -35,7 +37,7 @@ public final class StageBridge {
                 }));
                 if (link != null) link.start();
                 inputs.startMonitoring();
-                connect(config, now -> {
+                connect(config, runtime, now -> {
                     var sources = new ArrayList<>(inputs.snapshots(now));
                     if (link != null) sources.add(link.snapshot(now));
                     return sources;
@@ -44,18 +46,26 @@ public final class StageBridge {
         }
     }
 
-    private static void connect(StageConfig config, LongFunction<List<SourceState>> snapshots)
+    private static void connect(StageConfig config, Path runtime, LongFunction<List<SourceState>> snapshots)
         throws InterruptedException {
         String boot = UUID.randomUUID().toString();
         boolean retry = false;
         while (!Thread.currentThread().isInterrupted()) {
             try (var socket = (SSLSocket)config.tls().getSocketFactory().createSocket()) {
-                socket.connect(config.address(), 2000);
+                var address = config.address();
+                if (runtime != null) {
+                    String ip = java.nio.file.Files.readString(runtime.resolve("address")).strip();
+                    if (!ip.matches("[0-9.]{7,15}")) throw new IOException("Adresse invalide");
+                    address = new java.net.InetSocketAddress(ip, address.getPort());
+                }
+                socket.connect(address, 2000);
                 config.authenticate(socket);
                 retry = false;
                 System.err.println("Régie authentifiée pour " + config.id());
-                serve(socket, config.id(), boot, snapshots);
+                if (runtime != null) System.out.println("CONNECTED");
+                serve(socket, config.id(), boot, snapshots, runtime);
             } catch (IOException e) {
+                if (runtime != null && !retry) System.out.println("DISCONNECTED");
                 if (!retry) System.err.println("Régie indisponible, nouvelle tentative dans 2 s");
                 retry = true;
                 Thread.sleep(2000);
@@ -65,6 +75,11 @@ public final class StageBridge {
 
     static void serve(SSLSocket socket, String id, String boot, LongFunction<List<SourceState>> inputs)
         throws IOException, InterruptedException {
+        serve(socket, id, boot, inputs, null);
+    }
+
+    private static void serve(SSLSocket socket, String id, String boot, LongFunction<List<SourceState>> inputs,
+                              Path runtime) throws IOException, InterruptedException {
         var in = new DataInputStream(socket.getInputStream());
         var out = new DataOutputStream(socket.getOutputStream());
         String link = null, lastSession = null, linkGeneration = null;
@@ -93,7 +108,8 @@ public final class StageBridge {
                 }
                 observations.add(Reading.from(source, now, session));
             }
-            write(out, new Frame(VERSION, id, link, seq, boot, now, observations));
+            write(out, new Frame(VERSION, id, link, seq, boot, now, observations,
+                runtime == null ? null : Levels.load(runtime.resolve("meters.json"))));
             Thread.sleep(50);
         }
     }

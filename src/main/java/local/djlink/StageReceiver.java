@@ -32,6 +32,11 @@ final class StageReceiver implements AutoCloseable {
 
     int port() { return server.getLocalPort(); }
 
+    Levels meters(long now) {
+        Sample sample = latest;
+        return sample.frame() != null && now - sample.received() < 1000 * MS ? sample.frame().meters() : null;
+    }
+
     View view(long now) {
         Sample sample = latest;
         Frame frame = sample.frame();
@@ -101,7 +106,10 @@ final class StageReceiver implements AutoCloseable {
     static void validate(Poll poll, Frame previous, Frame frame, long rtt) throws IOException {
         require(rtt >= 0 && rtt <= MAX_RTT && frame.version() == VERSION && poll.id().equals(frame.id())
             && poll.link().equals(frame.link()) && frame.sequence() == poll.sequence() && token(frame.boot()));
-        require(frame.sources() != null && !frame.sources().isEmpty() && frame.sources().size() <= KINDS.size() + 1);
+        if (frame.meters() != null) frame.meters().validate();
+        require(frame.sources() != null && (!frame.sources().isEmpty() || frame.meters() != null)
+            && frame.sources().size() <= KINDS.size() + 1);
+        if (previous != null) require(previous.sources().size() == frame.sources().size());
         if (previous != null) require(previous.boot().equals(frame.boot())
             && frame.sampledNanos() - previous.sampledNanos() > 0);
         Set<String> kinds = new HashSet<>();
@@ -114,7 +122,6 @@ final class StageReceiver implements AutoCloseable {
                 continue;
             }
             // The headless configuration cannot change within a connection. No partial snapshots.
-            require(previous.sources().size() == frame.sources().size());
             Reading old = previous.sources().stream().filter(o -> o.kind().equals(r.kind())).findFirst()
                 .orElseThrow(() -> new IOException("Source inattendue"));
             if (!old.session().equals(r.session())) {
