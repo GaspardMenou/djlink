@@ -1,0 +1,25 @@
+[Unit]
+Description=DJ Link — premier accès hors réseau
+After=djlink-pi.service systemd-user-sessions.service
+ConditionPathExists=!/var/lib/djlink/settings.json
+
+[Service]
+User=djlink
+Group=djlink
+SupplementaryGroups=djlinkexport
+ExecStart=/usr/bin/python3 -B /opt/djlink/claim.py
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVTDisallocate=yes
+StandardError=null
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

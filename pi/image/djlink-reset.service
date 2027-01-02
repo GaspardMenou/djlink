@@ -1,0 +1,25 @@
+[Unit]
+Description=DJ Link — récupération locale depuis la carte SD
+RequiresMountsFor=/boot/firmware
+Before=djlink-pi.service djlink-claim.service
+ConditionPathExists=/boot/firmware/DJLINK-RESET-ADMIN.TXT
+
+[Service]
+Type=oneshot
+User=djlink
+Group=djlink
+StateDirectory=djlink
+StateDirectoryMode=0700
+UMask=0077
+ExecCondition=/usr/bin/test -f /boot/firmware/DJLINK-RESET-ADMIN.TXT
+ExecCondition=/usr/bin/test ! -s /boot/firmware/DJLINK-RESET-ADMIN.TXT
+# Consume first to prevent repeated resets on a read-only or failing card.
+# This fixed-path removal alone runs as root. The application always runs as djlink.
+ExecStartPre=+/usr/bin/rm -- /boot/firmware/DJLINK-RESET-ADMIN.TXT
+ExecStart=/usr/bin/python3 -B /opt/djlink/pi/server.py --reset-admin
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

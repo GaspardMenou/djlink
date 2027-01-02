@@ -1,0 +1,31 @@
+[Unit]
+Description=DJ Link — gestion locale et passerelle de scène
+After=network.target sound.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=djlink
+Group=djlink
+SupplementaryGroups=audio
+StateDirectory=djlink
+StateDirectoryMode=0700
+RuntimeDirectory=djlink
+RuntimeDirectoryMode=0700
+WorkingDirectory=/opt/djlink
+ExecStart=/usr/bin/python3 -B /opt/djlink/pi/server.py
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target
