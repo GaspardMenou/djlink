@@ -6,7 +6,35 @@ Le régisseur ouvre le site du Raspberry Pi, voit les platines et les machines, 
 
 Ce document décrit une cible. La bêta 7 garde le moteur principal sur ordinateur. Son Pi collecte du MIDI, la Xone, des mesures USB et éventuellement Link via Carabiner. Son lecteur web lit sur le PC. Elle ne sert pas de fichiers aux CDJ et ne commande pas leur transport.
 
-## Quel matériel réunir en premier ?
+## Commencer maintenant avec le PC seul
+
+**Aucun achat nécessaire pour les premiers lots.** La configuration disponible est un ordinateur seul. Les premiers développements viseront deux processus locaux, le moteur de simulation et le navigateur, puis le déploiement du même moteur sur le Pi. Pas de date de banc matériel fixée.
+
+### Déjà essayable dans la bêta 7
+
+Depuis la racine du dépôt, ces commandes produisent trois pages autonomes dans `target/`. Elles embarquent leurs données fictives. Ouvrir les fichiers dans un navigateur. Aucun serveur ni matériel connecté n’est nécessaire.
+
+```sh
+python3 scripts/build-demo.py
+python3 scripts/build-demo.py --regie
+python3 scripts/build-demo.py --sequences
+```
+
+| Fichier | Geste à essayer | Résultat attendu |
+| --- | --- | --- |
+| `DJ-Link-Simulateur.html` | Passer de quatre decks AZ à deux puis six CDJ et au profil hybride. | La disposition suit les lecteurs simulés. Le mode quatre decks représente l’AZ autonome. |
+| `DJ-Link-Regie.html` | Comparer les sources à 150 et 148 BPM, sélectionner une référence puis observer sa validité. | Les horloges restent distinctes. Les événements de patterns sont fictifs. [Scénario chronométré](regie-live.md). |
+| `DJ-Link-Sequences.html` | Sélectionner le morceau du CDJ 1, préparer dix secondes, armer le segment puis désarmer. | Le repère visuel suit le lecteur choisi. Il n’émet aucun timecode. Le lecteur de fichiers du navigateur est indépendant et peut produire du son sur le PC. |
+
+Utiliser ces fichiers pour l’essai isolé. Basculer une application déjà en direct sur « Simulateur » ne coupe pas ses éventuelles sorties. Le parcours de commande d’une platine depuis la régie reste à développer.
+
+### Trois démonstrations à construire sans matériel
+
+1. **Serveur local sur boucle locale uniquement.** Le PC joue le rôle du futur Pi. Ouvrir deux profils de navigateur, désigner un opérateur, vérifier le refus de commande du second, fermer les vues puis retrouver la session du moteur. Le simulateur HTML actuel embarque son état dans la page et ne valide pas cette persistance.
+2. **Régie personnalisable.** Créer une vue, déplacer un composant, enregistrer côté serveur puis exporter sur le PC. Relancer le moteur et vérifier les dispositions, le conflit de révision et l’absence de commande restaurée.
+3. **CDJ et console fictives.** Fournir un catalogue factice et un lecteur simulé avec deux comportements de chargement, en pause ou avec lecture immédiate. Injecter une mauvaise piste, un lecteur occupé, une coupure et une réponse tardive. Contrôler qu’aucun départ supplémentaire n’est produit. Comparer les événements MA2 et MA3 dans un journal de test sans les émettre.
+
+## Quand du matériel sera disponible
 
 **Pour une première séance, viser un Pi et une seule CDJ.** L’AZ, une deuxième platine et les consoles lumière peuvent venir à d’autres séances. Les prototypes et les essais de simulation continuent sans matériel. La bêta 7 ne permet pas encore de tester le départ distant depuis DJ Link.
 
