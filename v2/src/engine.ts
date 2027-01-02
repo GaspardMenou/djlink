@@ -10,7 +10,7 @@ const UNKNOWN_BEATS = 8;
 // [titre, artiste, bpm, durée, position initiale, cues]
 const TRACKS: readonly (readonly [string, string, number, number, number, readonly number[]])[] = [
   ['Verre Fumé', 'Nox Avelane', 200, 228_000, 114_000, [0, 38_400, 96_000, 172_800]],
-  ['Orbite Basse', 'Les Satellites Lents', 200, 246_000, 123_000, [0, 48_000, 105_600, 192_000]],
+  ['Orbite Basse', 'Les Satellites Lents', 200, 246_000, 124_800, [0, 48_000, 105_600, 192_000]],
   ['Marée Électrique', 'Ilo Vasseur', 196, 204_000, 100_000, [0, 29_400, 88_200, 156_800]],
   ['Dernier Métro pour Vénus', 'Camille Orage', 204, 282_000, 140_000, [0, 56_470, 131_765, 225_882]],
 ];

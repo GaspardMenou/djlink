@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  Maximize,
+  Minimize,
   AudioLines,
   CircleStop,
   Monitor,
@@ -21,6 +23,7 @@ import type { Command, Deck, Size, Snapshot } from '../src/protocol.ts';
 import { useSession } from './connection.ts';
 import { Workspace } from './Workspace.tsx';
 import { Wave } from './Wave.tsx';
+import '@fontsource/barlow-condensed/latin-700-italic.css';
 import './style.css';
 
 type Send = (command: Command) => void;
@@ -129,11 +132,10 @@ function Strip({
           <div className="loopTag">
             <Repeat2 />
             {loop.size === 'unknown' ? 'Boucle active' : (loop.size === 0.25 ? '¼' : loop.size) + ' temps'}
-            {loop.start !== null && loop.end !== null && (
-              <span>
-                IN {time(loop.start)}　OUT {time(loop.end)}
-              </span>
-            )}
+          </div>
+        )}
+        {loop && (
+          <div className="exitLoop">
             <button disabled={!canPlay} onClick={() => send({ type: 'exit', deck: id })}>
               Sortir
             </button>
@@ -179,11 +181,22 @@ function Diagnostic({ state, send, operator }: { state: Snapshot; send: Send; op
 function App() {
   const { snapshot, send, operator, error, warn, ready } = useSession();
   const [page, navigate] = useState(route);
+  const [stage, setStage] = useState(false);
   const [zoom, setZoom] = useState<number>();
   useEffect(() => {
-    const onHash = () => navigate(route());
+    const onHash = () => {
+      setStage(false);
+      navigate(route());
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setStage(false);
+    };
+    window.addEventListener('keydown', escape);
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('keydown', escape);
+    };
   }, []);
   useEffect(() => setZoom(undefined), [snapshot?.state.layout.revision, snapshot?.state.session]);
   if (!snapshot)
@@ -202,7 +215,7 @@ function App() {
   const master = state.decks.find((d) => d.master);
   return (
     <>
-      <header>
+      <header hidden={stage}>
         <div className="brand">
           <AudioLines strokeWidth={2.8} />
           DJ Link <small>V2</small>
@@ -249,12 +262,31 @@ function App() {
         )
       )}
       {page === 'mix' && (
-        <main>
+        <main className={stage ? 'stage' : ''}>
           <div className="bar">
             <div>
-              <b>Master</b>{' '}
+              {stage && (
+                <span className="stageMark">
+                  DJ LINK <em>SIM</em>
+                </span>
+              )}
+              <b className="masterLabel">Master</b>{' '}
               {master ? 'D' + master.id + '　' + master.bpm.toFixed(1) + ' BPM' : 'Indisponible'}
             </div>
+            {stage && (
+              <div className="beatmeter" aria-hidden="true">
+                {[0, 1, 2, 3].map((beat) => (
+                  <b
+                    className={
+                      master?.playing && Math.floor((master.position * master.bpm) / 60000) % 4 === beat
+                        ? 'lit'
+                        : ''
+                    }
+                    key={beat}
+                  />
+                ))}
+              </div>
+            )}
             <div className="bands">
               <span>Graves</span>
               <span>Médiums</span>
@@ -268,6 +300,10 @@ function App() {
               <button aria-label="Zoomer" disabled={span <= 2} onClick={() => setZoom(span / 2)}>
                 <Plus />
               </button>
+              <button className="stageButton" aria-pressed={stage} onClick={() => setStage(!stage)}>
+                {stage ? <Minimize /> : <Maximize />}
+                {stage ? 'Régie' : 'Scène'}
+              </button>
             </div>
           </div>
           <div
@@ -275,7 +311,7 @@ function App() {
             style={{ gridTemplateRows: 'repeat(' + decks.length + ', minmax(142px, 1fr))' }}
           >
             {decks.map((deck) => (
-              <Strip key={deck.id} {...{ deck, received, zoom: span, send, operator }} />
+              <Strip key={deck.id} {...{ deck, received, zoom: span, send, operator: operator && !stage }} />
             ))}
           </div>
         </main>
@@ -284,7 +320,7 @@ function App() {
         <Workspace {...{ state, operator }} save={(layout) => send({ type: 'layout', layout })} />
       </div>
       {page === 'diagnostic' && <Diagnostic {...{ state, operator, send }} />}
-      <footer>
+      <footer hidden={stage}>
         <span>
           <i className={ready ? '' : 'red'} />
           {ready ? 'Serveur local' : 'Déconnecté'}

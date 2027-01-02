@@ -17,16 +17,17 @@ function energy(ms: number, bpm: number, seed: number): [number, number, number]
   const section = Math.floor(beat / 32);
   const sectionLevel = noise(section, seed);
   const breakLevel = sectionLevel < 0.18 ? 0.27 : sectionLevel < 0.32 ? 0.55 : 1;
-  const kick = Math.exp(-((beat % 1) * 11));
-  const snare = Math.exp(-(((beat + 1) % 2) * 9));
-  const grain = noise(Math.floor(ms / 19), seed);
-  const detail = noise(Math.floor(ms / 47), seed + 7);
-  const phrase = 0.72 + 0.28 * noise(bar, seed + 3);
-  return [
-    clamp((0.14 + kick * 0.86 + grain * 0.22) * breakLevel * phrase, 0.02, 1),
-    clamp((0.12 + snare * 0.48 + detail * 0.48) * breakLevel, 0.02, 0.92),
-    clamp((0.06 + grain * 0.43 + snare * 0.18) * (breakLevel * 0.7 + 0.3), 0.02, 0.65),
-  ];
+  const phase = beat % 1;
+  const kick = Math.exp(-phase * 8);
+  const snare = Math.exp(-(((beat + 1) % 2) * 13));
+  const grain = 0.6 * noise(Math.floor(ms / 6), seed) + 0.4 * noise(Math.floor(ms * 2), seed + 1);
+  const transient = Math.exp(-((beat * 2) % 1) * 11);
+  const phrase = (0.66 + 0.34 * noise(bar, seed + 3)) * (0.66 + 0.34 * noise(Math.floor(beat), seed + 11));
+  const bass = (kick * 0.97 + 0.08 + grain * 0.14) * phrase * breakLevel;
+  const mids =
+    (0.04 + 0.33 * snare + 0.21 * noise(Math.floor(ms / 47), seed + 7) + 0.13 * grain) * breakLevel;
+  const high = (0.03 + grain * 0.14 + transient * 0.24) * (breakLevel * 0.7 + 0.3);
+  return [clamp(bass + mids * 0.67 + high * 0.5, 0, 1), clamp(mids + high * 0.6, 0, 0.8), high];
 }
 
 export function Wave({ deck, received, zoom, onSeek }: Props) {
@@ -56,9 +57,6 @@ export function Wave({ deck, received, zoom, onSeek }: Props) {
       canvas.height = Math.max(1, Math.round(height * ratio));
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     };
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    resize();
     const draw = (now: number) => {
       const { deck: d, received: at, zoom: spanSeconds } = current.current;
       const duration = Math.max(0, d.duration || 0);
@@ -83,8 +81,14 @@ export function Wave({ deck, received, zoom, onSeek }: Props) {
       lastPosition = position;
       lastSpan = spanSeconds;
       lastLoop = loop;
-      const span = Math.max(1, spanSeconds) * 1000;
-      const start = position - span * 0.4;
+      // Keep boundaries stationary even when a full turn fits between two frames.
+      const bounds =
+        loop?.start != null && loop.end != null && loop.end > loop.start
+          ? { start: loop.start, end: loop.end, length: loop.end - loop.start }
+          : null;
+      const windowMs = Math.max(1, spanSeconds) * 1000;
+      const span = bounds ? clamp(windowMs, bounds.length * 1.5, bounds.length * 10) : windowMs;
+      const start = bounds ? (bounds.start + bounds.end - span) * 0.5 : position - span * 0.4;
       const xAt = (time: number) => ((time - start) / span) * width;
       const overviewH = 20;
       const overviewY = height - overviewH;
@@ -96,7 +100,7 @@ export function Wave({ deck, received, zoom, onSeek }: Props) {
       const beatMs = 60000 / bpm;
       const seed = d.id * 19 + [...(d.title || '')].reduce((a, c) => a + c.charCodeAt(0), 0);
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = '#0b1017';
+      ctx.fillStyle = '#0b0c14';
       ctx.fillRect(0, 0, width, height);
       ctx.save();
       ctx.beginPath();
@@ -116,40 +120,54 @@ export function Wave({ deck, received, zoom, onSeek }: Props) {
           ctx.fillText(String(Math.floor(b / 4) + 1), x + 3, 12);
         }
       }
-      if (loop?.start != null && loop.end != null && loop.end > loop.start) {
-        const left = xAt(loop.start),
-          right = xAt(loop.end);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(left, 15, right - left, waveBottom - 15);
-        ctx.clip();
-        ctx.fillStyle = 'rgba(255,173,54,.11)';
-        ctx.fillRect(left, 15, right - left, waveBottom - 15);
-        ctx.strokeStyle = 'rgba(255,173,54,.18)';
-        for (let x = left - height; x < right + height; x += 9) {
-          ctx.beginPath();
-          ctx.moveTo(x, waveBottom);
-          ctx.lineTo(x + height, waveBottom - height);
-          ctx.stroke();
-        }
-        ctx.restore();
-        ctx.fillStyle = '#ffb24d';
-        ctx.font = 'bold 9px system-ui';
-        ctx.fillText('IN', left - 12, 25);
-        ctx.fillText('OUT', right + 3, 25);
+      const left = bounds ? xAt(bounds.start) : -1;
+      const right = bounds ? xAt(bounds.end) : -1;
+      const yellow = '#ffdb35';
+      if (bounds) {
+        const light = ctx.createLinearGradient(0, 0, 0, waveBottom);
+        light.addColorStop(0, 'rgba(255,215,25,.38)');
+        light.addColorStop(0.5, 'rgba(255,200,0,.14)');
+        light.addColorStop(1, 'rgba(255,215,25,.33)');
+        ctx.fillStyle = light;
+        ctx.fillRect(left, 0, right - left, waveBottom);
       }
-      for (let x = 0; x < width; x += 2) {
+      for (let x = 0; x < width; x += 1) {
         const time = start + (x / width) * span;
         if (time < 0 || (duration && time > duration)) continue;
         const [low, mid, high] = energy(time, bpm, seed);
-        for (const [value, color] of [
-          [low, '#3689ff'],
-          [mid * 0.68, '#ff9842'],
-          [high * 0.48, '#f4f8ff'],
-        ] as const) {
-          const h = Math.max(1, value * amplitude);
-          ctx.fillStyle = color;
-          ctx.fillRect(x, center - h, 1.5, h * 2);
+        const lit = x >= left && x < right;
+        const h = Math.max(1, low * amplitude);
+        const m = Math.max(1, mid * amplitude * 0.85);
+        const t = Math.max(1, high * amplitude * 0.6);
+        ctx.fillStyle = lit ? '#ffd231' : '#377cfa';
+        ctx.fillRect(x, center - h, 1, h * 2);
+        ctx.fillStyle = lit ? '#ffe87e' : '#ff964a';
+        ctx.fillRect(x, center - m, 1, m * 2);
+        ctx.fillStyle = '#f6f7ff';
+        ctx.fillRect(x, center - t, 1, t * 2);
+      }
+      if (bounds) {
+        ctx.fillStyle = 'rgba(6,7,14,.32)';
+        ctx.fillRect(0, 0, left, waveBottom);
+        ctx.fillRect(right, 0, width - right, waveBottom);
+        ctx.fillStyle = yellow;
+        ctx.fillRect(left, waveBottom - 2, right - left, 2);
+        ctx.fillRect(left, 0, right - left, 2);
+        for (const [x, sign] of [
+          [left, 1],
+          [right, -1],
+        ]) {
+          ctx.fillRect(x - 1, 0, 2, waveBottom);
+          for (const [y, dir] of [
+            [0, 1],
+            [waveBottom, -1],
+          ]) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - sign * 13, y);
+            ctx.lineTo(x, y + dir * 13);
+            ctx.fill();
+          }
         }
       }
       ctx.fillStyle = 'rgba(194,214,238,.18)';
@@ -165,7 +183,9 @@ export function Wave({ deck, received, zoom, onSeek }: Props) {
         ctx.font = 'bold 9px system-ui';
         ctx.fillText(String.fromCharCode(65 + i), x + 4, 27);
       });
-      const playX = width * 0.4;
+      const playX = xAt(position);
+      ctx.fillStyle = '#0b0c1499';
+      ctx.fillRect(playX - 1.5, 0, 3, waveBottom);
       ctx.fillStyle = '#fff';
       ctx.fillRect(playX - 0.5, 0, 1, waveBottom);
       ctx.beginPath();
@@ -174,7 +194,7 @@ export function Wave({ deck, received, zoom, onSeek }: Props) {
       ctx.lineTo(playX, 5);
       ctx.fill();
       ctx.restore();
-      ctx.fillStyle = '#111c2a';
+      ctx.fillStyle = '#171925';
       ctx.fillRect(0, overviewY, width, overviewH);
       if (duration > 0) {
         const middle = overviewY + overviewH / 2;
@@ -187,14 +207,33 @@ export function Wave({ deck, received, zoom, onSeek }: Props) {
           ctx.fillStyle = '#d6e7f7';
           ctx.fillRect(x, middle - high * 2, 1.5, high * 4);
         }
+        for (const cue of d.cues) {
+          ctx.fillStyle = '#57ebcb';
+          ctx.fillRect((cue / duration) * width, overviewY, 2, 5);
+        }
         ctx.fillStyle = 'rgba(128,176,232,.12)';
         ctx.fillRect(0, overviewY, clamp(position / duration, 0, 1) * width, overviewH);
+        if (bounds) {
+          ctx.fillStyle = yellow;
+          ctx.fillRect(
+            (bounds.start / duration) * width,
+            overviewY,
+            Math.max(3, (bounds.length / duration) * width),
+            overviewH
+          );
+        }
         ctx.fillStyle = '#fff';
         ctx.fillRect(clamp(position / duration, 0, 1) * Math.max(0, width - 1), overviewY, 1, overviewH);
       }
       frame = requestAnimationFrame(draw);
     };
-    frame = requestAnimationFrame(draw);
+    const observer = new ResizeObserver(() => {
+      // Setting canvas dimensions clears it, repaint in the same frame.
+      cancelAnimationFrame(frame);
+      resize();
+      draw(performance.now());
+    });
+    observer.observe(canvas);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();

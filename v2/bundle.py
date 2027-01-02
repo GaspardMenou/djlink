@@ -12,6 +12,7 @@ with ZipFile(OUTPUT, 'w', ZIP_DEFLATED) as archive:
         for file in sorted((ROOT / folder).rglob('*')):
             if file.is_file() and file != ROOT / 'web/index.html':
                 archive.write(file, file.relative_to(ROOT))
+    archive.write(ROOT / 'node_modules/@fontsource/barlow-condensed/LICENSE', 'licenses/Barlow.txt')
     archive.write(ROOT.parent / 'LICENSE', 'LICENSE.txt')
     for lib in ('react', 'react-dom', 'lucide-react', 'scheduler'):
         archive.write(ROOT / 'node_modules' / lib / 'LICENSE', 'licenses/' + lib + '.txt')

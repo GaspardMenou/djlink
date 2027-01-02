@@ -1,11 +1,11 @@
 :root {
-  --bg: #080d13;
-  --panel: #101822;
-  --edge: #263242;
+  --bg: #09090f;
+  --panel: #161721;
+  --edge: #2d2e40;
   --text: #edf4fc;
   --soft: #9cadc1;
-  --cyan: #62e1e2;
-  --gold: #ffb750;
+  --accent: #b3a5ff;
+  --gold: #ffda32;
   --green: #77e9b5;
   color: var(--text);
   background: var(--bg);
@@ -33,8 +33,8 @@ p {
 button,
 select,
 .button {
-  background: #1b2736;
-  border: 1px solid #334357;
+  background: #242536;
+  border: 1px solid #38394c;
   border-radius: 6px;
   color: inherit;
   font: inherit;
@@ -57,16 +57,16 @@ select:hover,
 button:disabled {
   cursor: default;
   color: #8898ab;
-  border-color: #263445;
-  background: #16202d;
+  border-color: #2c2d40;
+  background: #1b1c28;
 }
 button.primary:enabled {
-  color: #052e35;
-  background: var(--cyan);
+  color: #120f22;
+  background: var(--accent);
   border-color: transparent;
 }
 button.primary:hover:enabled {
-  background: #9df8f3;
+  background: #cec3ff;
 }
 :focus-visible,
 .button:focus-within {
@@ -103,26 +103,28 @@ footer span,
 header {
   padding: 0 20px;
   gap: 4vw;
-  background: #101721;
+  background: #14141f;
   border-bottom: 1px solid var(--edge);
 }
 .brand {
-  font-weight: 780;
-  letter-spacing: -0.7px;
-  font-size: 21px;
+  font:
+    italic 700 26px/1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.3px;
   gap: 8px;
   white-space: nowrap;
 }
 .brand svg {
-  color: var(--cyan);
+  color: var(--accent);
   width: 29px;
   height: 29px;
 }
 .brand small {
   font-size: 10px;
   letter-spacing: 0.3px;
-  background: #1f3a43;
-  color: var(--cyan);
+  background: #322850;
+  color: var(--accent);
   padding: 2px 5px;
   border-radius: 4px;
 }
@@ -141,7 +143,7 @@ nav a {
 }
 nav a[aria-current],
 nav a:hover {
-  color: var(--cyan);
+  color: var(--accent);
   border-color: currentColor;
 }
 .session {
@@ -223,12 +225,13 @@ main {
   grid-template-columns: clamp(308px, 25vw, 390px) minmax(0, 1fr);
   border: 1px solid var(--edge);
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: 5px;
   overflow: hidden;
 }
 .strip.looping {
-  border-color: #b27930;
-  box-shadow: inset 3px 0 var(--gold);
+  border-color: #eab72d;
+  box-shadow: inset 4px 0 var(--gold);
+  background: linear-gradient(100deg, #362b13 0%, #171721 25%);
 }
 .identity {
   display: flex;
@@ -245,11 +248,12 @@ main {
   min-width: 0;
 }
 .number {
-  font-size: 26px;
-  line-height: 1;
-  font-weight: 600;
+  font:
+    italic 700 39px/1 'Barlow Condensed',
+    sans-serif;
+  padding-right: 3px;
   letter-spacing: -1px;
-  color: var(--cyan);
+  color: var(--accent);
 }
 .looping .number {
   color: var(--gold);
@@ -272,8 +276,8 @@ h2 {
   display: block;
 }
 .master {
-  background: #243e45;
-  color: var(--cyan);
+  background: #332b55;
+  color: var(--accent);
   border-radius: 4px;
   font-size: 10px;
   letter-spacing: 0.5px;
@@ -284,8 +288,10 @@ h2 {
   gap: 12px;
 }
 .transport strong {
-  font-size: 19px;
-  letter-spacing: -0.5px;
+  font:
+    italic 700 25px/1 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: -0.3px;
 }
 .transport small {
   font-size: 10px;
@@ -328,12 +334,12 @@ time {
   border-radius: 4px;
 }
 .group:not(.loops) button:enabled {
-  color: #9fe1ff;
-  background: #172e43;
-  border-color: #2d4d69;
+  color: #d0caff;
+  background: #292449;
+  border-color: #42356d;
 }
 .group:not(.loops) button:hover:enabled {
-  background: #265476;
+  background: #453b83;
 }
 .loops button[aria-pressed='true'] {
   color: #342308;
@@ -351,38 +357,41 @@ time {
 }
 .loopTag {
   position: absolute;
-  top: 3px;
-  right: 5px;
-  color: var(--gold);
-  background: #2e210ff5;
-  gap: 6px;
-  border: 1px solid #845a25;
-  padding: 2px 3px 2px 7px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 650;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #211706;
+  background: var(--gold);
+  padding: 1px 15px 3px;
+  gap: 5px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 8px 100%);
+  font:
+    italic 700 16px/1.2 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
   pointer-events: none;
 }
-.loopTag span {
-  font:
-    11px ui-monospace,
-    monospace;
-  margin: 0 4px;
+.loopTag svg {
+  stroke-width: 2.6;
 }
-.loopTag button {
-  min-height: 21px;
-  padding: 0 6px;
-  font-size: 11px;
-  color: #271a08;
-  background: var(--gold);
-  border: 0;
-  pointer-events: auto;
+.exitLoop {
+  position: absolute;
+  top: 6px;
+  right: 7px;
 }
-.loopTag button:disabled {
+.exitLoop button {
+  min-height: 24px;
+  background: #302807;
+  border-color: #967c1b;
+  color: var(--gold);
+}
+.exitLoop button:disabled {
   display: none;
 }
-.loopTag button:hover:enabled {
-  background: #ffe5b9;
+.exitLoop button:enabled:hover {
+  background: var(--gold);
+  color: #110f06;
 }
 .noSignal,
 .alert {
@@ -431,7 +440,7 @@ p {
   border-bottom: 1px solid var(--edge);
 }
 .line b {
-  color: var(--cyan);
+  color: var(--accent);
   font-size: 18px;
 }
 .line strong {
@@ -480,9 +489,6 @@ p {
   .session span:nth-child(2) {
     display: none;
   }
-  .loopTag span {
-    display: none;
-  }
 }
 @media (max-width: 810px) {
   header {
@@ -526,9 +532,6 @@ p {
   .wave {
     border-top: 1px solid var(--edge);
   }
-  .loopTag span {
-    display: inline;
-  }
   .line {
     flex-wrap: wrap;
     gap: 7px;
@@ -554,7 +557,7 @@ p {
 }
 @media (max-width: 480px) {
   .brand {
-    font-size: 17px;
+    font-size: 21px;
     gap: 4px;
   }
   .brand svg {
@@ -579,9 +582,6 @@ p {
     font-size: 12px;
     gap: 4px;
   }
-  .loopTag span {
-    font-size: 10px;
-  }
   .group button {
     min-height: 30px;
   }
@@ -590,7 +590,6 @@ p {
   }
 }
 @media (max-width: 370px) {
-  .loopTag span,
   .brand small,
   nav svg,
   .sortable > svg {
@@ -598,5 +597,154 @@ p {
   }
   .group button {
     min-width: 26px;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+.brand svg {
+  transform: skewX(-11deg);
+}
+.brand small {
+  font-size: 13px;
+}
+.zoom .stageButton {
+  margin-left: 14px;
+  padding: 0 10px;
+  border-color: #594786;
+  background: #282140;
+  color: #d5caff;
+}
+.stage .stageButton {
+  color: #120f22;
+  background: var(--accent);
+}
+.stage .stageButton:hover:enabled {
+  color: white;
+}
+main.stage {
+  padding: 0 6px 6px;
+}
+.stage .controls,
+.stage .transport button {
+  display: none;
+}
+.stage .identity {
+  justify-content: center;
+  gap: 14px;
+}
+.stage .number {
+  font-size: clamp(48px, 4vw, 86px);
+}
+.stage .track h2 {
+  font:
+    italic 700 clamp(18px, 1.55vw, 31px)/1.1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  padding-right: 3px;
+}
+.stage .transport strong {
+  font-size: clamp(31px, 2.6vw, 48px);
+}
+.stage time {
+  font-size: clamp(16px, 1.35vw, 27px);
+  color: var(--soft);
+}
+.stage .loopTag {
+  font-size: 20px;
+  padding: 1px 22px 4px;
+}
+.stage .decks {
+  gap: 4px;
+}
+.stageMark {
+  font:
+    italic 700 20px/1 'Barlow Condensed',
+    sans-serif;
+  margin-right: 20px;
+}
+.stageMark em {
+  color: var(--green);
+  font-size: 13px;
+}
+.beatmeter {
+  gap: 5px;
+  transform: skewX(-15deg);
+}
+.beatmeter b {
+  width: 27px;
+  height: 10px;
+  background: #282938;
+  margin: 0;
+}
+.beatmeter b.lit {
+  background: var(--accent);
+}
+.beatmeter b:first-child.lit {
+  background: var(--green);
+}
+@media (max-width: 810px) {
+  .beatmeter,
+  .stage .masterLabel {
+    display: none !important;
+  }
+  .stage .identity {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px;
+    gap: 6px;
+  }
+  .stage .track {
+    min-width: 0;
+    gap: 7px;
+  }
+  .stage .number {
+    font-size: 30px;
+  }
+  .stage .track h2 {
+    font-size: 18px;
+  }
+  .stage .track span {
+    display: none;
+  }
+  .stage .transport strong {
+    font-size: 21px;
+    white-space: nowrap;
+  }
+  .stage time {
+    display: none;
+  }
+  .stage .decks {
+    grid-auto-rows: minmax(160px, 1fr);
+  }
+  .stage .strip {
+    grid-template-rows: auto minmax(110px, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .zoom .stageButton {
+    margin-left: 6px;
+    padding: 0 6px;
+  }
+  .stageMark {
+    font-size: 16px;
+    margin-right: 6px;
+  }
+  .masterLabel {
+    display: none;
+  }
+  .stageMark em {
+    font-size: 10px;
+  }
+  .zoom span {
+    min-width: 35px;
+  }
+  .zoom button {
+    padding: 0 4px;
+  }
+  .bar {
+    font-size: 11px;
   }
 }

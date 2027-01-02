@@ -67,7 +67,7 @@ export async function startServer({ port, directory }: { port: number; directory
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
       'Content-Security-Policy':
-        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ws://" +
+        "default-src 'none'; font-src data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ws://" +
         authority +
         "; frame-ancestors 'none'; base-uri 'none'",
     });

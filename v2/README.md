@@ -15,6 +15,12 @@ npm start
 
 Ouvrir [la régie locale](http://127.0.0.1:8282) et garder le terminal ouvert. L'adresse exacte est aussi affichée au lancement. Le port peut être changé avec `DJLINK_V2_PORT`. Ctrl+C arrête le moteur. Le serveur n’écoute que sur la boucle locale IPv4. Un autre poste du réseau ne peut pas s’y connecter. Le droit de commande est attaché à une connexion locale. Il n’y a pas d’authentification réseau dans ce prototype.
 
+### Lire une boucle
+
+Le cadre jaune fixe délimite la zone qui se répète. La tête de lecture revient du bord droit au bord gauche. Le nombre de temps reste au-dessus du tracé. Si la boucle est trop courte ou trop longue pour être lisible, cette piste adapte son échelle indépendamment du zoom général. Les autres platines gardent leur échelle. Quand les bornes manquent, la piste reste signalée en jaune sans cadre inventé.
+
+**Scène** masque les commandes et agrandit les identifiants. Le témoin à quatre segments suit le master simulé. **Régie** ou **Échap** revient aux commandes. Changer de vue ne transfère pas la main. Pour dédier un écran au suivi, laisser cet écran en observation.
+
 ### Essai en deux minutes
 
 1. Ouvrir deux onglets. Sur le premier, choisir **Prendre la main**. Le second suit en lecture seule. La platine 2 tourne à 200 BPM sur une boucle de quatre temps.
