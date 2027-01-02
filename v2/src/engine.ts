@@ -27,6 +27,8 @@ function initialDecks(): DeckState[] {
     playing: i < 2,
     online: true,
     master: i === 0,
+    onAir: i === 3 ? null : i === 0,
+    fader: [119, 38, 0, null][i] ?? null,
     loop: null,
   }));
   const looped = decks[1]!;
@@ -76,7 +78,11 @@ export class Engine {
       this.#decks = initialDecks();
       return 'Simulation réinitialisée';
     }
-    if (!['play', 'pause', 'exit', 'toggleOnline', 'master', 'loop', 'cue', 'seek'].includes(action.type)) {
+    if (
+      !['play', 'pause', 'exit', 'toggleOnline', 'master', 'loop', 'cue', 'seek', 'fader', 'onAir'].includes(
+        action.type
+      )
+    ) {
       throw new Error('Type d’action inconnu');
     }
     const deck = this.#decks.find((d) => d.id === action.deck);
@@ -88,12 +94,27 @@ export class Engine {
       if (deck.online) return `${name} reconnecté, en pause`;
       deck.playing = false;
       deck.master = false;
+      deck.onAir = null;
+      deck.fader = null;
       deck.loop = null;
       return `${name} : signal perdu`;
     }
     if (!deck.online) throw new Error(`${name} hors ligne`);
 
     switch (action.type) {
+      case 'onAir': {
+        const { value } = action;
+        if (value !== null && typeof value !== 'boolean') throw new Error('État antenne invalide');
+        deck.onAir = value;
+        return name + (value === null ? ' · antenne inconnue' : value ? ' · ON AIR' : ' · OFF AIR');
+      }
+      case 'fader': {
+        const { value } = action;
+        if (value !== null && (!Number.isInteger(value) || value < 0 || value > 127))
+          throw new Error('Position de fader invalide');
+        deck.fader = value;
+        return name + (value === null ? ' · fader inconnu' : ' · fader ' + value + '/127');
+      }
       case 'play':
         if (deck.position >= deck.duration) throw new Error(`${name} : fin du morceau atteinte`);
         deck.playing = true;

@@ -15,21 +15,39 @@ npm start
 
 Ouvrir [la régie locale](http://127.0.0.1:8282) et garder le terminal ouvert. L'adresse exacte est aussi affichée au lancement. Le port peut être changé avec `DJLINK_V2_PORT`. Ctrl+C arrête le moteur. Le serveur n’écoute que sur la boucle locale IPv4. Un autre poste du réseau ne peut pas s’y connecter. Le droit de commande est attaché à une connexion locale. Il n’y a pas d’authentification réseau dans ce prototype.
 
-### Lire une boucle
+### Suivre les platines
 
-Les quatre platines partagent le même code couleur. Le bleu représente les graves, le cuivre les médiums et l’ivoire les aigus. Ces bandes sont simulées. Elles ne détectent ni les voix ni les drops.
+Chaque piste occupe toute la largeur. Dans **Mix** sur grand écran, ou **Disposition** sur tout écran, choisir **Infos en haut** ou **Infos en bas**. Le navigateur mémorise ce choix et la palette. Tous les lecteurs utilisent le même code couleur.
 
-Les deux crochets vert menthe marquent **IN** et **OUT** dès que les bornes sont connues. La durée en temps les relie. La tête de lecture revient de droite à gauche et la suite du morceau reste visible après OUT. Si la boucle est trop courte ou trop longue pour être lisible, cette piste adapte son échelle indépendamment du zoom général. Les autres platines gardent leur échelle. Quand les bornes manquent, seule la mention **Boucle active** apparaît, sans crochets ni durée.
+| Palette | Lecture |
+|---|---|
+| 3Band | Graves en bleu, médiums en ambre, aigus en blanc, selon le [principe des trois bandes](https://djl-analysis.deepsymmetry.org/djl-analysis/track_metadata.html). |
+| RGB | Les contributions des graves, médiums et aigus se mélangent. Les attaques graves tirent vers le rouge, les médiums vers le jaune ou le vert et les aigus vers le bleu. |
+| Contraste | Graves rouges, médiums jaunes, aigus bleus. Cette palette est propre à DJ Link. |
 
-**Scène** masque les commandes et agrandit les identifiants. Le témoin à quatre segments suit le master simulé. **Régie** ou **Échap** revient aux commandes. Changer de vue ne transfère pas la main. Pour dédier un écran au suivi, laisser cet écran en observation.
+Les formes d’onde sont synthétiques. Elles ne détectent ni voix ni drops. La molette ou le défilement vertical du trackpad zoome progressivement sur la seule piste survolée, même en lecture seule. Double-cliquer sur l’onde pour revenir au réglage initial. Au clavier, sélectionner l’onde avec Tab puis utiliser +, − ou 0. Le zoom du navigateur reste disponible avec Ctrl ou Cmd. Le raccourci **S** masque les commandes et agrandit les identifiants. **Échap** revient à la régie. Le plein écran reste celui du navigateur.
+
+Une bande ambre entre deux traits verticaux marque **IN** et **OUT**. Le nombre de temps reste sur l’onde et la suite du morceau reste visible. L’échelle de cette piste s’adapte à la longueur de la boucle, même à ¼ de temps. La molette règle alors la portion d’écran occupée par la boucle. Sans bornes connues, seule la mention **Boucle active** apparaît.
+
+### Distinguer diffusion, lecture et fader
+
+**ON AIR** en rouge indique une voie à l’antenne. **OFF AIR** indique une voie hors antenne. **AIR ?** et le tiret du fader indiquent chacun une donnée indisponible. Le master donne le tempo. La lecture décrit le transport. Le fader donne une position de commande de 0 à 127. Aucun de ces trois derniers indices ne garantit la diffusion ou le niveau sonore. Deux voies peuvent être à l’antenne pendant une transition.
+
+Dans **Diagnostic → Voies de la table**, le pilote peut changer séparément l’antenne et les faders de la simulation partagée. Pour les tester sur un seul ordinateur, garder le Mix ouvert dans un deuxième onglet. La perte d’un lecteur efface son état de diffusion et sa position simulée, même après reconnexion.
+
+**Essai USB facultatif** · Sur un navigateur compatible Web MIDI, choisir une entrée MIDI locale dans Diagnostic puis affecter chaque platine à une voie et déplacer le fader. Cette écoute ne concerne que cet onglet. Le navigateur n’ouvre aucune sortie MIDI. Les valeurs sont oubliées au changement de port ou à sa déconnexion. Les platines restent simulées. L’entrée MIDI seule laisse toutes les indications de diffusion à **AIR ?**. Sélectionner **Simulation** pour revenir aux états partagés.
+
+Les messages Control Change reconnus ont les numéros hexadécimaux 11 à 14 pour CH1 à CH4 et 6D, 6E pour CH5 et CH6 de la [DJM-V10](https://www.omikron.gr/wp-content/uploads/productfiles/EngineeringFiles/E015843.pdf). La [table MIDI DJM-A9 du fabricant](https://www.pioneerdj.com/-/media/pioneerdj/downloads/midi-mapping/djm-a9/djm-a9_midi_message_list_e_10.pdf) indique pour CH2 une note 9n 12 à deux états. Le moniteur ne convertit pas une note en position. Un éventuel CC 12 sur cette voie doit être vérifié sur matériel. Les essais automatisés utilisent un port MIDI virtuel.
+
+**Limite Ethernet** · Le [statut Channels On Air](https://djl-analysis.deepsymmetry.org/djl-analysis/mixer_integration.html) transmet des indicateurs par voie. La lecture des positions continues demande une autre source. [Super Timecode Converter](https://github.com/fiverecords/SuperTimecodeConverter) documente une voie réseau distincte pour les DJM-A9 et V10. Cette alpha ne rejoint aucun réseau de régie.
 
 ### Essai en deux minutes
 
-1. Ouvrir deux onglets. Sur le premier, choisir **Prendre la main**. Le second suit en lecture seule. La platine 2 tourne à 200 BPM sur une boucle de quatre temps.
-2. Sur cette platine, cliquer sur **¼** pour passer à 75 ms, puis sur **?** pour simuler l’absence de bornes. Le moteur simule alors huit temps et ne publie ni IN ni OUT. **Sortir** quitte la boucle. Les touches A à D déplacent la tête de lecture. La miniature sous le titre, en haut de l’écran, permet de se déplacer dans le morceau. Une platine en pause reste en pause après un saut.
-3. Dans **Disposition**, déplacer les pistes par glisser-déposer ou avec les flèches. Masquer une piste et choisir le zoom. Enregistrer et vérifier le deuxième onglet. Le zoom du Mix est temporaire, celui de Disposition s’applique aux écrans à l’enregistrement. Exporter une copie JSON sur le PC. L’import crée un brouillon.
+1. Ouvrir deux onglets. Sur le premier, choisir **Piloter la simulation**. Le second suit en lecture seule. **Passer en lecture seule** rend les commandes disponibles pour l’autre onglet sans arrêter la lecture. La platine 2 tourne à 200 BPM sur une boucle de quatre temps.
+2. Sur cette platine, cliquer sur **¼** pour passer à 75 ms, puis sur **?** pour simuler l’absence de bornes. Le moteur simule alors huit temps et ne publie ni IN ni OUT. **Sortir** quitte la boucle. Les touches A à D déplacent la tête de lecture. La miniature dans le bandeau de la piste permet de se déplacer dans le morceau. Une platine en pause reste en pause après un saut.
+3. Dans **Disposition**, déplacer les pistes par glisser-déposer ou avec les flèches. Masquer une piste et choisir le zoom. Enregistrer et vérifier le deuxième onglet. Le zoom du Mix est temporaire. Celui de Disposition s’applique aux écrans à l’enregistrement. Exporter une copie JSON sur le PC. L’import crée un brouillon.
 4. Dans **Diagnostic**, déconnecter le master puis le reconnecter. La platine revient en pause sans reprendre le rôle de master. Réinitialiser la simulation si besoin.
-5. Fermer tous les onglets et rouvrir le site. La simulation continue en fonction du temps passé. La main reste libre. Au redémarrage du processus, seule la disposition revient. Les titres simulés s’arrêtent en fin de morceau.
+5. Fermer tous les onglets et rouvrir le site. La simulation continue en fonction du temps passé. La main reste libre. Au redémarrage, le serveur restaure la disposition et le navigateur conserve ses préférences locales. Les titres simulés s’arrêtent en fin de morceau.
 
 Les morceaux et les formes d’onde sont fictifs. L’alpha reste silencieuse et ne pilote aucun appareil. Les commandes de transport modifient seulement la simulation.
 

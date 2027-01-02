@@ -431,3 +431,25 @@ test('un fichier de disposition invalide est préservé à part', async (t) => {
   assert.equal(await readFile(join(directory, backup), 'utf8'), '{bad');
   await client.close();
 });
+
+test(
+  'les positions et l’antenne suivent l’opérateur sur les deux écrans',
+  { timeout: TEST_MS },
+  async (t) => {
+    const h = await harness(t);
+    const a = await h.connect(),
+      b = await h.connect();
+    await claim(a);
+    const denied = b.mark();
+    b.send({ type: 'onAir', deck: 2, value: true });
+    assert.match(await b.error(denied), /Lecture seule/);
+    const first = b.mark();
+    a.send({ type: 'fader', deck: 2, value: 0 });
+    const muted = await b.state((s) => deckOf(s, 2).fader === 0, first);
+    assert.equal(deckOf(muted, 2).onAir, false);
+    const second = b.mark();
+    a.send({ type: 'onAir', deck: 2, value: null });
+    const unknown = await b.state((s) => deckOf(s, 2).onAir === null, second);
+    assert.equal(deckOf(unknown, 2).fader, 0);
+  }
+);

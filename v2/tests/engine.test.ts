@@ -129,6 +129,13 @@ test('entrées invalides rejetées sans modifier l’état', () => {
     'play',
     {},
     { type: 'boom', deck: 1 },
+    { type: 'onAir', deck: 1, value: 'false' },
+    { type: 'onAir', deck: 1, value: 1 },
+    { type: 'fader', deck: 1, value: -1 },
+    { type: 'fader', deck: 1, value: 128 },
+    { type: 'fader', deck: 1, value: 0.1 },
+    { type: 'fader', deck: 1, value: '0' },
+    { type: 'fader', deck: 1 },
     { type: 'play' },
     { type: 'play', deck: 0 },
     { type: 'play', deck: '1' },
@@ -149,4 +156,38 @@ test('entrées invalides rejetées sans modifier l’état', () => {
   assert.throws(() => new Engine(NaN));
   assert.throws(() => engine.snapshot(T - 1), /monotone/);
   assert.throws(() => engine.snapshot(Infinity));
+});
+
+test('antenne, fader, master et lecture restent indépendants, y compris pendant un fondu', () => {
+  const engine = new Engine(T);
+  const state = () => engine.snapshot(T).map((d) => [d.onAir, d.fader]);
+  assert.deepEqual(state(), [
+    [true, 119],
+    [false, 38],
+    [false, 0],
+    [null, null],
+  ]);
+  engine.apply({ type: 'fader', deck: 2, value: 127 }, T);
+  assert.deepEqual(state()[1], [false, 127]);
+  engine.apply({ type: 'onAir', deck: 2, value: true }, T);
+  assert.deepEqual(state().slice(0, 2), [
+    [true, 119],
+    [true, 127],
+  ]);
+  engine.apply({ type: 'master', deck: 3 }, T);
+  engine.apply({ type: 'pause', deck: 2 }, T);
+  engine.apply({ type: 'fader', deck: 2, value: null }, T);
+  assert.deepEqual(state()[1], [true, null]);
+  engine.apply({ type: 'onAir', deck: 1, value: null }, T);
+  assert.deepEqual(state()[0], [null, 119]);
+});
+
+test('la perte de source invalide les deux indications, même après reconnexion', () => {
+  const engine = new Engine(T);
+  for (const online of [false, true]) {
+    engine.apply({ type: 'toggleOnline', deck: 1 }, T);
+    const d = deck(engine, T, 1);
+    assert.deepEqual([d.online, d.onAir, d.fader], [online, null, null]);
+    if (!online) assert.throws(() => engine.apply({ type: 'fader', deck: 1, value: 0 }, T));
+  }
 });

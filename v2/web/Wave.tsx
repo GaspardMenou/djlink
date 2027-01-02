@@ -7,56 +7,170 @@ const noise = (n: number, seed: number) => {
   const x = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
-const seedOf = (title: string) => [...title].reduce((n, c) => n + c.charCodeAt(0), 0);
-const bass = '#719fc1',
-  middle = '#dd996c',
-  treble = '#f4f0e2',
-  marker = '#97e0ce';
+const smooth = (n: number, seed: number) => {
+  const i = Math.floor(n);
+  const a = noise(i, seed);
+  return a + (noise(i + 1, seed) - a) * (n - i);
+};
+const mod = (n: number, by: number) => ((n % by) + by) % by;
 
-// Three nested envelopes in the simulator. Sampling is locked to the track, so the
-// fine texture travels with a transient instead of flickering as it crosses pixels.
-function energy(beat: number, seed: number): [number, number, number] {
-  const i = Math.floor(beat);
-  const bar = Math.floor(beat / 4);
-  const phrase = noise(Math.floor(beat / 32), seed);
-  const level = phrase < 0.18 ? 0.26 : phrase < 0.32 ? 0.58 : 1;
-  const phase = beat - i;
-  const grain = noise(Math.floor(beat * 480), seed + 9);
-  const tone = noise(Math.floor(beat * 43), seed);
-  const kick = Math.exp(-phase * (6 + noise(bar, seed + 7) * 5));
-  const snare = Math.exp(-((beat + 1) % 2) * 10);
-  const offbeat = Math.exp(-((beat + 0.5) % 1) * 13);
-  const rhythm = 0.55 + 0.45 * noise(i, seed + 1);
-  const body = 0.14 + 0.18 * noise(bar, seed + 3);
-  const high = (0.024 + 0.084 * grain + offbeat * 0.095 + snare * 0.09) * (level * 0.65 + 0.35);
-  const mid = high + (body * (0.12 + tone * 0.52) + snare * 0.21 + kick * 0.08) * level;
-  const low = mid + (body * (0.19 + grain * 0.48) + (0.66 * kick + 0.16 * offbeat) * rhythm) * level;
-  return [Math.min(low, 1), mid, high];
+export type Palette = '3band' | 'rgb' | 'contrast';
+const bass = '#0a6cff',
+  middle = '#ffa114',
+  treble = '#ffffff',
+  loopInk = '#ffd23f',
+  night = '#07090d';
+
+/** Deterministic arrangement of one track: drum pattern, bass line and stabs. */
+function voiceOf(title: string) {
+  let hash = 2166136261;
+  for (const c of title) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  const seed = (hash >>> 0) % 9973;
+  const roll = (n: number) => noise(n, seed);
+  return {
+    seed,
+    kickDecay: 2.6 + roll(1) * 4,
+    clapDecay: 5 + roll(2) * 8,
+    cycles: 11 + roll(3) * 9,
+    busy: roll(4) > 0.45,
+    ghost: 2 + Math.floor(roll(5) * 13),
+    bass: Array.from({ length: 16 }, (_, i) =>
+      i % 4 === 0 || roll(20 + i) < 0.34 ? 0 : 0.5 + roll(40 + i) * 0.4
+    ),
+    stabs: Array.from({ length: 16 }, (_, i) => (roll(60 + i) < 0.27 ? 0.45 + roll(80 + i) * 0.55 : 0)),
+  };
+}
+type Voice = ReturnType<typeof voiceOf>;
+
+const sections = ['intro', 'groove', 'build', 'drop', 'groove', 'drop', 'break', 'drop'] as const;
+
+/** Peak of each band over the slice [beat, beat + width], so no attack is ever skipped. */
+function energy(beat: number, width: number, v: Voice): [number, number, number] {
+  const end = beat + width;
+  const since = (period: number, offset = 0) => Math.max(0, mod(end - offset, period) - width);
+  const section = sections[mod(Math.floor(beat / 32), sections.length)]!;
+  const progress = mod(beat, 32) / 32;
+  const step = Math.floor(end * 4);
+  const stepAge = Math.max(0, end - step / 4 - width);
+  const count = Math.floor(beat);
+  const hit = 0.86 + 0.14 * noise(count, v.seed + 1);
+  const playsKick = section !== 'break' && !(section === 'build' && progress > 0.75);
+
+  const kickAge = since(1);
+  let kick = playsKick ? hit * Math.exp(-Math.max(0, kickAge - 0.045) * v.kickDecay) : 0;
+  if (playsKick && mod(step, 16) === v.ghost) kick = Math.max(kick, 0.55 * Math.exp(-stepAge * 9));
+  const duck = playsKick ? 1 - 0.85 * Math.exp(-kickAge * 5) : 1;
+  const note = section === 'intro' ? 0 : v.bass[mod(step, 16)]! * Math.exp(-stepAge * 1.3) * duck;
+  const line = section === 'break' ? note * 0.35 : note;
+  // Individual cycles appear only once the zoom is close enough to resolve them.
+  const merged = clamp(width * v.cycles * 2.5, 0, 1);
+  const cycle = Math.abs(Math.sin(Math.PI * (kickAge * v.cycles + 2.5 * (1 - Math.exp(-kickAge * 14)))));
+  const low =
+    Math.max(kick, line, 0.035) *
+    (merged + (1 - merged) * (0.3 + 0.7 * cycle)) *
+    (0.88 + 0.12 * smooth(beat * 53, v.seed));
+
+  const clapAge = since(2, 1);
+  const clap = section === 'intro' ? 0 : Math.exp(-clapAge * v.clapDecay);
+  const stab = section === 'intro' ? 0 : v.stabs[mod(step, 16)]! * Math.exp(-stepAge * 8);
+  const pad =
+    section === 'break'
+      ? 0.25 + 0.14 * smooth(beat / 2, v.seed + 5)
+      : 0.17 + 0.09 * smooth(beat * 3, v.seed + 6);
+  const rollEvery = progress < 0.5 ? 1 : progress < 0.75 ? 0.5 : progress < 0.875 ? 0.25 : 0.125;
+  const snares = section === 'build' ? (0.2 + 0.32 * progress) * Math.exp(-since(rollEvery) * 11) : 0;
+  const mid = Math.max(clap * 0.52, stab * 0.5, snares, pad) * (0.6 + 0.4 * smooth(beat * 97, v.seed + 2));
+
+  const off = 0.34 * Math.exp(-since(1, 0.5) * 13);
+  const ticks = v.busy ? 0.17 * Math.exp(-since(0.25) * 24) : 0.12 * Math.exp(-since(0.5) * 20);
+  const click = playsKick ? 0.46 * Math.exp(-kickAge * 38) : 0;
+  const riser = section === 'build' ? progress * progress * 0.34 : 0;
+  const high =
+    Math.max(click, section === 'intro' ? off * 0.5 : off, ticks, clap * 0.3, riser, 0.025) *
+    (0.55 + 0.45 * smooth(beat * 211, v.seed + 3));
+
+  const level = section === 'drop' ? 1 : section === 'intro' ? 0.78 : 0.9;
+  return [Math.min(1, low * level), Math.min(0.52, mid * level), Math.min(0.4, high * level)];
 }
 
+// Custom high-contrast three bands: vivid red lows, yellow mids, blue highs.
+const contrast = ['#ff1f35', '#ffd500', '#008cff'] as const;
+
+type Tint = readonly [number, number, number];
+/** Weighted light mix, scaled to a chosen brightness. */
+function blend(value: number, weights: number[], tints: Tint[]) {
+  const rgb = [0, 1, 2].map((c) => tints.reduce((sum, tint, i) => sum + weights[i]! * tint[c]!, 0));
+  const peak = Math.max(...rgb, 0.0001);
+  return `rgb(${rgb.map((n) => Math.round((value * n) / peak)).join(',')})`;
+}
+
+/** RGB colours: an outer body for the whole mix and a core for what sits above the bass. */
+function tone(low: number, mid: number, high: number) {
+  const red = low ** 2.3;
+  const green = (mid * 1.6) ** 2;
+  // A kick click must not turn the whole kick purple: highs count once they stand out.
+  const blue = (Math.max(0, high - low * 0.26) * 4.2) ** 2;
+  const greenShare = green / Math.max(red + green + blue, 0.0001);
+  const body = blend(
+    255 - 55 * greenShare,
+    [red, green, blue],
+    [
+      [255, 38, 24],
+      [150, 200, 58],
+      [24, 112, 255],
+    ]
+  );
+  const air = (high * 3.6) ** 2;
+  const core = blend(
+    255,
+    [red * 0.07, green, air],
+    [
+      [255, 70, 30],
+      [255, 190, 48],
+      [60, 170, 255],
+    ]
+  );
+  return { body, core };
+}
+
+/** One column of signal, mirrored around y. */
 function spectrum(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   h: number,
-  beat: number,
-  seed: number
+  [low, mid, high]: [number, number, number],
+  palette: Palette
 ) {
-  const [low, mid, high] = energy(beat, seed);
-  const a = Math.max(1, Math.round(low * h));
-  const b = Math.max(1, Math.round(mid * h));
-  const c = Math.max(1, Math.round(high * h));
-  ctx.fillStyle = bass;
-  ctx.fillRect(x, y - a, 1, 2 * a);
-  ctx.fillStyle = middle;
-  ctx.fillRect(x, y - b, 1, 2 * b);
-  ctx.fillStyle = treble;
-  ctx.fillRect(x, y - c, 1, 2 * c);
+  const bar = (value: number, color: string) => {
+    const size = Math.max(1, Math.round(value * h));
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y - size, 1, 2 * size);
+  };
+  if (palette !== 'rgb') {
+    const [a, b, c] = palette === 'contrast' ? contrast : [bass, middle, treble];
+    bar(low, a);
+    bar(mid, b);
+    bar(high, c);
+    return;
+  }
+  const { body, core } = tone(low, mid, high);
+  const height = Math.min(1, Math.max(low, mid * 1.25, high * 1.7));
+  bar(height, body);
+  bar(Math.min(height * 0.7, Math.max(mid * 0.7, high * 0.95)), core);
 }
 
 type Seek = (position: number) => void;
 
-export function Overview({ deck, onSeek }: { deck: Deck; onSeek?: Seek }) {
+export function Overview({
+  deck,
+  onSeek,
+  palette = '3band',
+}: {
+  deck: Deck;
+  onSeek?: Seek;
+  palette?: Palette;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { title, duration, bpm, position, cues, loop } = deck;
   useEffect(() => {
@@ -68,16 +182,19 @@ export function Overview({ deck, onSeek }: { deck: Deck; onSeek?: Seek }) {
       const { width, height } = canvas.getBoundingClientRect();
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
-      const seed = seedOf(title);
+      const voice = voiceOf(title);
       const center = Math.round(canvas.height / 2);
+      const slice = (duration * (bpm > 0 ? bpm : 120)) / (60000 * Math.max(1, canvas.width));
       for (let x = 0; x < canvas.width; x++) {
-        const beat = (x * duration * bpm) / (60000 * canvas.width);
-        spectrum(ctx, x, center, center - 2, beat, seed);
+        // Short probes keep breaks and drops readable at whole-track scale.
+        const probe = Math.min(slice, 0.12);
+        const beat = x * slice + noise(x, voice.seed) * Math.max(0, slice - probe);
+        spectrum(ctx, x, center, center - 1, energy(beat, probe, voice), palette);
       }
     });
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [title, duration, bpm]);
+  }, [title, duration, bpm, palette]);
   const percent = (ms: number) => 100 * clamp(ms / Math.max(1, duration), 0, 1) + '%';
   return (
     <>
@@ -109,7 +226,13 @@ export function Overview({ deck, onSeek }: { deck: Deck; onSeek?: Seek }) {
   );
 }
 
-type Props = { deck: Deck; received: number; zoom: number; onExit?: () => void };
+type Props = {
+  deck: Deck;
+  received: number;
+  zoom: number;
+  onExit?: () => void;
+  palette?: Palette;
+};
 
 export function Wave(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -122,7 +245,7 @@ export function Wave(props: Props) {
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
     // Cache one viewport plus look-ahead. Loop boundaries never depend on the
-    // animated head. A short loop gets enough local magnification for both marks.
+    // animated head. A loop is magnified so both marks stay apart at every zoom.
     const texture = document.createElement('canvas');
     const ink = texture.getContext('2d')!;
     let frame = 0,
@@ -132,10 +255,54 @@ export function Wave(props: Props) {
     let origin = 0,
       previous = '',
       cache = '';
+    // Zoom belongs to this display and this deck. Do not send wheel events to the mixer.
+    let base = current.current.zoom;
+    let zoom = base,
+      target = base,
+      last = performance.now();
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const reset = () => {
+      target = base;
+    };
+    const adjust = (delta: number) => {
+      target = clamp(target * Math.exp(clamp(delta, -300, 300) / 400), 0.1, 32);
+    };
+    const wheel = (event: WheelEvent) => {
+      if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        !event.deltaY ||
+        Math.abs(event.deltaX) > Math.abs(event.deltaY)
+      )
+        return;
+      event.preventDefault();
+      adjust(event.deltaY * (event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? 300 : 1));
+    };
+    const keydown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === '0') reset();
+      else if (event.key === '+' || event.key === '=') adjust(-100);
+      else if (event.key === '-') adjust(100);
+      else return;
+      event.preventDefault();
+    };
+    const surface = canvas.parentElement!;
+    surface.addEventListener('wheel', wheel, { passive: false });
+    canvas.addEventListener('dblclick', reset);
+    canvas.addEventListener('keydown', keydown);
+
     function paint(now: number) {
       frame = requestAnimationFrame(paint);
       if (!ctx || !width || !height) return;
-      const { deck: d, received, zoom } = current.current;
+      const { deck: d, received, palette = '3band' } = current.current;
+      if (base !== current.current.zoom) base = target = current.current.zoom;
+      const dt = clamp(now - last, 0, 100);
+      last = now;
+      zoom =
+        reduced.matches || Math.abs(zoom - target) < target * 0.002
+          ? target
+          : zoom + (target - zoom) * (1 - Math.exp(-dt / 48));
       const { loop, title, duration } = d;
       const bpm = d.bpm > 0 ? d.bpm : 120;
       const beat = 60000 / bpm;
@@ -149,105 +316,102 @@ export function Wave(props: Props) {
       }
       position = Math.min(position, duration);
       const head = Math.round(width / 3);
-      // Leave space for Sortir at maximum zoom, even on a phone.
-      const loopWidth = bounds
-        ? Math.max(
-            1,
-            Math.round(
-              clamp(
-                (bounds.length / (zoom * 1000)) * width,
-                Math.max(104, width / 7),
-                width - head - (width <= 550 ? 110 : 132)
-              )
-            )
-          )
-        : 0;
+      // The whole 0.1 to 32 s range moves the loop width: no dead zone, even at ¼ beat.
+      // The maximum leaves room for OUT and Sortir, including on a 320 px phone.
+      const narrow = width <= 550;
+      const minLoop = narrow ? 72 : Math.max(104, width / 7);
+      const maxLoop = Math.max(minLoop, width - head - (narrow ? 120 : 160));
+      const closeness = clamp(Math.log(32 / zoom) / Math.log(320), 0, 1);
+      const loopWidth = bounds ? Math.round(minLoop + (maxLoop - minLoop) * closeness) : 0;
       const span = bounds ? (bounds.length * width) / loopWidth : zoom * 1000;
+      const visible = (span / 1000).toFixed(3);
+      if (surface.dataset.span !== visible) surface.dataset.span = visible;
       const scale = width / span;
       const start = (bounds?.start ?? position) - head / scale;
       const right = head + loopWidth;
       const xAt = (ms: number) => Math.round((ms - start) * scale);
       const play = xAt(position);
-      const key = [title, duration, bpm, span].join('/');
+      const key = [title, duration, bpm, span, palette].join('/');
       const state = [key, start, play, right, loop?.size, ...d.cues].join('/');
       if (state === previous) return;
       previous = state;
       // Share a single pixel measurement between the HTML controls and canvas.
       const rail = railRef.current;
       if (rail && rail.style.width !== loopWidth + 'px') rail.style.width = loopWidth + 'px';
-      const center = Math.round((height + 16) / 2);
-      const amplitude = Math.max(1, Math.round((height - 38) / 2));
+      const center = Math.round(height / 2);
+      const amplitude = Math.max(1, Math.floor(height / 2) - 1);
       const firstPixel = Math.round(start * scale * ratio);
       if (cache !== key || firstPixel < origin || firstPixel + canvasWidth() > origin + texture.width) {
         cache = key;
         origin = firstPixel;
         texture.width = Math.ceil(canvasWidth() * 1.4);
         texture.height = Math.ceil(height * ratio);
-        const seed = seedOf(title);
+        const voice = voiceOf(title);
+        const slice = 1 / (scale * ratio * beat);
         for (let x = 0; x < texture.width; x++) {
           const time = (origin + x) / (scale * ratio);
           if (time >= 0 && time <= duration) {
-            spectrum(ink, x, Math.round(center * ratio), amplitude * ratio, time / beat, seed);
+            spectrum(
+              ink,
+              x,
+              Math.round(center * ratio),
+              amplitude * ratio,
+              energy(time / beat, slice, voice),
+              palette
+            );
           }
         }
       }
 
-      ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = '#303a41';
-      ctx.fillRect(0, center, width, 1);
+      ctx.fillStyle = night;
+      ctx.fillRect(0, 0, width, height);
+      // A flat amber band behind the signal: frequency colours stay untouched.
+      if (bounds) {
+        ctx.fillStyle = 'rgba(255, 184, 28, .3)';
+        ctx.fillRect(head, 0, loopWidth, height);
+      }
       const first = Math.max(0, Math.ceil(start / beat));
       const step = scale * beat < 10 ? 2 : 1;
+      const beats: number[] = [];
       for (let i = first + (first % step); i * beat <= Math.min(duration, start + span); i += step) {
-        const x = xAt(i * beat);
-        const bar = i % 4 === 0;
-        ctx.fillStyle = bar ? '#313d46' : '#20292f';
-        ctx.fillRect(x, 24, 1, height - 24);
-        ctx.fillStyle = bar ? '#8798a3' : '#47555e';
-        ctx.fillRect(x, height - (bar ? 7 : 4), 1, bar ? 7 : 4);
+        beats.push(i);
+        ctx.fillStyle = i % 4 === 0 ? '#3a4350' : '#1c222b';
+        ctx.fillRect(xAt(i * beat), 0, 1, height);
       }
       ctx.save();
       ctx.resetTransform();
       ctx.drawImage(texture, origin - firstPixel, 0);
       ctx.restore();
-      if (bounds) {
-        // Preserve the full frequency contrast ahead of OUT.
-        ctx.fillStyle = 'rgba(16, 21, 24, .33)';
-        ctx.fillRect(0, 0, head, height);
+      for (const i of beats) {
+        const down = i % 4 === 0;
+        ctx.fillStyle = down ? '#ffffff' : '#7d8794';
+        ctx.fillRect(xAt(i * beat), 0, 1, down ? 6 : 3);
+        ctx.fillRect(xAt(i * beat), height - (down ? 6 : 3), 1, down ? 6 : 3);
       }
+      ctx.font = 'bold 10px system-ui';
       d.cues.forEach((cue, i) => {
         const x = xAt(cue);
         if (x < 0 || x >= width) return;
         if (bounds && (Math.abs(x - head) < 14 || Math.abs(x - right) < 14)) return;
-        ctx.fillStyle = marker;
-        ctx.fillRect(x, height - 14, 2, 14);
-        ctx.font = 'bold 10px system-ui';
-        ctx.fillText(String.fromCharCode(65 + i), x + 4, height - 3);
+        ctx.fillStyle = '#35f0b4';
+        ctx.fillRect(x, height - 13, 13, 13);
+        ctx.fillRect(x, 0, 1, height);
+        ctx.fillStyle = night;
+        ctx.fillText(String.fromCharCode(65 + i), x + 3, height - 3);
       });
 
-      const lineTop = loop ? 27 : 0;
-      ctx.fillStyle = '#0c1114bb';
-      ctx.fillRect(play - 1, lineTop, 3, height - lineTop);
+      ctx.fillStyle = night;
+      ctx.fillRect(play - 2, 0, 5, height);
       ctx.fillStyle = treble;
-      ctx.fillRect(play, lineTop, 1, height - lineTop);
+      ctx.fillRect(play, 0, 2, height);
       if (bounds) {
-        for (const [x, sign] of [
-          [head, 1],
-          [right, -1],
-        ]) {
-          ctx.fillStyle = '#0c1114cc';
-          ctx.fillRect(x - 2, 6, 4, height - 9);
-          ctx.fillStyle = marker;
-          ctx.fillRect(x - 1, 6, 2, height - 9);
-          ctx.fillRect(x, 6, sign * 8, 2);
-          ctx.fillRect(x, height - 5, sign * 10, 2);
+        for (const x of [head, right]) {
+          ctx.fillStyle = night;
+          ctx.fillRect(x - 3, 0, 6, height);
+          ctx.fillStyle = loopInk;
+          ctx.fillRect(x - 1, 0, 3, height);
         }
       }
-      ctx.fillStyle = treble;
-      ctx.beginPath();
-      ctx.moveTo(play - 4, lineTop);
-      ctx.lineTo(play + 5, lineTop);
-      ctx.lineTo(play + 0.5, lineTop + 6);
-      ctx.fill();
     }
     function canvasWidth() {
       return Math.round(width * ratio);
@@ -267,30 +431,46 @@ export function Wave(props: Props) {
     observer.observe(canvas);
     return () => {
       cancelAnimationFrame(frame);
+      surface.removeEventListener('wheel', wheel);
+      canvas.removeEventListener('dblclick', reset);
+      canvas.removeEventListener('keydown', keydown);
       observer.disconnect();
     };
   }, []);
 
   const { deck, onExit } = props;
+  const plate = { background: 'rgba(7, 9, 13, .88)', padding: '3px 5px', borderRadius: 2 };
   const loop = deck.loop;
   return (
     <>
-      <canvas ref={canvasRef} aria-label={'Forme d’onde ' + deck.title} role="img" />
+      <canvas
+        ref={canvasRef}
+        tabIndex={0}
+        title="Molette ou + / − pour zoomer · Double-clic ou 0 pour réinitialiser"
+        aria-label={'Forme d’onde ' + deck.title}
+        role="img"
+      />
       {loop && (
-        <div className="loopRail" ref={railRef}>
+        <div className="loopRail" ref={railRef} style={{ color: loopInk }}>
           {loop.size === 'unknown' ? (
-            <div className="loopTag unknown">
+            <div className="loopTag unknown" style={plate}>
               <Repeat2 /> Boucle active
             </div>
           ) : (
             <>
-              <span className="in">IN</span>
-              <div className="loopTag">{loop.size === 0.25 ? '¼' : loop.size} temps</div>
-              <span className="out">OUT</span>
+              <span className="in" style={plate}>
+                IN
+              </span>
+              <div className="loopTag">
+                <span style={plate}>{(loop.size === 0.25 ? '¼' : loop.size) + ' temps'}</span>
+              </div>
+              <span className="out" style={plate}>
+                OUT
+              </span>
             </>
           )}
           {onExit && (
-            <button className="exitLoop" onClick={onExit}>
+            <button className="exitLoop" style={{ background: plate.background }} onClick={onExit}>
               <LogOut /> Sortir
             </button>
           )}

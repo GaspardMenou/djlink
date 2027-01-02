@@ -2,16 +2,12 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 import {
   Activity,
-  Maximize,
-  Minimize,
   AudioLines,
   CircleStop,
   Monitor,
   LayoutPanelTop,
-  Minus,
   Pause,
   Play,
-  Plus,
   Radio,
   Repeat2,
   RotateCcw,
@@ -22,7 +18,8 @@ import {
 import type { Command, Deck, Size, Snapshot } from '../src/protocol.ts';
 import { useSession } from './connection.ts';
 import { Workspace } from './Workspace.tsx';
-import { Overview, Wave } from './Wave.tsx';
+import { Mixer, useMixer } from './Mixer.tsx';
+import { Overview, Wave, type Palette } from './Wave.tsx';
 import './style.css';
 
 type Send = (command: Command) => void;
@@ -44,12 +41,14 @@ function Strip({
   deck: d,
   received,
   zoom,
+  palette,
   send,
   operator,
 }: {
   deck: Deck;
   received: number;
   zoom: number;
+  palette: Palette;
   send: Send;
   operator: boolean;
 }) {
@@ -58,17 +57,29 @@ function Strip({
   return (
     <article
       aria-label={'Platine ' + id}
+      data-on-air={d.onAir}
       className={(!d.online ? 'lost ' : loop ? 'looping ' : '') + 'strip'}
     >
+      <div className="wave">
+        {d.online ? (
+          <Wave
+            palette={palette}
+            deck={d}
+            zoom={zoom}
+            received={received}
+            onExit={canPlay ? () => send({ type: 'exit', deck: id }) : undefined}
+          />
+        ) : (
+          <div className="noSignal">
+            <Unplug /> Signal perdu · Reconnexion dans Diagnostic
+          </div>
+        )}
+      </div>
       <div className="identity">
         <div className="track">
-          <b className={'number' + (d.master ? ' master' : '')} title={d.master ? 'Master' : undefined}>
-            {pad(id)}
-          </b>
+          <b className="number">{pad(id)}</b>
           <div className="names">
-            <h2 className={d.title.length > 20 ? 'longTitle' : undefined} title={d.title}>
-              {d.title}
-            </h2>
+            <h2 title={d.title}>{d.title}</h2>
             <span>{d.artist}</span>
           </div>
           <div className="tempo">
@@ -76,15 +87,36 @@ function Strip({
               <>
                 <strong>{d.bpm.toFixed(1)}</strong>
                 <small>BPM</small>
+                {d.master && <b className="master">Master</b>}
               </>
             ) : (
               <small>Hors ligne</small>
             )}
           </div>
         </div>
+        <div className="signal">
+          <strong
+            className={'air ' + (d.onAir == null ? 'unreported' : d.onAir ? 'live' : 'off')}
+            role="status"
+          >
+            {d.onAir == null ? 'AIR ?' : d.onAir ? 'ON AIR' : 'OFF AIR'}
+          </strong>
+          <div
+            className="fader"
+            aria-label={d.fader === null ? 'Fader inconnu' : 'Fader ' + d.fader + ' sur 127'}
+            title="Position du fader de voie sur 127"
+          >
+            <span>Fader</span>
+            <b>{d.fader ?? '—'}</b>
+            <div className="scale" aria-hidden="true">
+              {d.fader != null && <span style={{ width: (d.fader / 127) * 100 + '%' }} />}
+            </div>
+          </div>
+        </div>
         <div className="overview">
           {d.online && (
             <Overview
+              palette={palette}
               deck={d}
               onSeek={canPlay ? (position) => send({ type: 'seek', deck: id, position }) : undefined}
             />
@@ -127,35 +159,29 @@ function Strip({
           </div>
         </div>
       </div>
-      <div className="wave">
-        {d.online ? (
-          <Wave
-            deck={d}
-            zoom={zoom}
-            received={received}
-            onExit={canPlay ? () => send({ type: 'exit', deck: id }) : undefined}
-          />
-        ) : (
-          <div className="noSignal">
-            <Unplug /> Signal perdu · Reconnexion dans Diagnostic
-          </div>
-        )}
-        <div className="channel" aria-hidden="true">
-          {d.online && (d.playing ? <Play fill="currentColor" /> : <Pause fill="currentColor" />)}
-          {pad(id)}
-        </div>
-      </div>
     </article>
   );
 }
 
-function Diagnostic({ state, send, operator }: { state: Snapshot; send: Send; operator: boolean }) {
+function Diagnostic({
+  state,
+  send,
+  operator,
+  mixer,
+}: {
+  state: Snapshot;
+  send: Send;
+  operator: boolean;
+  mixer: ReturnType<typeof useMixer>;
+}) {
   return (
     <section className="page">
       <h1>Diagnostic</h1>
       <p>
         Session {state.session.slice(0, 8)} · Trame {state.seq} · {state.clients} écran(s) · WebSocket local
       </p>
+      <Mixer {...{ mixer, decks: state.decks, operator, send }} />
+      <h2>Lecteurs simulés</h2>
       {state.decks.map((d) => (
         <div key={d.id} className="line">
           <b>{pad(d.id)}</b>
@@ -181,27 +207,55 @@ function Diagnostic({ state, send, operator }: { state: Snapshot; send: Send; op
   );
 }
 
+function preference(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 function App() {
   const { snapshot, send, operator, error, warn, ready } = useSession();
   const [page, navigate] = useState(route);
   const [stage, setStage] = useState(false);
-  const [zoom, setZoom] = useState<number>();
+  const mixer = useMixer();
+  const [palette, setPalette] = useState<Palette>(() => {
+    const saved = preference('mix.palette');
+    return saved === 'contrast' || saved === 'rgb' ? saved : '3band';
+  });
+  const [above, setAbove] = useState(() => preference('mix.position') !== 'below');
+  useEffect(() => {
+    try {
+      localStorage.setItem('mix.palette', palette);
+      localStorage.setItem('mix.position', above ? 'above' : 'below');
+    } catch {
+      /* Storage is optional for a live display. */
+    }
+  }, [palette, above]);
   useEffect(() => {
     const onHash = () => {
       setStage(false);
       navigate(route());
     };
-    const escape = (e: KeyboardEvent) => {
+    const shortcut = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setStage(false);
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || route() !== 'mix') return;
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || e.target.matches('input:not([type=range]), textarea, select'))
+      )
+        return;
+      if (e.key.toLowerCase() === 's') setStage((active) => !active);
     };
-    window.addEventListener('keydown', escape);
+    window.addEventListener('keydown', shortcut);
     window.addEventListener('hashchange', onHash);
     return () => {
       window.removeEventListener('hashchange', onHash);
-      window.removeEventListener('keydown', escape);
+      window.removeEventListener('keydown', shortcut);
     };
   }, []);
-  useEffect(() => setZoom(undefined), [snapshot?.state.layout.revision, snapshot?.state.session]);
+
   if (!snapshot)
     return (
       <div className="noSignal">
@@ -210,11 +264,34 @@ function App() {
       </div>
     );
   const { state, received } = snapshot;
-  const { layout } = state,
-    span = zoom ?? layout.zoom;
+  const { layout } = state;
+  const colors = (
+    <select
+      aria-label="Couleurs des ondes"
+      value={palette}
+      onChange={(event) => setPalette(event.target.value as Palette)}
+    >
+      <option value="3band">3Band</option>
+      <option value="rgb">RGB</option>
+      <option value="contrast">Contraste</option>
+    </select>
+  );
+  const position = (
+    <select
+      aria-label="Position des infos"
+      value={above ? 'above' : 'below'}
+      onChange={(event) => setAbove(event.target.value === 'above')}
+    >
+      <option value="above">Infos en haut</option>
+      <option value="below">Infos en bas</option>
+    </select>
+  );
   const decks = layout.order
     .filter((id) => !layout.hidden.includes(id))
-    .map((id) => state.decks.find((d) => d.id === id)!);
+    .map((id) => {
+      const d = state.decks.find((d) => d.id === id)!;
+      return ready ? mixer.display(d) : { ...d, onAir: null, fader: null };
+    });
   const master = state.decks.find((d) => d.master);
   return (
     <>
@@ -233,10 +310,18 @@ function App() {
             </a>
           ))}
         </nav>
+        {page === 'mix' && (
+          <div className="shortcuts">
+            {colors}
+            {position}
+            <span>Molette · Zoom</span>
+            <span>S · Scène</span>
+          </div>
+        )}
         <div className="session">
           <span className="mode">
             <i />
-            Simulation
+            {mixer.source ? 'Sim + MIDI' : 'Simulation'}
           </span>
           <span title="Écrans connectés">
             <Monitor />
@@ -244,11 +329,22 @@ function App() {
           </span>
           <button
             className={operator ? '' : 'primary'}
+            title={
+              operator
+                ? 'Libérer les commandes pour un autre écran et continuer à suivre la simulation.'
+                : state.operator
+                  ? 'Un autre écran pilote la simulation. Les commandes sont en lecture seule.'
+                  : 'Activer les commandes de simulation sur cet écran. Les autres écrans restent en lecture seule.'
+            }
             disabled={!ready || (!!state.operator && !operator)}
             onClick={() => send({ type: operator ? 'release' : 'claim' })}
           >
             {operator ? <CircleStop /> : <SlidersHorizontal />}
-            {operator ? 'Libérer la main' : state.operator ? 'Lecture seule' : 'Prendre la main'}
+            {operator
+              ? 'Passer en lecture seule'
+              : state.operator
+                ? 'Lecture seule'
+                : 'Piloter la simulation'}
           </button>
         </div>
       </header>
@@ -268,72 +364,68 @@ function App() {
       )}
       {page === 'mix' && (
         <main className={stage ? 'stage' : ''}>
-          <div className={'decks count' + decks.length}>
+          <div className={above ? 'decks above' : 'decks'}>
             {decks.map((deck) => (
-              <Strip key={deck.id} {...{ deck, received, zoom: span, send, operator: operator && !stage }} />
+              <Strip
+                key={deck.id + '-' + state.session + '-' + layout.revision}
+                {...{ deck, received, zoom: layout.zoom, palette, send, operator: operator && !stage }}
+              />
             ))}
-            <div className="bar">
-              <div>
-                {stage && (
-                  <span className="stageMark">
-                    DJ Link <small>Sim</small>
-                  </span>
-                )}
-                <b className="masterLabel">Master</b>
-                {master ? (
-                  <>
-                    {pad(master.id)}
-                    <span className="masterTempo">{master.bpm.toFixed(1)} BPM</span>
-                  </>
-                ) : (
-                  'Indisponible'
-                )}
-              </div>
-              <div className="beatmeter" aria-hidden="true">
-                {[0, 1, 2, 3].map((beat) => (
-                  <b
-                    className={
-                      master?.playing && Math.floor((master.position * master.bpm) / 60000) % 4 === beat
-                        ? 'lit'
-                        : ''
-                    }
-                    key={beat}
-                  />
-                ))}
-              </div>
-              <div className="bands">
-                <span>Graves</span>
-                <span>Médiums</span>
-                <span>Aigus</span>
-              </div>
-              <div className="zoom">
-                <button aria-label="Dézoomer" disabled={span >= 16} onClick={() => setZoom(span * 2)}>
-                  <Minus />
-                </button>
-                <span>{span} s</span>
-                <button aria-label="Zoomer" disabled={span <= 2} onClick={() => setZoom(span / 2)}>
-                  <Plus />
-                </button>
-                <button className="stageButton" aria-pressed={stage} onClick={() => setStage(!stage)}>
-                  {stage ? <Minimize /> : <Maximize />}
-                  {stage ? 'Régie' : 'Scène'}
-                </button>
-              </div>
-            </div>
           </div>
         </main>
       )}
       <div hidden={page !== 'vue'}>
+        <section className="page preferences">
+          <h2>Affichage local</h2>
+          <div className="actions">
+            {colors}
+            {position}
+          </div>
+          <p>
+            {palette === '3band'
+              ? 'Graves en bleu, médiums en ambre, aigus en blanc.'
+              : palette === 'contrast'
+                ? 'Graves en rouge, médiums en jaune, aigus en bleu.'
+                : 'Rouge pour les basses, vert pour les médiums et bleu pour les aigus. Les couleurs se mélangent selon le signal.'}{' '}
+            Survole une onde et utilise la molette pour zoomer. Double-clique pour revenir au zoom initial. La
+            touche S ouvre la vue Scène.
+          </p>
+        </section>
         <Workspace {...{ state, operator }} save={(layout) => send({ type: 'layout', layout })} />
       </div>
-      {page === 'diagnostic' && <Diagnostic {...{ state, operator, send }} />}
-      <footer hidden={stage}>
-        <span>
+      {page === 'diagnostic' && <Diagnostic {...{ state, operator, send, mixer }} />}
+      <footer>
+        {page === 'mix' && (
+          <div className="clock">
+            {master ? (
+              <>
+                Master {pad(master.id)}
+                <span className="beatmeter" aria-hidden="true">
+                  {[0, 1, 2, 3].map((beat) => (
+                    <b
+                      key={beat}
+                      className={
+                        master.playing && Math.floor((master.position * master.bpm) / 60000) % 4 === beat
+                          ? 'lit'
+                          : ''
+                      }
+                    />
+                  ))}
+                </span>
+                {master.bpm.toFixed(1)} BPM
+              </>
+            ) : (
+              'Master indisponible'
+            )}
+          </div>
+        )}
+        <span className="server">
           <i className={ready ? '' : 'red'} />
           {ready ? 'Serveur local' : 'Déconnecté'}
         </span>
-        <span>{state.event}</span>
-        <span>Sorties physiques désactivées</span>
+        <span className="event">{state.event}</span>
+        <span className="physical">Sorties physiques désactivées</span>
+        {stage && <span className="stageKey">{mixer.source ? 'Sim + MIDI' : 'Simulation'} · Échap</span>}
       </footer>
     </>
   );

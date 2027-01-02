@@ -23,10 +23,13 @@ Extraire toute l'archive. Node.js 22.18 ou version LTS plus récente est nécess
 Windows : ouvrir « Lancer DJ Link.cmd ». Mac : ouvrir « Lancer DJ Link.command ».
 Depuis un terminal dans le dossier extrait, la commande est node src/start.ts
 Ouvrir http://127.0.0.1:8282 dans le navigateur. Laisser le terminal ouvert.
-Cliquer sur « Prendre la main » pour activer les commandes. Ouvrir un autre onglet pour le suivi.
+Cliquer sur « Piloter la simulation » pour activer les commandes. Ouvrir un autre onglet pour le suivi.
 Pour arrêter le serveur, faire Ctrl+C dans le terminal.
 
+Molette sur une piste pour zoomer, double-clic pour réinitialiser. S pour la vue Scène.
+Dans Diagnostic, régler les faders et les témoins ON AIR indépendamment.
 Quatre platines fictives sans son, sans accès réseau externe ni sortie physique.
+Lecture locale facultative de faders MIDI USB sur demande uniquement.
 La page Disposition permet aussi d'exporter la vue sur le PC.
 Sources et instructions de développement : https://github.com/GaspardMenou/djlink/tree/v2/v2
 """).replace('\n','\r\n').encode('utf-8-sig'))

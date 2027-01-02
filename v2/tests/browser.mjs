@@ -32,7 +32,7 @@ async function open() {
 try {
   const a = await open(),
     b = await open();
-  await button(a, 'Prendre la main').click();
+  await button(a, 'Piloter la simulation').click();
   await button(b, 'Lecture seule').waitFor();
   assert.ok(await button(b, 'Pause 1').isDisabled());
   await a.waitForFunction(() =>
@@ -40,6 +40,36 @@ try {
   );
   await a.evaluate(() => document.fonts.ready);
   await capture(a, 'mix');
+  const channel = (p, id) => p.getByRole('article', { name: 'Platine ' + id });
+  await channel(a, 1).getByText('ON AIR', { exact: true }).waitFor();
+  await channel(a, 2).getByText('OFF AIR', { exact: true }).waitFor();
+  await channel(a, 4).getByText('AIR ?', { exact: true }).waitFor();
+  const colors = a.getByRole('combobox', { name: 'Couleurs des ondes' });
+  const position = a.getByRole('combobox', { name: 'Position des infos' });
+  await colors.selectOption('contrast');
+  await capture(a, 'contrast');
+  await colors.selectOption('rgb');
+  await position.selectOption('below');
+  const isAbove = () =>
+    channel(a, 1).evaluate(
+      (el) =>
+        el.querySelector('.identity').getBoundingClientRect().top <
+        el.querySelector('.wave').getBoundingClientRect().top
+    );
+  assert.equal(await isAbove(), false);
+  await capture(a, 'rgb');
+  await colors.selectOption('3band');
+  await position.selectOption('above');
+  assert.equal(await isAbove(), true);
+  const surface = channel(a, 3).locator('.wave');
+  await surface.hover();
+  await a.mouse.wheel(0, -100);
+  await a.waitForFunction(() => Number(document.querySelectorAll('.wave')[2].dataset.span) < 7);
+  assert.equal(await channel(a, 1).locator('.wave').getAttribute('data-span'), '8.000');
+  assert.equal(await channel(b, 3).locator('.wave').getAttribute('data-span'), '8.000');
+  await surface.locator('canvas').dblclick();
+  await a.waitForFunction(() => document.querySelectorAll('.wave')[2].dataset.span === '8.000');
+
   const rail = a.locator('.loopRail');
   await rail.getByText('IN', { exact: true }).waitFor();
   await rail.getByText('OUT', { exact: true }).waitFor();
@@ -51,8 +81,8 @@ try {
       .then((s) => /\d+:\d+/.test(s)),
     false
   );
-  await button(a, 'Scène').click();
-  await button(a, 'Régie').waitFor();
+  await a.keyboard.press('s');
+  await a.locator('.stage').waitFor();
   assert.ok(await button(a, 'Pause 1').isHidden());
   assert.ok(await button(a, 'Sortir').isHidden());
   await rail.getByText('OUT', { exact: true }).waitFor();
@@ -64,7 +94,7 @@ try {
   );
   await capture(a, 'stage');
   await a.keyboard.press('Escape');
-  await button(a, 'Scène').waitFor();
+  await a.locator('.stage').waitFor({ state: 'detached' });
   const deck = (page) => page.getByRole('article', { name: 'Platine 2' });
   await button(deck(a), '¼').click();
   await deck(b).getByText('¼ temps').waitFor();
@@ -82,9 +112,8 @@ try {
           let length = 0;
           for (let y = 0; y < h; y++) {
             const i = 4 * (y * w + x);
-            const warm = pixels[i] > 195 && pixels[i] - pixels[i + 2] > 26 && pixels[i + 1] > 152;
-            const cool = pixels[i + 1] > 190 && pixels[i + 1] - pixels[i] > 28;
-            if (warm || cool) length++;
+            // The amber loop boundary is distinct from the orange midrange and cue marks.
+            if (pixels[i] === 255 && pixels[i + 1] === 210 && pixels[i + 2] === 63) length++;
           }
           if (length > h * 0.55) columns.push(x);
         }
@@ -104,6 +133,12 @@ try {
   assert.ok(
     second.every((v, i) => Math.abs(v - first[i]) <= 3),
     JSON.stringify({ first, second })
+  );
+  await deck(a).locator('.wave').hover();
+  await a.mouse.wheel(0, -150);
+  await a.waitForFunction(
+    (width) => document.querySelector('.loopRail').getBoundingClientRect().width > width + 5,
+    first[1] - first[0]
   );
   await button(deck(a), '?').click();
   await deck(b).getByText('Boucle active').waitFor();
@@ -144,11 +179,18 @@ try {
       'débordement ' + width
     );
   }
+  // A maximally magnified loop must still leave the exit target fully on a phone.
+  await a.emulateMedia({ reducedMotion: 'reduce' });
+  const looping = deck(a).locator('.wave canvas');
+  for (let i = 0; i < 20; i++) await looping.press('+');
+  await a.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  assert.ok(await button(deck(a), 'Sortir').evaluate((el) => el.getBoundingClientRect().right <= innerWidth));
+  await looping.press('0');
   await a.setViewportSize({ width: 1366, height: 768 });
   await a.getByText('Disposition', { exact: true }).click();
   await button(a, 'Monter 2').click();
   await button(a, 'Masquer 3').click();
-  await a.locator('select').selectOption('4');
+  await a.getByLabel('Zoom par défaut').selectOption('4');
   // A local export never contains session privileges or transport state.
   const exported = a.waitForEvent('download');
   await button(a, 'Exporter').click();
@@ -170,14 +212,56 @@ try {
   assert.equal(await b.locator('.strip').count(), 3);
   assert.equal(await b.locator('.strip').first().getAttribute('aria-label'), 'Platine 2');
   await a.getByText('Diagnostic', { exact: true }).click();
+  await a.getByLabel('Antenne 2').selectOption('true');
+  await channel(b, 2).getByText('ON AIR', { exact: true }).waitFor();
+  await a.getByLabel('Fader 2', { exact: true }).press('End');
+  await channel(b, 2).locator('.fader b').getByText('127').waitFor();
+  await button(a, 'Fader inconnu 2').click();
+  await channel(b, 2).locator('.fader b').getByText('—').waitFor();
   await button(a, 'Déconnecter').first().click();
   await b.getByText(/Signal perdu/).waitFor();
   await capture(a, 'diagnostic');
+  // Use only an injected MIDI input. No device discovery or permission request in CI.
+  await a.evaluate(() => {
+    const port = Object.assign(new EventTarget(), {
+      state: 'connected',
+      id: 'mock',
+      name: 'DJM-V10 virtuel',
+      open: async () => {},
+      close: async () => {},
+    });
+    const access = Object.assign(new EventTarget(), { inputs: new Map([[port.id, port]]) });
+    Object.defineProperty(navigator, 'requestMIDIAccess', { value: async () => access });
+    window.midiTest = { port, access };
+  });
+  await button(a, 'Choisir une entrée MIDI locale').click();
+  await a.getByLabel('Source des faders').selectOption('mock');
+  await a.getByLabel('Voie MIDI 2').selectOption('5');
+  await a.evaluate(() => {
+    const cc = (status, key, value) =>
+      window.midiTest.port.dispatchEvent(
+        Object.assign(new Event('midimessage'), { data: new Uint8Array([status, key, value]) })
+      );
+    cc(0xb1, 0x6d, 94);
+    cc(0x91, 0x6d, 127);
+    cc(0xb1, 0x11, 0);
+  });
+  await a.getByText('Mix', { exact: true }).click();
+  await channel(a, 2).locator('.fader b').getByText('94').waitFor();
+  await channel(a, 2).getByText('AIR ?', { exact: true }).waitFor();
+  await channel(b, 2).getByText('ON AIR', { exact: true }).waitFor();
+  await channel(b, 2).locator('.fader b').getByText('—').waitFor();
+  await a.evaluate(() => {
+    const { port, access } = window.midiTest;
+    port.state = 'disconnected';
+    access.dispatchEvent(new Event('statechange'));
+  });
+  await channel(a, 2).locator('.fader b').getByText('—').waitFor();
   await a.close();
-  await button(b, 'Prendre la main').click();
-  await button(b, 'Libérer la main').waitFor();
+  await button(b, 'Piloter la simulation').click();
+  await button(b, 'Passer en lecture seule').waitFor();
   await b.reload();
-  await button(b, 'Prendre la main').waitFor();
+  await button(b, 'Piloter la simulation').waitFor();
   await b.getByText(/Signal perdu/).waitFor();
   assert.deepEqual(errors, []);
   console.log('OK · Deux écrans, boucles, perte, reconnexion, disposition, 7 formats.');

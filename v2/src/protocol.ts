@@ -12,12 +12,16 @@ export type Deck = {
   loop: Loop | null;
   cues: number[];
   master: boolean;
+  onAir: boolean | null;
+  fader: number | null; // channel position 0..127, independent from onAir
 };
 export type Action =
   | { type: 'play' | 'pause' | 'exit' | 'toggleOnline' | 'master'; deck: number }
   | { type: 'loop'; deck: number; size: Size }
   | { type: 'cue'; deck: number; index: number }
   | { type: 'seek'; deck: number; position: number }
+  | { type: 'fader'; deck: number; value: number | null }
+  | { type: 'onAir'; deck: number; value: boolean | null }
   | { type: 'reset' };
 export type Layout = { revision: number; order: number[]; hidden: number[]; zoom: number };
 export type Command = Action | { type: 'claim' } | { type: 'release' } | { type: 'layout'; layout: Layout };
