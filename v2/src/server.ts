@@ -27,13 +27,17 @@ export async function startServer({
   const session = randomUUID();
   const engine = new Engine(performance.now());
   let event = 'Simulation démarrée';
-  function store<T extends { revision: number }>(name: string, fallback: T, parse: (value: unknown) => T) {
+  function store<T extends { revision: number }>(
+    name: string,
+    fallback: T,
+    parse: (value: unknown, restore?: boolean) => T
+  ) {
     const file = join(directory, name + '.json');
     let current = fallback;
     if (existsSync(file)) {
       const raw = readFileSync(file, 'utf8');
       try {
-        current = parse(JSON.parse(raw));
+        current = parse(JSON.parse(raw), true);
       } catch {
         const backup = file + '.invalid-' + session;
         renameSync(file, backup);

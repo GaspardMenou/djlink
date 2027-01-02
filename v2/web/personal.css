@@ -227,3 +227,149 @@
     padding-inline: 7px;
   }
 }
+.moduleOptions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  padding: 8px var(--gutter);
+  background: #20252d;
+  border-block: 1px solid var(--edge);
+}
+.moduleOptions strong {
+  margin-right: 8px;
+}
+.moduleOptions label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+}
+.moduleOptions select,
+.moduleOptions button {
+  min-height: 29px;
+  padding-inline: 9px;
+  color: var(--text);
+}
+.moduleOptions .removeTile {
+  margin-left: auto;
+}
+.moduleOptions button[aria-pressed='true'],
+.tools button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.moduleOptions button:disabled:not([aria-pressed='true']),
+.library button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.tile {
+  container-name: tile;
+}
+@container tile (max-width:320px) {
+  .waveTitle > span {
+    display: none;
+  }
+  .tile .waveTitle {
+    padding: 3px 6px;
+    gap: 6px;
+  }
+  .waveTitle .air {
+    font-size: 11px;
+  }
+  .tile > .wave .loopRail.short .loopTag {
+    right: auto;
+    left: 0;
+    top: 20px;
+  }
+}
+@container tile (max-width:220px) {
+  .tools .closeTile,
+  .tools select {
+    display: none;
+  }
+  .waveTitle h2,
+  .tile > .player .playerStatus .air {
+    font-size: 11px;
+  }
+  .tile > .player .playerStatus {
+    gap: 3px;
+  }
+  .editing .tile > .player .playerStatus {
+    padding-right: 24px;
+  }
+  .tile > .player .playerStatus span {
+    gap: 0;
+    font-size: 0;
+  }
+  .tile > .wave .loopRail {
+    font-size: 10px;
+  }
+}
+@container tile (max-height:125px) {
+  .reading,
+  .song {
+    gap: 2px;
+  }
+  .song .overview {
+    height: 17cqh;
+  }
+  .song strong {
+    font-size: 13px;
+  }
+  .song span,
+  .reading > span {
+    font-size: 11px;
+  }
+  .reading > b {
+    font-size: min(22cqw, 32cqh);
+  }
+  .reading .air {
+    font-size: min(15cqw, 21cqh);
+  }
+  .resize {
+    padding: 0 2px;
+    min-height: 18px;
+  }
+  .resize svg {
+    width: 13px;
+    height: 13px;
+  }
+  .tile > .wave .loopRail {
+    font-size: 10px;
+  }
+}
+@container tile (max-width:145px) {
+  .tools button {
+    padding: 0 3px;
+  }
+  .reading {
+    gap: 2px;
+  }
+  .reading > span {
+    font-size: clamp(9px, 9cqw, 11px);
+    text-align: center;
+  }
+  .reading > b {
+    font-size: 22cqw;
+  }
+  .reading .air {
+    width: 94%;
+    height: auto;
+    min-height: 1.55em;
+    font-size: min(15cqw, 20cqh);
+  }
+  .editing .reading {
+    padding-bottom: 10px;
+  }
+  .tile > .wave .loopRail,
+  .waveTitle .air {
+    display: none;
+  }
+  .tile > .player .playerStatus .air {
+    width: 56px;
+    font-size: 10px;
+  }
+}

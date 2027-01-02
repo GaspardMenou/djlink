@@ -21,7 +21,7 @@ import { Workspace } from './Workspace.tsx';
 import { Mixer, useMixer } from './Mixer.tsx';
 import { createZoom, Overview, Wave, type Palette } from './Wave.tsx';
 import './style.css';
-import { Cabin, Air, pad, type Feed } from './Cabin.tsx';
+import { Cabin, Air, pad, type Feed, type SetFader } from './Cabin.tsx';
 import { Personal } from './Personal.tsx';
 import './settings.css';
 
@@ -284,6 +284,9 @@ function App() {
       <option value="below">Infos en bas</option>
     </select>
   );
+  const simulated = ready && !state.mixer && !mixer.source;
+  const change: SetFader | undefined =
+    simulated && operator ? (deck, value) => send({ type: 'fader', deck, value }) : undefined;
   const feed: Feed = {
     decks: state.decks.map((d) =>
       ready ? mixer.display(d) : { ...d, online: false, playing: false, onAir: null, fader: null }
@@ -348,10 +351,19 @@ function App() {
           </div>
         </main>
       )}
-      {page === 'cabine' && <Cabin feed={feed} />}
+      {page === 'cabine' && (
+        <Cabin
+          {...{ feed, received, zoom, change }}
+          toggle={
+            simulated && (!state.operator || operator)
+              ? () => send({ type: operator ? 'release' : 'claim' })
+              : undefined
+          }
+        />
+      )}
       <Personal
         active={page === 'ecran'}
-        {...{ feed, received, zoom, operator }}
+        {...{ feed, received, zoom, operator, change }}
         board={state.board}
         save={(board) => send({ type: 'board', board })}
       />

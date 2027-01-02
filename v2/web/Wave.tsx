@@ -302,7 +302,7 @@ export function Wave(props: Props) {
     };
     const surface = canvas.parentElement!;
     // Different-sized modules on a custom screen share one pixel scale.
-    const ruler = surface.closest<HTMLElement>('.boardGrid') ?? surface;
+    const ruler = surface.closest<HTMLElement>('.boardGrid, .lanes') ?? surface;
     surface.addEventListener('wheel', wheel, { passive: false });
     canvas.addEventListener('dblclick', reset);
     canvas.addEventListener('keydown', keydown);

@@ -1,6 +1,7 @@
-import { Pause, Play, Repeat2, Unplug } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Pause, Play, Unplug, SlidersVertical, ArrowDownToLine } from 'lucide-react';
 import type { Deck } from '../src/protocol.ts';
-import { Overview, type Palette } from './Wave.tsx';
+import { Wave, Overview, type Palette, type createZoom } from './Wave.tsx';
 import './cabin.css';
 
 export type Feed = {
@@ -24,8 +25,10 @@ export function Air({ deck }: { deck: Deck }) {
   );
 }
 
-export function Player({ deck: d, palette }: { deck: Deck; palette: Palette }) {
-  const loop = d.loop?.size;
+type Timing = { received: number; zoom: ReturnType<typeof createZoom> };
+export type SetFader = (deck: number, value: number) => void;
+
+export function Player({ deck: d, palette, received, zoom }: Timing & { deck: Deck; palette: Palette }) {
   return (
     <article className="player" aria-label={'Lecteur ' + d.id}>
       <div className="playerTop">
@@ -34,7 +37,7 @@ export function Player({ deck: d, palette }: { deck: Deck; palette: Palette }) {
           <h2 title={d.title}>{d.title}</h2>
           <span>{d.artist}</span>
         </div>
-        {d.master && <strong>Master</strong>}
+        {d.master && d.online && <strong>Master</strong>}
       </div>
       {!d.online ? (
         <div className="noSignal">
@@ -42,51 +45,28 @@ export function Player({ deck: d, palette }: { deck: Deck; palette: Palette }) {
         </div>
       ) : (
         <>
-          <div className="overview">
-            <Overview deck={d} palette={palette} />
-          </div>
-          <div className="platter">
-            <svg viewBox="0 0 200 200" aria-hidden="true">
-              <circle cx="100" cy="100" r="95" stroke="#525961" strokeWidth="1" />
-              <circle
-                cx="100"
-                cy="100"
-                r="88"
-                stroke="#737b85"
-                strokeWidth="6"
-                strokeDasharray="1 3"
-                pathLength="480"
-              />
-              <circle cx="100" cy="100" r="78" stroke="#303943" strokeWidth="4" />
-              <circle
-                cx="100"
-                cy="100"
-                r="78"
-                stroke={loop ? 'var(--accent)' : 'currentColor'}
-                strokeWidth="4"
-                pathLength="100"
-                strokeDasharray={(100 * d.position) / d.duration + ' 100'}
-                transform="rotate(-90 100 100)"
-              />
-              <circle cx="100" cy="100" r="69" fill="#080a0d" stroke="#333940" />
-            </svg>
+          <div className="playerReadout">
             <div>
               <small>Restant</small>
               <b>{remaining(d)}</b>
-              <span>{d.bpm.toFixed(1)} BPM</span>
             </div>
+            <div>
+              <small>BPM</small>
+              <b>{d.bpm.toFixed(1)}</b>
+            </div>
+          </div>
+          <div className="wave">
+            <Wave deck={d} palette={palette} received={received} zoom={zoom} />
+          </div>
+          <div className="overview">
+            <Overview deck={d} palette={palette} />
           </div>
           <div className="playerStatus">
             <span>
               {d.playing ? <Play fill="currentColor" /> : <Pause fill="currentColor" />}
-              {d.playing ? 'Lecture' : 'Pause'}
+              {d.playing ? 'Lecture' : d.position >= d.duration ? 'Terminé' : 'Pause'}
             </span>
-            {loop && (
-              <span className="inLoop">
-                <Repeat2 />
-                {loop === 'unknown' ? 'Boucle' : (loop === 0.25 ? '¼' : loop) + ' temps'}
-              </span>
-            )}
+            <Air deck={d} />
           </div>
         </>
       )}
@@ -94,82 +74,186 @@ export function Player({ deck: d, palette }: { deck: Deck; palette: Palette }) {
   );
 }
 
-export function Console({ feed }: { feed: Feed }) {
-  const { source, decks, channels } = feed;
-  const az = source === 'XDJ-AZ';
-  const sorted = [...decks].sort((a, b) => (channels[a.id - 1] || 99) - (channels[b.id - 1] || 99));
+function Fader({ deck, change }: { deck: Deck; change?: SetFader }) {
+  const value = deck.fader;
+  // Keep the latest gesture visible while the server echoes preceding positions.
+  // Never resend an input on reconnect or keep an unconfirmed value indefinitely.
+  const [pending, setPending] = useState<number | null>(null);
+  useEffect(() => {
+    if (pending == null) return;
+    if (pending === value) {
+      setPending(null);
+      return;
+    }
+    const timer = window.setTimeout(() => setPending(null), 900);
+    return () => window.clearTimeout(timer);
+  }, [value, pending]);
+  if (!deck.online || value == null)
+    return (
+      <div className="noTravel">
+        {!deck.online ? (
+          'Hors ligne'
+        ) : change ? (
+          <button
+            onClick={() => change(deck.id, 0)}
+            title="Initialiser le fader fermé"
+            aria-label={'Initialiser le fader ' + deck.id + ' fermé'}
+          >
+            <ArrowDownToLine />
+            <span>Initialiser</span>
+          </button>
+        ) : (
+          'Sans retour'
+        )}
+      </div>
+    );
+  const label = 'Fader de voie ' + deck.id;
+  const position = change ? (pending ?? value) : value;
   return (
-    <section className="console" aria-label="Mixeur">
+    <div
+      className="travel"
+      {...(!change
+        ? {
+            role: 'meter',
+            'aria-label': label,
+            'aria-valuemin': 0,
+            'aria-valuemax': 127,
+            'aria-valuenow': value,
+          }
+        : {})}
+    >
+      <div className="lift" style={{ height: (position / 127) * 100 + '%' }}>
+        <span />
+      </div>
+      {change && (
+        <input
+          type="range"
+          min={0}
+          max={127}
+          aria-orientation="vertical"
+          aria-label={label}
+          value={position}
+          onChange={(e) => {
+            const next = e.currentTarget.valueAsNumber;
+            setPending(next);
+            change(deck.id, next);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function sortedChannels({ decks, channels }: Feed) {
+  return [...decks].sort((a, b) => (channels[a.id - 1] || 99) - (channels[b.id - 1] || 99));
+}
+
+export function hasReturn(d: Deck) {
+  return d.online && (d.fader != null || d.onAir != null);
+}
+
+export function Console({
+  feed,
+  visible,
+  change,
+}: {
+  feed: Feed;
+  visible?: 'auto' | number[];
+  change?: SetFader;
+}) {
+  const { source, channels } = feed;
+  const az = source === 'XDJ-AZ';
+  const shown = sortedChannels(feed).filter((d) =>
+    visible === 'auto' ? hasReturn(d) : !visible || visible.includes(d.id)
+  );
+  return (
+    <section className="console miniConsole" aria-label="Mixeur">
       <div className="consoleTitle">
         <h2>Mixeur</h2>
         <span>{source}</span>
       </div>
-      <div className={az ? 'azBank' : 'bank'}>
-        {sorted.map((d) => {
-          if (az)
+      {!shown.length ? (
+        <div className="noSignal">Aucun retour</div>
+      ) : (
+        <div
+          className={'bank' + (az ? ' azBank' : '')}
+          style={{ gridTemplateColumns: 'repeat(' + shown.length + ', minmax(0,1fr))' }}
+        >
+          {shown.map((d) => {
+            const route = channels[d.id - 1];
             return (
-              <div key={d.id} className="azSignal">
-                <span>Platine {pad(d.id)}</span>
+              <div key={d.id} className="channel" aria-label={'Voie de la platine ' + d.id}>
+                <span>{az ? 'Platine' : route ? 'CH ' + route : 'Non liée'}</span>
+                <b>{pad(d.id)}</b>
                 <Air deck={d} />
+                {!az && (
+                  <Fader key={String(!!change && d.online && d.fader != null)} deck={d} change={change} />
+                )}
               </div>
             );
-          const route = channels[d.id - 1];
-          const value = d.online ? d.fader : null;
-          return (
-            <div key={d.id} className="channel" aria-label={'Voie de la platine ' + d.id}>
-              <span>{route ? 'CH ' + route : 'Non liée'}</span>
-              <b>{pad(d.id)}</b>
-              <Air deck={d} />
-              {value != null ? (
-                <div
-                  className="travel"
-                  role="meter"
-                  aria-label={'Fader de voie ' + d.id}
-                  aria-valuemin={0}
-                  aria-valuemax={127}
-                  aria-valuenow={value}
-                >
-                  <div style={{ height: (value / 127) * 100 + '%' }}>
-                    <span />
-                  </div>
-                </div>
-              ) : (
-                <div className="noTravel">{!d.online ? 'Hors ligne' : 'Sans retour'}</div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {az && <small>Positions des faders indisponibles sur cette source.</small>}
+          })}
+        </div>
+      )}
     </section>
   );
 }
 
-export function Cabin({ feed }: { feed: Feed }) {
+export function Cabin({
+  feed,
+  received,
+  zoom,
+  change,
+  toggle,
+}: Timing & { feed: Feed; change?: SetFader; toggle?: () => void }) {
   const master = feed.decks.find((d) => d.master && d.online);
+  const az = feed.source === 'XDJ-AZ';
   return (
     <main className="cabin">
-      {feed.decks.map((d) => (
-        <Player key={d.id} deck={d} palette={feed.palette} />
-      ))}
-      <div className="desk">
-        <div className="deskClock">
-          <span>{master ? 'Master ' + pad(master.id) : 'Sans master'}</span>
-          <strong>
-            {master?.bpm.toFixed(1) ?? '—'} <small>BPM</small>
-          </strong>
-          <div aria-hidden="true">
-            {[0, 1, 2, 3].map((i) => (
-              <b
-                className={
-                  master?.playing && Math.floor((master.position * master.bpm) / 60000) % 4 === i ? 'now' : ''
-                }
-                key={i}
-              />
-            ))}
-          </div>
+      <section className={'console lanes' + (az ? ' noFaders' : '')} aria-label="Mixeur">
+        {sortedChannels(feed).map((d) => {
+          const ch = feed.channels[d.id - 1];
+          return (
+            <div key={d.id} className="channel" aria-label={'Voie de la platine ' + d.id}>
+              <Player deck={d} palette={feed.palette} received={received} zoom={zoom} />
+              {!az && (
+                <div className="stripFader">
+                  <span>{ch ? 'CH ' + ch : 'Non liée'}</span>
+                  <Fader key={String(!!change && d.online && d.fader != null)} deck={d} change={change} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </section>
+      <div className="deskClock">
+        <span>{master ? 'Master ' + pad(master.id) : 'Sans master'}</span>
+        <div aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <b
+              className={
+                master?.playing && Math.floor((master.position * master.bpm) / 60000) % 4 === i ? 'now' : ''
+              }
+              key={i}
+            />
+          ))}
         </div>
-        <Console feed={feed} />
+        {master && <strong>{master.bpm.toFixed(1)} BPM</strong>}
+        {toggle ? (
+          <button
+            className="primary"
+            onClick={toggle}
+            title={
+              change
+                ? 'Rendre la main aux autres écrans'
+                : 'Prendre la main sur la simulation pour déplacer les faders'
+            }
+          >
+            <SlidersVertical />
+            {change ? 'Passer en lecture seule' : 'Activer les faders'}
+          </button>
+        ) : (
+          <span>{feed.source === 'Simulation' ? 'Lecture seule' : feed.source + ' · Lecture seule'}</span>
+        )}
       </div>
     </main>
   );

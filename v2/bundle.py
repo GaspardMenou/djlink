@@ -31,7 +31,8 @@ Les faders verts à droite des ondes suivent les positions connues, sans command
 Dans Configuration > Mixeur et entrées, régler les faders et les témoins ON AIR de la simulation indépendamment.
 Quatre platines fictives sans son, sans accès réseau externe ni sortie physique.
 Entrées MIDI USB et LINK passif facultatives. Voir README.md pour les limites et le lancement.
-Cabine affiche les lecteurs et la table en lecture seule.
+Dans Cabine, Activer les faders prend la main sur la simulation. Les entrées physiques restent en lecture seule.
+Dans Mon écran, les réglages de chaque module donnent accès au format Compact et au choix des voies du mixeur.
 Dans Mon écran > Personnaliser, glisser les modules et ajuster leur taille par le coin.
 Garder ici enregistre dans ce navigateur. Publier partage la vue sur le serveur.
 Les deux flèches permettent d’exporter et d’importer un fichier sur le PC.

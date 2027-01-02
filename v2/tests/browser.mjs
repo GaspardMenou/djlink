@@ -288,6 +288,33 @@ try {
   assert.equal(await b.locator('.console .travel').count(), 3);
   assert.equal(await b.locator('.console button').count(), 0);
   await capture(b, 'cabine');
+  await nav(a, 'Cabine');
+  const fader2 = a.getByRole('slider', { name: 'Fader de voie 2' });
+  await fader2.waitFor();
+  assert.equal(await b.locator('.console input[type=range]:enabled').count(), 0);
+  assert.equal(await a.locator('.platter').count(), 0);
+  const area = await fader2.boundingBox();
+  await a.mouse.move(area.x + area.width / 2, area.y + 16);
+  await a.mouse.down();
+  await a.mouse.move(area.x + area.width / 2, area.y + area.height / 2, { steps: 5 });
+  const meter2 = b.getByRole('meter', { name: 'Fader de voie 2' });
+  await b.waitForFunction(
+    () => Math.abs(Number(document.querySelector('[aria-label="Fader de voie 2"]').ariaValueNow) - 64) < 3
+  );
+  await a.mouse.up();
+  await fader2.press('Home');
+  await b.locator('.console [role=meter][aria-label="Fader de voie 2"][aria-valuenow="0"]').waitFor();
+  await fader2.press('ArrowUp');
+  await b.locator('.console [role=meter][aria-label="Fader de voie 2"][aria-valuenow="1"]').waitFor();
+  assert.ok(
+    await meter2.evaluate((el) => el.closest('.channel').querySelector('.air').textContent === 'OFF AIR')
+  );
+  await button(a, 'Passer en lecture seule').click();
+  await button(a, 'Activer les faders').waitFor();
+  await button(a, 'Activer les faders').click();
+  await fader2.waitFor();
+  await fader2.press('End');
+  await b.locator('.console [role=meter][aria-label="Fader de voie 2"][aria-valuenow="127"]').waitFor();
   await nav(a, 'Mon écran');
   await nav(b, 'Mon écran');
   await button(a, 'Personnaliser').click();
@@ -324,6 +351,18 @@ try {
   await a.mouse.up();
   await button(a, 'Annuler la dernière modification').click();
   assert.equal(await a.locator('.tile[data-kind=track]').count(), 0);
+  assert.ok(await button(a, 'Ajouter Mixeur').isDisabled());
+  assert.ok(await button(a, 'Ajouter Tempo master').isDisabled());
+  assert.equal(await a.locator('.bank input').count(), 0);
+  await button(a, 'Réglages Mixeur 3').click();
+  await button(a, 'Voies reçues').click();
+  assert.equal(await a.locator('.bank .channel').count(), 3);
+  assert.equal(await a.locator('.bank [aria-valuenow="0"]').count(), 1);
+  await button(a, 'Voies reçues').click();
+  await button(a, 'CH 4').click();
+  await button(a, 'Compact').click();
+  assert.equal(await a.locator('.moduleOptions').getByLabel('Largeur').inputValue(), '2');
+  await button(a, 'Terminé').click();
   const fileReady = a.waitForEvent('download');
   await button(a, 'Exporter l’écran').click();
   const screenPath = await (await fileReady).path();
@@ -335,13 +374,20 @@ try {
   await button(a, 'Publier').click();
   await button(a, 'Personnaliser').waitFor();
   await b.locator('.tile[data-kind=wave]').first().getByText('Marée Électrique').waitFor();
+  assert.equal(await b.locator('.bank .channel').count(), 3);
+  await a.locator('.bank input[aria-label="Fader de voie 2"]').press('Home');
+  await b.locator('.bank [aria-label="Fader de voie 2"][aria-valuenow="0"]').waitFor();
   await button(b, 'Personnaliser').click();
   assert.ok(await button(b, 'Publier').isDisabled());
   await button(b, 'Ajouter Platine').click();
   assert.equal(await b.locator('.tile[data-kind=player]').count(), 1);
+  await button(b, 'Réglages Platine 7').click();
+  await button(b, 'Compact').click();
+  await button(b, 'Terminé').click();
   await button(b, 'Garder ici').click();
   await b.reload();
-  await b.locator('.tile[data-kind=player]').waitFor();
+  await b.locator('.tile[data-kind=player] .wave canvas').waitFor();
+  assert.equal(await b.locator('.tile[data-kind=player]').evaluate((el) => el.style.gridColumnEnd), 'span 2');
   assert.equal(await a.locator('.tile[data-kind=player]').count(), 0);
   await button(b, 'Suivre le serveur').click();
   assert.equal(await b.locator('.tile[data-kind=player]').count(), 0);
@@ -434,6 +480,7 @@ try {
   await a.getByText('Mix', { exact: true }).click();
   await expectPosition(a, 2, 94);
   await nav(a, 'Cabine');
+  assert.equal(await a.locator('.console .travel input').count(), 0);
   await a
     .locator('.console .channel')
     .filter({ hasText: 'CH 5' })

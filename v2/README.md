@@ -18,13 +18,23 @@ Ouvrir [la régie locale](http://127.0.0.1:8282) et garder le terminal ouvert. L
 ### Les quatre vues
 
 - **Mix** rassemble les pistes et leurs ondes. La barre du haut sert uniquement à naviguer. Le bas de l’écran indique la source des données.
-- **Cabine** montre les quatre lecteurs et les voies du mixeur en lecture seule. La couronne de chaque lecteur indique la progression du morceau. Les faders suivent les positions connues, du bas vers le haut. Sur XDJ-AZ, les quatre témoins de diffusion reprennent la disposition des lecteurs. Les titres, transports et BPM restent simulés, même avec une table connectée.
+- **Cabine** aligne chaque lecteur avec sa voie de mixeur. L’onde défilante, la vue complète du morceau, le temps restant, le BPM et le témoin de diffusion remplacent la jog. Le mode compact affiche moins de détails. Les titres, transports et BPM restent simulés, même avec une table connectée.
 - **Mon écran** affiche une composition personnalisable et verrouillée en dehors de l’édition.
 - **Configuration** regroupe l’affichage du Mix et ses raccourcis, les entrées de la table, la simulation et les droits de commande. Les anciens liens `#vue` et `#diagnostic` ouvrent les réglages correspondants.
+
+### Essayer les faders
+
+Dans **Cabine**, **Activer les faders** prend les commandes de la simulation si aucun autre écran ne les détient. Glisser le curseur vertical à la souris ou au doigt. Au clavier, utiliser Tab, les flèches ou les touches Début et Fin. **Initialiser** place un fader simulé inconnu en bas. Le changement est visible dans les autres vues et sur les écrans connectés. **Passer en lecture seule** rend les commandes disponibles.
+
+Le module Mixeur de **Mon écran** accepte lui aussi les gestes du pilote hors édition. La diffusion ON AIR reste indépendante de la position. La simulation est silencieuse. Les entrées LINK et MIDI sont toujours en lecture seule. Le XDJ-AZ en LINK affiche la diffusion sans fader.
 
 ### Composer son écran
 
 Dans **Mon écran → Personnaliser**, glisser un module depuis la barre ou cliquer pour l’ajouter. Choisir la platine avec le sélecteur du module. Déplacer par la poignée du haut, redimensionner par le coin inférieur droit. Les flèches du clavier agissent sur la poignée sélectionnée. L’aperçu se réorganise pendant le geste, les lecteurs continuent à défiler. Échap interrompt le geste. La flèche de retour annule la dernière modification. Le bouton **Annuler** quitte le brouillon.
+
+Ouvrir les réglages d’un module pour choisir sa largeur et sa hauteur ou passer directement au format **Compact**. Les compteurs et la diffusion peuvent occuper une case. Une onde ou un morceau utilisent au minimum deux colonnes sur une ligne. Une platine ou un mixeur tiennent sur deux colonnes et deux lignes.
+
+Le mixeur et le tempo master sont uniques. À la restauration d’un ancien écran avec des doublons, seule la première instance de chacun est retenue. Dans les réglages du mixeur, choisir les voies manuellement ou activer **Voies reçues**. Ce filtre conserve toute platine en ligne dont la position ou la diffusion est connue, y compris un fader fermé ou une voie OFF AIR. La sélection manuelle suit les platines si le routage change.
 
 L’éditeur accepte jusqu’à 24 modules sur une grille de 12 colonnes et 48 lignes. Sur un petit écran, la grille d’édition défile horizontalement et la vue verrouillée empile les modules dans l’ordre de lecture.
 

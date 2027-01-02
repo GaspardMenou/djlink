@@ -3,16 +3,25 @@ export const columns = 12;
 export const rows = 48;
 export const limit = 24;
 export const modules = {
-  wave: { label: 'Forme d’onde', w: 8, h: 2, minW: 5, minH: 2 },
-  player: { label: 'Platine', w: 4, h: 4, minW: 4, minH: 4 },
-  mixer: { label: 'Mixeur', w: 4, h: 5, minW: 4, minH: 4 },
-  air: { label: 'Diffusion', w: 3, h: 2, minW: 2, minH: 2 },
-  time: { label: 'Temps restant', w: 3, h: 2, minW: 2, minH: 2 },
-  master: { label: 'Tempo master', w: 3, h: 2, minW: 2, minH: 2 },
-  track: { label: 'Morceau', w: 4, h: 2, minW: 3, minH: 2 },
+  wave: { label: 'Forme d’onde', w: 8, h: 2, minW: 2, minH: 1 },
+  player: { label: 'Platine', w: 4, h: 4, minW: 2, minH: 2 },
+  mixer: { label: 'Mixeur', w: 4, h: 5, minW: 2, minH: 2 },
+  air: { label: 'Diffusion', w: 3, h: 2, minW: 1, minH: 1 },
+  time: { label: 'Temps restant', w: 3, h: 2, minW: 1, minH: 1 },
+  master: { label: 'Tempo master', w: 3, h: 2, minW: 1, minH: 1 },
+  track: { label: 'Morceau', w: 4, h: 2, minW: 2, minH: 1 },
 };
 export type Kind = keyof typeof modules;
-export type Tile = { id: number; kind: Kind; deck: number; x: number; y: number; w: number; h: number };
+export type Tile = {
+  id: number;
+  kind: Kind;
+  deck: number;
+  visible?: 'auto' | number[];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
 export type Board = { revision: number; tiles: Tile[] };
 export const initialBoard: Board = {
   revision: 0,
@@ -29,7 +38,10 @@ export const initialBoard: Board = {
 const overlaps = (a: Tile, b: Tile) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-export function parseBoard(value: unknown): Board {
+export function singleton(kind: Kind) {
+  return kind === 'mixer' || kind === 'master';
+}
+export function parseBoard(value: unknown, restore = false): Board {
   const { revision, tiles } = (value ?? {}) as Board;
   const invalid = new Error('Écran invalide. Vérifie les modules et leurs positions.');
   if (
@@ -45,7 +57,25 @@ export function parseBoard(value: unknown): Board {
     if (!raw || typeof raw.kind !== 'string' || !Object.hasOwn(modules, raw.kind)) throw invalid;
     const { id, kind, deck, x, y, w, h } = raw;
     const spec = modules[kind];
-    const tile = { id, kind, deck, x, y, w, h };
+    const tile: Tile = { id, kind, deck, x, y, w, h };
+    const { visible } = raw;
+    if (visible !== undefined) {
+      if (
+        kind !== 'mixer' ||
+        (visible !== 'auto' &&
+          (!Array.isArray(visible) ||
+            !visible.length ||
+            visible.some((id) => ![1, 2, 3, 4].includes(id)) ||
+            new Set(visible).size !== visible.length))
+      )
+        throw invalid;
+      tile.visible = visible;
+    }
+    // Older files could contain several copies of the shared mixer or clock.
+    if (singleton(kind) && result.some((t) => t.kind === kind)) {
+      if (restore) continue;
+      throw invalid;
+    }
     if (
       ![id, deck, x, y, w, h].every(Number.isSafeInteger) ||
       id < 1 ||

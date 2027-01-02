@@ -27,16 +27,17 @@ import {
   initialBoard,
   modules,
   parseBoard,
+  singleton,
   vacant,
   type Kind,
   type Board,
   type Tile,
 } from '../src/board.ts';
-import { Air, Console, Player, pad, remaining, type Feed } from './Cabin.tsx';
+import { Air, hasReturn, Console, Player, pad, remaining, type Feed, type SetFader } from './Cabin.tsx';
 import { Wave, Overview, type createZoom } from './Wave.tsx';
 import './personal.css';
 
-type Live = { feed: Feed; received: number; zoom: ReturnType<typeof createZoom> };
+type Live = { change?: SetFader; feed: Feed; received: number; zoom: ReturnType<typeof createZoom> };
 const icons = {
   wave: AudioLines,
   player: Disc3,
@@ -51,15 +52,15 @@ const localKey = 'personal.screen.v1';
 function loadLocal() {
   try {
     const copy = localStorage.getItem(localKey);
-    return copy ? parseBoard(JSON.parse(copy)) : null;
+    return copy ? parseBoard(JSON.parse(copy), true) : null;
   } catch {
     return null;
   }
 }
 
-function Content({ tile, feed, received, zoom }: Live & { tile: Tile }) {
+function Content({ tile, feed, received, zoom, change }: Live & { tile: Tile }) {
   const { kind, deck } = tile;
-  if (kind === 'mixer') return <Console feed={feed} />;
+  if (kind === 'mixer') return <Console feed={feed} visible={tile.visible} change={change} />;
   const d = kind === 'master' ? feed.decks.find((d) => d.master) : feed.decks.find((d) => d.id === deck);
   if (!d?.online)
     return (
@@ -67,7 +68,7 @@ function Content({ tile, feed, received, zoom }: Live & { tile: Tile }) {
         {kind === 'master' ? 'Sans master' : 'Platine ' + pad(deck) + ' hors ligne'}
       </div>
     );
-  if (kind === 'player') return <Player deck={d} palette={feed.palette} />;
+  if (kind === 'player') return <Player deck={d} palette={feed.palette} received={received} zoom={zoom} />;
   if (kind === 'wave')
     return (
       <>
@@ -112,6 +113,96 @@ function Content({ tile, feed, received, zoom }: Live & { tile: Tile }) {
   );
 }
 
+function ModuleSettings({
+  tile,
+  feed,
+  update,
+  remove,
+  close,
+}: {
+  tile: Tile;
+  feed: Feed;
+  update: (tile: Tile) => void;
+  remove: () => void;
+  close: () => void;
+}) {
+  const { kind, x, y, w, h, visible } = tile;
+  const spec = modules[kind];
+  const choices = Array.isArray(visible) ? visible : feed.decks.map((d) => d.id);
+  return (
+    <div className="moduleOptions">
+      <strong>{spec.label}</strong>
+      <label>
+        Largeur{' '}
+        <select value={w} onChange={(e) => update({ ...tile, w: Number(e.target.value) })}>
+          {Array.from({ length: columns - x - spec.minW + 1 }, (_, i) => (
+            <option key={i}>{spec.minW + i}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Hauteur{' '}
+        <select value={h} onChange={(e) => update({ ...tile, h: Number(e.target.value) })}>
+          {Array.from({ length: rows - y - spec.minH + 1 }, (_, i) => (
+            <option key={i}>{spec.minH + i}</option>
+          ))}
+        </select>
+      </label>
+      <button onClick={() => update({ ...tile, w: spec.minW, h: spec.minH })}>Compact</button>
+      {kind === 'mixer' ? (
+        <>
+          <button
+            aria-pressed={visible === 'auto'}
+            title="Masquer les voies sans indication de diffusion ni position de fader"
+            onClick={() => update({ ...tile, visible: visible === 'auto' ? undefined : 'auto' })}
+          >
+            Voies reçues
+          </button>
+          {feed.decks.map((d) => {
+            const channel = feed.channels[d.id - 1];
+            const selected = visible === 'auto' ? hasReturn(d) : choices.includes(d.id);
+            return (
+              <button
+                key={d.id}
+                aria-pressed={selected}
+                disabled={visible === 'auto' || (selected && choices.length === 1)}
+                title={'Platine ' + pad(d.id)}
+                onClick={() =>
+                  update({
+                    ...tile,
+                    visible: selected ? choices.filter((n) => n !== d.id) : [...choices, d.id],
+                  })
+                }
+              >
+                {channel && feed.source !== 'XDJ-AZ' ? 'CH ' + channel : 'P ' + pad(d.id)}
+              </button>
+            );
+          })}
+        </>
+      ) : (
+        kind !== 'master' && (
+          <label>
+            Platine{' '}
+            <select value={tile.deck} onChange={(e) => update({ ...tile, deck: Number(e.target.value) })}>
+              {feed.decks.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {pad(d.id)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )
+      )}
+      <button className="removeTile" onClick={remove}>
+        Retirer
+      </button>
+      <button className="primary" onClick={close}>
+        Terminé
+      </button>
+    </div>
+  );
+}
+
 type Drag = {
   action: 'add' | 'move' | 'resize';
   tile: Tile;
@@ -127,6 +218,7 @@ type Props = Live & { active: boolean; board: Board; operator: boolean; save: (b
 export function Personal({ active, board = initialBoard, operator, save, ...live }: Props) {
   const [local, setLocal] = useState(loadLocal);
   const [draft, setDraft] = useState<Board | null>(null);
+  const [selected, select] = useState<number | null>(null);
   const [history, setHistory] = useState<Board[]>([]);
   const [notice, setNotice] = useState('');
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -134,8 +226,10 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
   const grid = useRef<HTMLDivElement>(null);
   const view = draft ?? local ?? board;
   const tiles = drag?.preview ?? view.tiles;
+  const options = tiles.find((t) => t.id === selected);
   const stale = view.revision !== board.revision;
   const clear = () => {
+    select(null);
     setDraft(null);
     setHistory([]);
     setDrag(null);
@@ -165,6 +259,7 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
   }, [active]);
   if (!active) return null;
   function edit(next: Tile[] | null) {
+    if (selected && next && !next.some((t) => t.id === selected)) select(null);
     if (!next) return setNotice('Pas assez de place. Réduis ou retire un module.');
     if (!next.length) return setNotice('Conserve au moins un module.');
     setHistory((h) => [...h.slice(-29), view]);
@@ -186,7 +281,7 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
       if (file.size > 16384) throw Error();
       const data = JSON.parse(await file.text());
       if (data.version !== 1) throw Error();
-      edit(parseBoard(data.board).tiles);
+      edit(parseBoard(data.board, true).tiles);
       setNotice('Écran importé. Vérifie les modules avant d’enregistrer.');
     } catch {
       setNotice('Fichier d’écran invalide.');
@@ -296,7 +391,10 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
       onPointerUp={finish}
       onPointerCancel={() => setDrag(null)}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') setDrag(null);
+        if (e.key === 'Escape') {
+          if (drag) setDrag(null);
+          else select(null);
+        }
       }}
     >
       <div className="boardTools">
@@ -389,14 +487,28 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
           </>
         )}
       </div>
-      {editing && (
+      {editing && options && (
+        <ModuleSettings
+          tile={options}
+          feed={live.feed}
+          update={(next) => edit(arrange(view.tiles, next))}
+          remove={() => {
+            edit(view.tiles.filter((t) => t.id !== selected));
+            select(null);
+          }}
+          close={() => select(null)}
+        />
+      )}
+      {editing && !options && (
         <div className="library" aria-label="Ajouter un module">
           {(Object.keys(modules) as Kind[]).map((kind) => {
             const Icon = icons[kind];
+            const present = singleton(kind) && view.tiles.some((t) => t.kind === kind);
             return (
               <button
                 key={kind}
-                disabled={view.tiles.length >= limit}
+                disabled={present || view.tiles.length >= limit}
+                title={present ? 'Déjà présent sur cet écran' : undefined}
                 aria-label={'Ajouter ' + modules[kind].label}
                 onPointerDown={(e) => start(e, newTile(kind), 'add')}
                 onClick={(e) => {
@@ -418,7 +530,7 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
             return (
               <section
                 key={id}
-                className={'tile ' + (drag?.tile.id === id ? 'moving' : '')}
+                className={'tile ' + (drag?.tile.id === id || selected === id ? 'moving' : '')}
                 data-kind={kind}
                 style={{
                   gridColumn: x + 1 + ' / span ' + w,
@@ -456,14 +568,26 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
                       </select>
                     )}
                     <button
+                      aria-label={'Réglages ' + name}
+                      title="Taille et affichage"
+                      aria-pressed={selected === id}
+                      onClick={() => select(selected === id ? null : id)}
+                    >
+                      <Settings2 />
+                    </button>
+                    <button
+                      className="closeTile"
                       aria-label={'Retirer ' + name}
-                      onClick={() => edit(view.tiles.filter((t) => t.id !== id))}
+                      onClick={() => {
+                        select(null);
+                        edit(view.tiles.filter((t) => t.id !== id));
+                      }}
                     >
                       <X />
                     </button>
                   </div>
                 )}
-                <Content tile={tile} {...live} />
+                <Content tile={tile} {...live} change={editing ? undefined : live.change} />
                 {editing && (
                   <button
                     className="resize"
