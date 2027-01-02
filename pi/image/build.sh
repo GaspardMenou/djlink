@@ -14,6 +14,9 @@ if [[ $# == 0 ]]; then
     xz -dc "$work/$base" >"$work/$image"
     truncate -s +1536M "$work/$image"
     echo ',+' | sfdisk --no-reread -N2 "$work/$image"
+    if [[ -n ${DJLINK_UPDATE_PUBLIC_KEY:-} ]]; then
+        cp -- "$DJLINK_UPDATE_PUBLIC_KEY" "$work/update.pub"
+    fi
     sudo -n unshare --mount --propagation private bash pi/image/build.sh --mount "$work"
     cd "$work"
     xz -T2 -3 "$image"
@@ -56,6 +59,11 @@ cp target/djlink-1.1.0.jar "$stage/target/"
 cp LICENSE README.md THIRD_PARTY.md "$stage/"
 cp pi/*.py pi/djlink-pi.service pi/install.sh "$stage/pi/"
 cp pi/web/* "$stage/pi/web/"
+if [[ -f "$work/update.pub" ]]; then
+    mkdir "$stage/pi/update"
+    cp pi/update/{install.sh,update.py,djlink-*.service,djlink-*.socket} "$stage/pi/update/"
+    cp "$work/update.pub" "$stage/update.pub"
+fi
 cp pi/image/{claim.py,djlink-claim.service,djlink-reset.service,prepare.sh} "$stage/pi/image/"
 chroot "$root" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root \
     /bin/bash /tmp/djlink-build/pi/image/prepare.sh

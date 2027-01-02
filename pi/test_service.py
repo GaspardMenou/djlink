@@ -64,8 +64,11 @@ class ServiceTest(unittest.TestCase):
             headers = {"Content-Type":"application/json", "X-DJLink":"1",
                        "Origin":origin or f"https://{host}:{port}",
                        "Cookie":"; ".join(k+"="+v for k,v in self.cookies.items())}
+            if isinstance(data, bytes):
+                headers["Content-Type"] = "application/octet-stream"
+                headers["X-DJLink-Maintenance"] = "confirm"
             conn.request("GET" if data is None else "POST", uri,
-                         None if data is None else json.dumps(data), headers)
+                         data if data is None or isinstance(data, bytes) else json.dumps(data), headers)
             res = conn.getresponse()
             body = res.read()
             self.assertEqual(res.status, expected, body[:100])
@@ -86,6 +89,38 @@ class ServiceTest(unittest.TestCase):
         self.assertFalse(self.store.first.exists())
         self.assertIn(DEVICE,self.cookies)
         self.assertIn(SESSION,self.cookies)
+
+    def test_maintenance(self):
+        blob = b"sample" * 100
+        self.call("/update", blob, 403)
+        self.enroll()
+        self.call("/update", blob, 403, origin="https://invalid.example")
+        self.call("/update", b"tiny", 400)
+        self.bridge.connected = True
+        self.call("/update", blob, 400)
+        self.bridge.connected = False
+        path = self.root / "up.sock"
+        with patch("server.UPDATER", path), socket.socket(socket.AF_UNIX) as listener:
+            self.assertFalse(self.call("/state")["updates"])
+            listener.bind(str(path))
+            listener.listen()
+            self.assertTrue(self.call("/state")["updates"])
+            blob = b"sample" * 25000
+            for serial, expected in [(b"0", 400), (b"42", 200)]:
+                received = []
+                def worker():
+                    with listener.accept()[0] as peer, peer.makefile("rb") as stream:
+                        size = int.from_bytes(stream.read(4), "big")
+                        received.append(stream.read(size))
+                        peer.sendall(serial + b"\n")
+                        received.append(stream.read(1))
+                thread = threading.Thread(target=worker, daemon=True)
+                thread.start()
+                result = self.call("/update", blob, expected)
+                thread.join(3)
+                self.assertEqual(received, [blob, b"Y" if expected == 200 else b""])
+                if expected == 200:
+                    self.assertEqual(result["installing"], 42)
 
     def test_authentication(self):
         self.assertTrue(self.call("/session")["setup"])

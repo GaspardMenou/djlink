@@ -1,0 +1,16 @@
+[Unit]
+Description=DJ Link — validation et installation du paquet signé
+
+[Service]
+Type=exec
+StandardInput=socket
+StandardOutput=journal
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/djlink/update.py receive
+RuntimeMaxSec=200
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt /run
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

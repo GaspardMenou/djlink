@@ -126,6 +126,17 @@
           </div>
         </div>
       </form>
+
+      <form class="panel" id="maintenance" hidden method="post">
+        <div class="row"><h2>Mise à jour de la passerelle</h2><small id="release"></small></div>
+        <p class="hint">Utilise un paquet DJ Link signé. Seule l’application redémarre. Garde le Pi sous tension jusqu’à la reconnexion.</p>
+        <label>Paquet de mise à jour<input id="package" type="file" accept=".djlink" required></label>
+        <label class="check"><input type="checkbox" required id="maintenanceConfirm">Je suis hors spectacle et je peux interrompre la passerelle.</label>
+        <div class="row formEnd">
+          <small id="updateStatus" role="status"></small>
+          <button id="install" disabled>Vérifier et installer</button>
+        </div>
+      </form>
     </div>
   </main>
 

@@ -1,0 +1,34 @@
+name: DJ Link · Pi updates
+on:
+  push:
+    branches: [v2, main]
+    paths: ['pi/**', '.github/workflows/pi-update.yml']
+  pull_request:
+    paths: ['pi/**', '.github/workflows/pi-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-update:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check the updater and recovery units on ARM64
+        run: |
+          sudo -n apt-get update -qq
+          sudo -n apt-get install -y --no-install-recommends python3-cryptography
+          for script in pi/image/{build,prepare}.sh pi/update/install.sh; do bash -n "$script"; done
+          systemd-analyze verify --man=no --generators=no "$PWD"/pi/update/djlink-{update.socket,update@.service,recover.service}
+          /usr/bin/python3 -B pi/update/test_update.py -v
+      - name: Exercise authenticated uploads and stage reconnection on loopback
+        run: |
+          ./check.sh
+          node --check pi/web/admin.js
+          /usr/bin/python3 -B -m unittest discover -s pi -v

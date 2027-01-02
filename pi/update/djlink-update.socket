@@ -1,0 +1,14 @@
+[Unit]
+Description=DJ Link — dépôt local des mises à jour signées
+ConditionPathExists=/etc/djlink/update.pub
+
+[Socket]
+ListenStream=/run/djlink-update.sock
+SocketUser=root
+SocketGroup=djlink
+SocketMode=0660
+Accept=yes
+MaxConnections=1
+
+[Install]
+WantedBy=sockets.target

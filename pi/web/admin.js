@@ -47,6 +47,7 @@ function access(first, message = '') {
   $('decision').close();
   $('login').reset();
   $('inputs').reset();
+  $('maintenance').reset();
   $('candidates').replaceChildren();
   $('dashboard').hidden = $('account').hidden = $('startup').hidden = true;
   $('access').hidden = false;
@@ -111,6 +112,7 @@ async function refresh() {
 function buttons() {
   $('signIn').disabled = $('logout').disabled = $('manage').disabled = busy;
   $('scan').disabled = $('revoke').disabled = busy || !online;
+  $('install').disabled = busy || !online || dirty || !current?.updates || current.connected;
   $('fields').disabled = busy || !current;
   $('save').disabled = busy || !online || (!dirty && !current?.midiLost);
   $('save').textContent = current?.midiLost ? 'Confirmer les entrées' : 'Enregistrer';
@@ -173,6 +175,10 @@ function listInputs(data, reset) {
 function render(data) {
   const old = current;
   current = data;
+  $('maintenance').hidden = !data.updates;
+  $('release').textContent = 'Version ' + data.release;
+  $('updateStatus').textContent = data.connected ? 'Déconnecte la régie avant la mise à jour.' :
+    dirty ? 'Enregistre ou annule tes réglages avant la mise à jour.' : 'Paquet .djlink de 64 Mio maximum.';
   status('link', data.connected ? 'live' : data.paired ? 'offline' : '',
     data.connected ? 'Régie connectée' : data.paired ? 'En attente de la régie' : 'Aucun PC autorisé');
   $('search').hidden = !!data.paired;
@@ -354,6 +360,35 @@ function renderAudio(meters) {
   $('alertText').dataset.alert = String(alert);
   $('alertText').textContent = (alert ? 'Alerte de crête' : 'Seuil') + ' · ' + meters.threshold + ' dBFS';
 }
+
+$('maintenance').onsubmit = event => {
+  event.preventDefault();
+  const file = $('package').files[0];
+  if (!file || !$('maintenanceConfirm').checked || $('install').disabled) return;
+  if (file.size > 64 * 1024 * 1024) return notice('Paquet trop grand.', true);
+  action(async () => {
+    $('updateStatus').textContent = 'Transfert et vérification de la signature…';
+    let result;
+    try {
+      const response = await fetch('/update', {
+        method: 'POST', credentials: 'same-origin', body: file,
+        headers: {'Content-Type':'application/octet-stream', 'X-DJLink':'1', 'X-DJLink-Maintenance':'confirm'}
+      });
+      result = await response.json();
+    } catch {
+      throw new Error('Transfert interrompu. Vérifie la version après reconnexion avant de réessayer.');
+    }
+    if (!result.installing) throw new Error(result.error || 'Paquet refusé.');
+    $('maintenance').reset();
+    signed = false;
+    $('dashboard').hidden = $('account').hidden = true;
+    $('startup').hidden = false;
+    $('bootMessage').textContent = 'Installation de la version ' + result.installing +
+      ' en cours. Reconnecte-toi puis vérifie la version active.';
+    $('retry').hidden = true;
+    setTimeout(() => { $('retry').hidden = false; }, 8000);
+  });
+};
 
 $('retry').onclick = session;
 session();

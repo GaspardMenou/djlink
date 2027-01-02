@@ -13,7 +13,8 @@ L’image **DJLink-Pi-arm64-beta7.img.xz** vise les Raspberry Pi 4 et 5 ARM64. E
 - **Câble direct ou switch sans DHCP** · Laisse le PC en IPv4 automatique avec Auto-IP activé. Le Pi et le PC choisissent chacun une adresse locale différente dans `169.254.x.x/16`. Attends la fin de la recherche DHCP. Dans **Entrées → Raspberry Pi**, sélectionne la carte marquée **Auto-IP**. Aucune IP fixe à saisir sur le Pi.
 - **Réseau avec DHCP** · Le Pi privilégie le bail fourni par le serveur. Le PC doit être sur le même segment Ethernet. Le Pi ne fournit aucun bail aux autres équipements.
 - **PC sans Auto-IP** · Si la carte du PC ne reçoit aucune adresse sur câble direct, active IPv4 Link-Local sur cette carte. Un profil statique, une politique d’entreprise ou certaines configurations Linux peuvent empêcher l’attribution automatique. Sinon utilise un réseau technique avec DHCP.
-- **Mise à jour** · Utilise l’image et l’application de bureau bêta 7 ensemble. Une nouvelle image initialise une nouvelle identité. Conserve l’ancienne carte pour revenir en arrière. Pour un Pi déjà associé dont la carte est remplacée, oublie l’ancienne association dans DJ Link puis refais le premier accès.
+- **Mises à jour applicatives sur la branche V2** · Les nouvelles images préparées avec une clé publique permettent le [dépôt de paquets signés depuis la page HTTPS](mise-a-jour-pi.md). La bêta 7 publiée ne dispose pas de ce mécanisme.
+- **Mise à jour de la bêta 7** · Utilise l’image et l’application de bureau bêta 7 ensemble. Une nouvelle image initialise une nouvelle identité. Conserve l’ancienne carte pour revenir en arrière. Pour un Pi déjà associé dont la carte est remplacée, oublie l’ancienne association dans DJ Link puis refais le premier accès.
 
 ## Récupérer le premier accès
 

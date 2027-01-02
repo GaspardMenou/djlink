@@ -19,6 +19,9 @@ from identity import Store
 HERE = Path(__file__).resolve().parent
 DATA = Path("/var/lib/djlink")
 RUN = Path("/run/djlink")
+UPDATER = Path("/run/djlink-update.sock")
+VERSION = HERE.parent / ".djlink-version"
+MAX_UPDATE = 64 * 1024 * 1024
 DEVICE, SESSION = "__Host-djlink-device", "__Host-djlink-session"
 
 
@@ -44,11 +47,55 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def update_application(self, store, bridge, device, session, raw):
+        def check():
+            if not store.logged_in(device, session):
+                raise PermissionError()
+            if bridge.connected:
+                raise ValueError("Déconnecte la régie avant la maintenance.")
+        with store.lock:
+            check()
+        length = int(self.headers.get("Content-Length", "-1"))
+        if (not 64 < length <= MAX_UPDATE or self.headers.get("Transfer-Encoding")
+                or self.headers.get("X-DJLink-Maintenance") != "confirm"):
+            raise ValueError("Paquet ou confirmation invalide.")
+        if not self.server.maintenance.acquire(blocking=False):
+            raise BlockingIOError()
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as updater:
+                updater.settimeout(45)
+                updater.connect(str(UPDATER))
+                updater.sendall(length.to_bytes(4, "big"))
+                if raw:
+                    updater.sendall(raw)
+                    length -= len(raw)
+                while length:
+                    block = self.rfile.read(min(length, 65536))
+                    if not block:
+                        raise ValueError("Transfert interrompu.")
+                    updater.sendall(block)
+                    length -= len(block)
+                with updater.makefile("rb") as reply:
+                    serial = reply.readline(24)
+                if serial == b"0\n":
+                    raise ValueError("Signature, contenu ou numéro de version refusé.")
+                if not re.fullmatch(rb"[1-9][0-9]{0,18}\n", serial):
+                    raise OSError()
+                # Login or stage connection may have changed during upload.
+                with store.lock:
+                    check()
+                    updater.sendall(b"Y")
+                return {"installing": int(serial)}
+        finally:
+            self.server.maintenance.release()
+
     def request_api(self, post):
         path = self.path
+        upload = post and path == "/update"
         # Drain bounded requests before rejecting their origin. Unread TLS records can
         # otherwise reset the connection before the browser receives the 403.
-        if post:
+        raw = None
+        if post and (not upload or int(self.headers.get("Content-Length", "-1")) <= 4096):
             count = int(self.headers.get("Content-Length", "-1"))
             if not 2 <= count <= 4096 or self.headers.get("Transfer-Encoding"):
                 raise ValueError()
@@ -59,7 +106,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not re.fullmatch(r"[a-z0-9.-]+:[0-9]{1,5}", host):
             raise PermissionError()
         if post and (self.headers.get("Origin") != "https://" + host or
-                     self.headers.get_content_type() != "application/json" or
+                     self.headers.get_content_type() != ("application/octet-stream" if upload else "application/json") or
                      self.headers.get("X-DJLink") != "1"):
             raise PermissionError()
         static = {"/": ("text/html", "index.html"), "/admin.js": ("text/javascript", "admin.js"),
@@ -70,6 +117,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         cookies = http.cookies.SimpleCookie(self.headers.get("Cookie", ""))
         device, session = [cookies[k].value if k in cookies else "" for k in (DEVICE, SESSION)]
         store, bridge = self.server.bridge.store, self.server.bridge
+        if upload:
+            return self.update_application(store, bridge, device, session, raw)
         body = {}
         if post:
             body = json.loads(raw)
@@ -86,7 +135,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not signed:
                 raise PermissionError()
             if not post and path == "/state":
-                return bridge.status()
+                return dict(bridge.status(), updates=UPDATER.is_socket(),
+                            release=VERSION.read_text().strip() if VERSION.exists() else "initiale")
             if not post:
                 raise ValueError()
             if path == "/logout":
@@ -135,6 +185,7 @@ class Admin(http.server.ThreadingHTTPServer):
     def __init__(self, address, bridge, name=None):
         self.bridge = bridge
         self.limit = threading.BoundedSemaphore(12)
+        self.maintenance = threading.Lock()
         self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self.context.minimum_version = ssl.TLSVersion.TLSv1_3
         self.context.load_cert_chain(bridge.store.root / "server.pem")
@@ -182,6 +233,7 @@ def main():
             wired(sock, name)
             sock.bind(("", PORT))
             threading.Thread(target=server.serve_forever, daemon=True).start()
+            (RUN / f"ready-{os.getpid()}").touch()
             bridge.serve(sock)
             server.shutdown()
     finally:

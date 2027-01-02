@@ -1,0 +1,17 @@
+[Unit]
+Description=DJ Link — restauration après interruption de mise à jour
+Before=djlink-pi.service djlink-claim.service djlink-reset.service
+RequiresMountsFor=/opt
+ConditionPathExists=/opt/.djlink-pending
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/djlink/update.py recover
+ProtectSystem=strict
+ReadWritePaths=/opt /run
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

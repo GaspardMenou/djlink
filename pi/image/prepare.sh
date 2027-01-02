@@ -51,6 +51,10 @@ SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_BUS}=="usb", ENV{ID_FS_LAB
 RULE
 cd /tmp/djlink-build
 bash pi/install.sh --image
+if [[ -f update.pub ]]; then
+    bash pi/update/install.sh update.pub
+    systemd-analyze verify --man=no --generators=no djlink-update.socket djlink-recover.service
+fi
 install -m 0644 pi/image/claim.py /opt/djlink/
 install -m 0644 pi/image/djlink-{claim,reset}.service /etc/systemd/system/
 systemctl --root=/ enable NetworkManager.service avahi-daemon.service djlink-claim.service djlink-reset.service

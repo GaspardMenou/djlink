@@ -54,6 +54,7 @@ fieldset { padding:0; border:0; display:grid; grid-template-columns:repeat(3,min
 #startup, #notice { margin-top:18px; padding:13px 15px; color:var(--mint); background:#112820; border-radius:7px }
 #notice[data-error=true] { color:#ffc196; background:#36251e }
 #dashboard { padding-bottom:40px }
+#maintenance { margin-top:18px }
 .heading { margin:30px 0 23px }
 .columns { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,6fr); gap:18px; margin-bottom:18px }
 .panel, dialog form { min-width:0; padding:22px; display:grid; align-content:start; gap:18px; background:var(--panel); border:1px solid var(--line); border-radius:12px }
