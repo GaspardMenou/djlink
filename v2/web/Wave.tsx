@@ -1,237 +1,268 @@
 import { useEffect, useRef } from 'react';
+import { LogOut, Repeat2 } from 'lucide-react';
 import type { Deck } from '../src/protocol.ts';
-
-type Props = { deck: Deck; received: number; zoom: number; onSeek?: (position: number) => void };
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const noise = (n: number, seed: number) => {
   const x = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
+const seedOf = (title: string) => [...title].reduce((n, c) => n + c.charCodeAt(0), 0);
+const bass = '#719fc1',
+  middle = '#dd996c',
+  treble = '#f4f0e2',
+  marker = '#97e0ce';
 
-/** A stable illustration of track energy, rather than decoded audio samples. */
-function energy(ms: number, bpm: number, seed: number): [number, number, number] {
-  if (ms < 0) return [0, 0, 0];
-  const beat = ms / (60000 / bpm);
+// Three nested envelopes in the simulator. Sampling is locked to the track, so the
+// fine texture travels with a transient instead of flickering as it crosses pixels.
+function energy(beat: number, seed: number): [number, number, number] {
+  const i = Math.floor(beat);
   const bar = Math.floor(beat / 4);
-  const section = Math.floor(beat / 32);
-  const sectionLevel = noise(section, seed);
-  const breakLevel = sectionLevel < 0.18 ? 0.27 : sectionLevel < 0.32 ? 0.55 : 1;
-  const phase = beat % 1;
-  const kick = Math.exp(-phase * 8);
-  const snare = Math.exp(-(((beat + 1) % 2) * 13));
-  const grain = 0.6 * noise(Math.floor(ms / 6), seed) + 0.4 * noise(Math.floor(ms * 2), seed + 1);
-  const transient = Math.exp(-((beat * 2) % 1) * 11);
-  const phrase = (0.66 + 0.34 * noise(bar, seed + 3)) * (0.66 + 0.34 * noise(Math.floor(beat), seed + 11));
-  const bass = (kick * 0.97 + 0.08 + grain * 0.14) * phrase * breakLevel;
-  const mids =
-    (0.04 + 0.33 * snare + 0.21 * noise(Math.floor(ms / 47), seed + 7) + 0.13 * grain) * breakLevel;
-  const high = (0.03 + grain * 0.14 + transient * 0.24) * (breakLevel * 0.7 + 0.3);
-  return [clamp(bass + mids * 0.67 + high * 0.5, 0, 1), clamp(mids + high * 0.6, 0, 0.8), high];
+  const phrase = noise(Math.floor(beat / 32), seed);
+  const level = phrase < 0.18 ? 0.26 : phrase < 0.32 ? 0.58 : 1;
+  const phase = beat - i;
+  const grain = noise(Math.floor(beat * 480), seed + 9);
+  const tone = noise(Math.floor(beat * 43), seed);
+  const kick = Math.exp(-phase * (6 + noise(bar, seed + 7) * 5));
+  const snare = Math.exp(-((beat + 1) % 2) * 10);
+  const offbeat = Math.exp(-((beat + 0.5) % 1) * 13);
+  const rhythm = 0.55 + 0.45 * noise(i, seed + 1);
+  const body = 0.14 + 0.18 * noise(bar, seed + 3);
+  const high = (0.024 + 0.084 * grain + offbeat * 0.095 + snare * 0.09) * (level * 0.65 + 0.35);
+  const mid = high + (body * (0.12 + tone * 0.52) + snare * 0.21 + kick * 0.08) * level;
+  const low = mid + (body * (0.19 + grain * 0.48) + (0.66 * kick + 0.16 * offbeat) * rhythm) * level;
+  return [Math.min(low, 1), mid, high];
 }
 
-export function Wave({ deck, received, zoom, onSeek }: Props) {
+function spectrum(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  h: number,
+  beat: number,
+  seed: number
+) {
+  const [low, mid, high] = energy(beat, seed);
+  const a = Math.max(1, Math.round(low * h));
+  const b = Math.max(1, Math.round(mid * h));
+  const c = Math.max(1, Math.round(high * h));
+  ctx.fillStyle = bass;
+  ctx.fillRect(x, y - a, 1, 2 * a);
+  ctx.fillStyle = middle;
+  ctx.fillRect(x, y - b, 1, 2 * b);
+  ctx.fillStyle = treble;
+  ctx.fillRect(x, y - c, 1, 2 * c);
+}
+
+type Seek = (position: number) => void;
+
+export function Overview({ deck, onSeek }: { deck: Deck; onSeek?: Seek }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { title, duration, bpm, position, cues, loop } = deck;
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const observer = new ResizeObserver(() => {
+      const ratio = window.devicePixelRatio || 1;
+      const { width, height } = canvas.getBoundingClientRect();
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      const seed = seedOf(title);
+      const center = Math.round(canvas.height / 2);
+      for (let x = 0; x < canvas.width; x++) {
+        const beat = (x * duration * bpm) / (60000 * canvas.width);
+        spectrum(ctx, x, center, center - 2, beat, seed);
+      }
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [title, duration, bpm]);
+  const percent = (ms: number) => 100 * clamp(ms / Math.max(1, duration), 0, 1) + '%';
+  return (
+    <>
+      <canvas ref={ref} aria-hidden="true" />
+      {cues.map((cue, i) => (
+        <span key={i} style={{ left: percent(cue) }} />
+      ))}
+      {loop?.start != null && loop.end != null && (
+        <b style={{ left: percent(loop.start), width: percent(loop.end - loop.start) }} />
+      )}
+      <div className="played" style={{ width: percent(position) }} />
+      <input
+        type="range"
+        min={0}
+        max={duration}
+        step={1}
+        value={Math.round(position)}
+        aria-label={'Position de ' + title}
+        disabled={!onSeek}
+        onChange={(event) => onSeek?.(event.currentTarget.valueAsNumber)}
+        onKeyDown={(event) => {
+          if (onSeek && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+            event.preventDefault();
+            onSeek(clamp(position + (event.key === 'ArrowLeft' ? -1000 : 1000), 0, duration));
+          }
+        }}
+      />
+    </>
+  );
+}
+
+type Props = { deck: Deck; received: number; zoom: number; onExit?: () => void };
+
+export function Wave(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const current = useRef({ deck, received, zoom, onSeek });
-  current.current = { deck, received, zoom, onSeek };
+  const railRef = useRef<HTMLDivElement>(null);
+  const current = useRef(props);
+  current.current = props;
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    const ctx = context;
-    let width = 0,
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    // Cache one viewport plus look-ahead. Loop boundaries never depend on the
+    // animated head. A short loop gets enough local magnification for both marks.
+    const texture = document.createElement('canvas');
+    const ink = texture.getContext('2d')!;
+    let frame = 0,
+      width = 0,
       height = 0,
-      frame = 0,
-      lastPosition = -1,
-      lastSpan = 0;
-    let lastLoop: Deck['loop'] = null;
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      lastPosition = -1;
-      width = rect.width;
-      height = rect.height;
-      const ratio = window.devicePixelRatio || 1;
-      canvas.width = Math.max(1, Math.round(width * ratio));
-      canvas.height = Math.max(1, Math.round(height * ratio));
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    };
-    const draw = (now: number) => {
-      const { deck: d, received: at, zoom: spanSeconds } = current.current;
-      const duration = Math.max(0, d.duration || 0);
-      let position = Math.max(0, d.position || 0);
-      if (d.playing && d.online) position += clamp(now - at, 0, 300);
-      const loop = d.loop;
-      if (
-        loop &&
-        loop.start != null &&
-        loop.end != null &&
-        loop.end > loop.start &&
-        position >= loop.end &&
-        d.position < loop.end
-      ) {
-        position = loop.start + ((position - loop.start) % (loop.end - loop.start));
-      }
-      if (duration) position = Math.min(position, duration);
-      if (position === lastPosition && spanSeconds === lastSpan && loop === lastLoop) {
-        frame = requestAnimationFrame(draw);
-        return;
-      }
-      lastPosition = position;
-      lastSpan = spanSeconds;
-      lastLoop = loop;
-      // Keep boundaries stationary even when a full turn fits between two frames.
+      ratio = 1;
+    let origin = 0,
+      previous = '',
+      cache = '';
+    function paint(now: number) {
+      frame = requestAnimationFrame(paint);
+      if (!ctx || !width || !height) return;
+      const { deck: d, received, zoom } = current.current;
+      const { loop, title, duration } = d;
+      const bpm = d.bpm > 0 ? d.bpm : 120;
+      const beat = 60000 / bpm;
       const bounds =
         loop?.start != null && loop.end != null && loop.end > loop.start
-          ? { start: loop.start, end: loop.end, length: loop.end - loop.start }
+          ? { start: loop.start, length: loop.end - loop.start }
           : null;
-      const windowMs = Math.max(1, spanSeconds) * 1000;
-      const span = bounds ? clamp(windowMs, bounds.length * 1.5, bounds.length * 10) : windowMs;
-      const start = bounds ? (bounds.start + bounds.end - span) * 0.5 : position - span * 0.4;
-      const xAt = (time: number) => ((time - start) / span) * width;
-      const overviewH = 20;
-      const overviewY = height - overviewH;
-      const waveTop = 20,
-        waveBottom = Math.max(waveTop + 1, overviewY - 5);
-      const center = (waveTop + waveBottom) / 2;
-      const amplitude = (waveBottom - waveTop) * 0.46;
-      const bpm = d.bpm > 0 ? d.bpm : 120;
-      const beatMs = 60000 / bpm;
-      const seed = d.id * 19 + [...(d.title || '')].reduce((a, c) => a + c.charCodeAt(0), 0);
-      ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = '#0b0c14';
-      ctx.fillRect(0, 0, width, height);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, width, overviewY - 3);
-      ctx.clip();
-      const firstBeat = Math.ceil(Math.max(0, start) / beatMs);
-      for (let b = firstBeat; b * beatMs < start + span; b++) {
-        const x = xAt(b * beatMs);
-        ctx.strokeStyle = b % 4 === 0 ? 'rgba(190,207,230,.20)' : 'rgba(190,207,230,.07)';
-        ctx.beginPath();
-        ctx.moveTo(x, 15);
-        ctx.lineTo(x, waveBottom);
-        ctx.stroke();
-        if (b % 4 === 0) {
-          ctx.fillStyle = '#718196';
-          ctx.font = '9px system-ui, sans-serif';
-          ctx.fillText(String(Math.floor(b / 4) + 1), x + 3, 12);
-        }
+      let position = d.position + (d.playing ? clamp(now - received, 0, 300) : 0);
+      if (bounds && position >= bounds.start + bounds.length) {
+        position = bounds.start + ((position - bounds.start) % bounds.length);
       }
-      const left = bounds ? xAt(bounds.start) : -1;
-      const right = bounds ? xAt(bounds.end) : -1;
-      const yellow = '#ffdb35';
-      if (bounds) {
-        const light = ctx.createLinearGradient(0, 0, 0, waveBottom);
-        light.addColorStop(0, 'rgba(255,215,25,.38)');
-        light.addColorStop(0.5, 'rgba(255,200,0,.14)');
-        light.addColorStop(1, 'rgba(255,215,25,.33)');
-        ctx.fillStyle = light;
-        ctx.fillRect(left, 0, right - left, waveBottom);
-      }
-      for (let x = 0; x < width; x += 1) {
-        const time = start + (x / width) * span;
-        if (time < 0 || (duration && time > duration)) continue;
-        const [low, mid, high] = energy(time, bpm, seed);
-        const lit = x >= left && x < right;
-        const h = Math.max(1, low * amplitude);
-        const m = Math.max(1, mid * amplitude * 0.85);
-        const t = Math.max(1, high * amplitude * 0.6);
-        ctx.fillStyle = lit ? '#ffd231' : '#377cfa';
-        ctx.fillRect(x, center - h, 1, h * 2);
-        ctx.fillStyle = lit ? '#ffe87e' : '#ff964a';
-        ctx.fillRect(x, center - m, 1, m * 2);
-        ctx.fillStyle = '#f6f7ff';
-        ctx.fillRect(x, center - t, 1, t * 2);
-      }
-      if (bounds) {
-        ctx.fillStyle = 'rgba(6,7,14,.32)';
-        ctx.fillRect(0, 0, left, waveBottom);
-        ctx.fillRect(right, 0, width - right, waveBottom);
-        ctx.fillStyle = yellow;
-        ctx.fillRect(left, waveBottom - 2, right - left, 2);
-        ctx.fillRect(left, 0, right - left, 2);
-        for (const [x, sign] of [
-          [left, 1],
-          [right, -1],
-        ]) {
-          ctx.fillRect(x - 1, 0, 2, waveBottom);
-          for (const [y, dir] of [
-            [0, 1],
-            [waveBottom, -1],
-          ]) {
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x - sign * 13, y);
-            ctx.lineTo(x, y + dir * 13);
-            ctx.fill();
+      position = Math.min(position, duration);
+      const head = Math.round(width / 3);
+      // Leave space for Sortir at maximum zoom, even on a phone.
+      const loopWidth = bounds
+        ? Math.max(
+            1,
+            Math.round(
+              clamp(
+                (bounds.length / (zoom * 1000)) * width,
+                Math.max(104, width / 7),
+                width - head - (width <= 550 ? 110 : 132)
+              )
+            )
+          )
+        : 0;
+      const span = bounds ? (bounds.length * width) / loopWidth : zoom * 1000;
+      const scale = width / span;
+      const start = (bounds?.start ?? position) - head / scale;
+      const right = head + loopWidth;
+      const xAt = (ms: number) => Math.round((ms - start) * scale);
+      const play = xAt(position);
+      const key = [title, duration, bpm, span].join('/');
+      const state = [key, start, play, right, loop?.size, ...d.cues].join('/');
+      if (state === previous) return;
+      previous = state;
+      // Share a single pixel measurement between the HTML controls and canvas.
+      const rail = railRef.current;
+      if (rail && rail.style.width !== loopWidth + 'px') rail.style.width = loopWidth + 'px';
+      const center = Math.round((height + 16) / 2);
+      const amplitude = Math.max(1, Math.round((height - 38) / 2));
+      const firstPixel = Math.round(start * scale * ratio);
+      if (cache !== key || firstPixel < origin || firstPixel + canvasWidth() > origin + texture.width) {
+        cache = key;
+        origin = firstPixel;
+        texture.width = Math.ceil(canvasWidth() * 1.4);
+        texture.height = Math.ceil(height * ratio);
+        const seed = seedOf(title);
+        for (let x = 0; x < texture.width; x++) {
+          const time = (origin + x) / (scale * ratio);
+          if (time >= 0 && time <= duration) {
+            spectrum(ink, x, Math.round(center * ratio), amplitude * ratio, time / beat, seed);
           }
         }
       }
-      ctx.fillStyle = 'rgba(194,214,238,.18)';
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = '#303a41';
       ctx.fillRect(0, center, width, 1);
-      d.cues.slice(0, 4).forEach((cue, i) => {
-        if (!Number.isFinite(cue) || cue < 0) return;
-        const x = xAt(cue);
-        if (x < -15 || x > width + 15) return;
-        ctx.fillStyle = '#80dfc6';
-        ctx.fillRect(x, 17, 1, waveBottom - 17);
-        ctx.fillRect(x, 17, 14, 13);
-        ctx.fillStyle = '#08151a';
-        ctx.font = 'bold 9px system-ui';
-        ctx.fillText(String.fromCharCode(65 + i), x + 4, 27);
-      });
-      const playX = xAt(position);
-      ctx.fillStyle = '#0b0c1499';
-      ctx.fillRect(playX - 1.5, 0, 3, waveBottom);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(playX - 0.5, 0, 1, waveBottom);
-      ctx.beginPath();
-      ctx.moveTo(playX - 4, 0);
-      ctx.lineTo(playX + 4, 0);
-      ctx.lineTo(playX, 5);
-      ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = '#171925';
-      ctx.fillRect(0, overviewY, width, overviewH);
-      if (duration > 0) {
-        const middle = overviewY + overviewH / 2;
-        for (let x = 0; x < width; x += 2) {
-          const [low, mid, high] = energy((x / width) * duration, bpm, seed);
-          ctx.fillStyle = '#2764a4';
-          ctx.fillRect(x, middle - low * 8, 1.5, low * 16);
-          ctx.fillStyle = '#d88748';
-          ctx.fillRect(x, middle - mid * 4, 1.5, mid * 8);
-          ctx.fillStyle = '#d6e7f7';
-          ctx.fillRect(x, middle - high * 2, 1.5, high * 4);
-        }
-        for (const cue of d.cues) {
-          ctx.fillStyle = '#57ebcb';
-          ctx.fillRect((cue / duration) * width, overviewY, 2, 5);
-        }
-        ctx.fillStyle = 'rgba(128,176,232,.12)';
-        ctx.fillRect(0, overviewY, clamp(position / duration, 0, 1) * width, overviewH);
-        if (bounds) {
-          ctx.fillStyle = yellow;
-          ctx.fillRect(
-            (bounds.start / duration) * width,
-            overviewY,
-            Math.max(3, (bounds.length / duration) * width),
-            overviewH
-          );
-        }
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(clamp(position / duration, 0, 1) * Math.max(0, width - 1), overviewY, 1, overviewH);
+      const first = Math.max(0, Math.ceil(start / beat));
+      const step = scale * beat < 10 ? 2 : 1;
+      for (let i = first + (first % step); i * beat <= Math.min(duration, start + span); i += step) {
+        const x = xAt(i * beat);
+        const bar = i % 4 === 0;
+        ctx.fillStyle = bar ? '#313d46' : '#20292f';
+        ctx.fillRect(x, 24, 1, height - 24);
+        ctx.fillStyle = bar ? '#8798a3' : '#47555e';
+        ctx.fillRect(x, height - (bar ? 7 : 4), 1, bar ? 7 : 4);
       }
-      frame = requestAnimationFrame(draw);
-    };
+      ctx.save();
+      ctx.resetTransform();
+      ctx.drawImage(texture, origin - firstPixel, 0);
+      ctx.restore();
+      if (bounds) {
+        // Preserve the full frequency contrast ahead of OUT.
+        ctx.fillStyle = 'rgba(16, 21, 24, .33)';
+        ctx.fillRect(0, 0, head, height);
+      }
+      d.cues.forEach((cue, i) => {
+        const x = xAt(cue);
+        if (x < 0 || x >= width) return;
+        if (bounds && (Math.abs(x - head) < 14 || Math.abs(x - right) < 14)) return;
+        ctx.fillStyle = marker;
+        ctx.fillRect(x, height - 14, 2, 14);
+        ctx.font = 'bold 10px system-ui';
+        ctx.fillText(String.fromCharCode(65 + i), x + 4, height - 3);
+      });
+
+      const lineTop = loop ? 27 : 0;
+      ctx.fillStyle = '#0c1114bb';
+      ctx.fillRect(play - 1, lineTop, 3, height - lineTop);
+      ctx.fillStyle = treble;
+      ctx.fillRect(play, lineTop, 1, height - lineTop);
+      if (bounds) {
+        for (const [x, sign] of [
+          [head, 1],
+          [right, -1],
+        ]) {
+          ctx.fillStyle = '#0c1114cc';
+          ctx.fillRect(x - 2, 6, 4, height - 9);
+          ctx.fillStyle = marker;
+          ctx.fillRect(x - 1, 6, 2, height - 9);
+          ctx.fillRect(x, 6, sign * 8, 2);
+          ctx.fillRect(x, height - 5, sign * 10, 2);
+        }
+      }
+      ctx.fillStyle = treble;
+      ctx.beginPath();
+      ctx.moveTo(play - 4, lineTop);
+      ctx.lineTo(play + 5, lineTop);
+      ctx.lineTo(play + 0.5, lineTop + 6);
+      ctx.fill();
+    }
+    function canvasWidth() {
+      return Math.round(width * ratio);
+    }
     const observer = new ResizeObserver(() => {
-      // Setting canvas dimensions clears it, repaint in the same frame.
       cancelAnimationFrame(frame);
-      resize();
-      draw(performance.now());
+      const rect = canvas.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      ratio = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = canvasWidth();
+      canvas.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      previous = cache = '';
+      paint(performance.now());
     });
     observer.observe(canvas);
     return () => {
@@ -240,26 +271,31 @@ export function Wave({ deck, received, zoom, onSeek }: Props) {
     };
   }, []);
 
+  const { deck, onExit } = props;
+  const loop = deck.loop;
   return (
-    <canvas
-      ref={canvasRef}
-      aria-label={`Forme d’onde ${deck.title || `deck ${deck.id}`}${onSeek ? ', cliquer sur la vue d’ensemble pour se déplacer' : ''}`}
-      role="img"
-      onClick={(event) => {
-        const { deck: d, onSeek: seek } = current.current;
-        if (!seek || !(d.duration > 0)) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        if (event.clientY < rect.bottom - 20 || rect.width <= 0) return;
-        seek(clamp((event.clientX - rect.left) / rect.width, 0, 1) * d.duration);
-      }}
-      style={{
-        display: 'block',
-        width: '100%',
-        height: '100%',
-        background: '#0b1017',
-        cursor: onSeek ? 'pointer' : 'default',
-        touchAction: 'manipulation',
-      }}
-    />
+    <>
+      <canvas ref={canvasRef} aria-label={'Forme d’onde ' + deck.title} role="img" />
+      {loop && (
+        <div className="loopRail" ref={railRef}>
+          {loop.size === 'unknown' ? (
+            <div className="loopTag unknown">
+              <Repeat2 /> Boucle active
+            </div>
+          ) : (
+            <>
+              <span className="in">IN</span>
+              <div className="loopTag">{loop.size === 0.25 ? '¼' : loop.size} temps</div>
+              <span className="out">OUT</span>
+            </>
+          )}
+          {onExit && (
+            <button className="exitLoop" onClick={onExit}>
+              <LogOut /> Sortir
+            </button>
+          )}
+        </div>
+      )}
+    </>
   );
 }

@@ -17,14 +17,16 @@ Ouvrir [la régie locale](http://127.0.0.1:8282) et garder le terminal ouvert. L
 
 ### Lire une boucle
 
-Le cadre jaune fixe délimite la zone qui se répète. La tête de lecture revient du bord droit au bord gauche. Le nombre de temps reste au-dessus du tracé. Si la boucle est trop courte ou trop longue pour être lisible, cette piste adapte son échelle indépendamment du zoom général. Les autres platines gardent leur échelle. Quand les bornes manquent, la piste reste signalée en jaune sans cadre inventé.
+Les quatre platines partagent le même code couleur. Le bleu représente les graves, le cuivre les médiums et l’ivoire les aigus. Ces bandes sont simulées. Elles ne détectent ni les voix ni les drops.
+
+Les deux crochets vert menthe marquent **IN** et **OUT** dès que les bornes sont connues. La durée en temps les relie. La tête de lecture revient de droite à gauche et la suite du morceau reste visible après OUT. Si la boucle est trop courte ou trop longue pour être lisible, cette piste adapte son échelle indépendamment du zoom général. Les autres platines gardent leur échelle. Quand les bornes manquent, seule la mention **Boucle active** apparaît, sans crochets ni durée.
 
 **Scène** masque les commandes et agrandit les identifiants. Le témoin à quatre segments suit le master simulé. **Régie** ou **Échap** revient aux commandes. Changer de vue ne transfère pas la main. Pour dédier un écran au suivi, laisser cet écran en observation.
 
 ### Essai en deux minutes
 
 1. Ouvrir deux onglets. Sur le premier, choisir **Prendre la main**. Le second suit en lecture seule. La platine 2 tourne à 200 BPM sur une boucle de quatre temps.
-2. Sur cette platine, cliquer sur **¼** pour passer à 75 ms, puis sur **?** pour simuler l’absence de bornes. Le moteur simule alors huit temps et ne publie ni IN ni OUT. **Sortir** quitte la boucle. Les touches A à D déplacent la tête de lecture. La bande du bas permet de se déplacer dans le titre. Une platine en pause reste en pause après un saut.
+2. Sur cette platine, cliquer sur **¼** pour passer à 75 ms, puis sur **?** pour simuler l’absence de bornes. Le moteur simule alors huit temps et ne publie ni IN ni OUT. **Sortir** quitte la boucle. Les touches A à D déplacent la tête de lecture. La miniature sous le titre, en haut de l’écran, permet de se déplacer dans le morceau. Une platine en pause reste en pause après un saut.
 3. Dans **Disposition**, déplacer les pistes par glisser-déposer ou avec les flèches. Masquer une piste et choisir le zoom. Enregistrer et vérifier le deuxième onglet. Le zoom du Mix est temporaire, celui de Disposition s’applique aux écrans à l’enregistrement. Exporter une copie JSON sur le PC. L’import crée un brouillon.
 4. Dans **Diagnostic**, déconnecter le master puis le reconnecter. La platine revient en pause sans reprendre le rôle de master. Réinitialiser la simulation si besoin.
 5. Fermer tous les onglets et rouvrir le site. La simulation continue en fonction du temps passé. La main reste libre. Au redémarrage du processus, seule la disposition revient. Les titres simulés s’arrêtent en fin de morceau.

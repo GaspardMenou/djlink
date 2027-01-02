@@ -22,14 +22,11 @@ import {
 import type { Command, Deck, Size, Snapshot } from '../src/protocol.ts';
 import { useSession } from './connection.ts';
 import { Workspace } from './Workspace.tsx';
-import { Wave } from './Wave.tsx';
-import '@fontsource/barlow-condensed/latin-700-italic.css';
+import { Overview, Wave } from './Wave.tsx';
 import './style.css';
 
 type Send = (command: Command) => void;
 const pad = (n: number) => String(Math.floor(n)).padStart(2, '0');
-const time = (ms: number) =>
-  pad(ms / 60000) + ':' + pad((ms / 1000) % 60) + '.' + String(Math.floor(ms % 1000)).padStart(3, '0');
 const sizes: [Size, string][] = [
   [0.25, '¼'],
   [1, '1'],
@@ -65,34 +62,49 @@ function Strip({
     >
       <div className="identity">
         <div className="track">
-          <b className="number">{pad(id)}</b>
-          <div>
-            <h2 title={d.title}>{d.title}</h2>
+          <b className={'number' + (d.master ? ' master' : '')} title={d.master ? 'Master' : undefined}>
+            {pad(id)}
+          </b>
+          <div className="names">
+            <h2 className={d.title.length > 20 ? 'longTitle' : undefined} title={d.title}>
+              {d.title}
+            </h2>
             <span>{d.artist}</span>
           </div>
-          {d.master && <b className="master">MASTER</b>}
+          <div className="tempo">
+            {d.online ? (
+              <>
+                <strong>{d.bpm.toFixed(1)}</strong>
+                <small>BPM</small>
+              </>
+            ) : (
+              <small>Hors ligne</small>
+            )}
+          </div>
         </div>
-        <div className="transport">
+        <div className="overview">
+          {d.online && (
+            <Overview
+              deck={d}
+              onSeek={canPlay ? (position) => send({ type: 'seek', deck: id, position }) : undefined}
+            />
+          )}
+        </div>
+        <div className="controls">
           <button
-            className={d.playing ? 'playing' : ''}
+            className={'transport' + (d.playing ? ' playing' : '')}
             aria-label={(d.playing ? 'Pause ' : 'Lecture ') + id}
             disabled={!canPlay}
             onClick={() => send({ type: d.playing ? 'pause' : 'play', deck: id })}
           >
             {d.playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
           </button>
-          <strong>
-            {d.online ? d.bpm.toFixed(1) : '—'} <small>BPM</small>
-          </strong>
-          <time>{d.online ? time(d.position) : 'Hors ligne'}</time>
-        </div>
-        <div className="controls">
           <div className="group">
-            {d.cues.map((pos, index) => (
+            {d.cues.map((_, index) => (
               <button
                 key={index}
                 disabled={!canPlay}
-                title={'Cue ' + String.fromCharCode(index + 65) + ' · ' + time(pos)}
+                title={'Cue ' + String.fromCharCode(index + 65)}
                 onClick={() => send({ type: 'cue', deck: id, index })}
               >
                 {String.fromCharCode(index + 65)}
@@ -121,26 +133,17 @@ function Strip({
             deck={d}
             zoom={zoom}
             received={received}
-            onSeek={canPlay ? (position) => send({ type: 'seek', deck: id, position }) : undefined}
+            onExit={canPlay ? () => send({ type: 'exit', deck: id }) : undefined}
           />
         ) : (
           <div className="noSignal">
             <Unplug /> Signal perdu · Reconnexion dans Diagnostic
           </div>
         )}
-        {loop && (
-          <div className="loopTag">
-            <Repeat2 />
-            {loop.size === 'unknown' ? 'Boucle active' : (loop.size === 0.25 ? '¼' : loop.size) + ' temps'}
-          </div>
-        )}
-        {loop && (
-          <div className="exitLoop">
-            <button disabled={!canPlay} onClick={() => send({ type: 'exit', deck: id })}>
-              Sortir
-            </button>
-          </div>
-        )}
+        <div className="channel" aria-hidden="true">
+          {d.online && (d.playing ? <Play fill="currentColor" /> : <Pause fill="currentColor" />)}
+          {pad(id)}
+        </div>
       </div>
     </article>
   );
@@ -217,7 +220,9 @@ function App() {
     <>
       <header hidden={stage}>
         <div className="brand">
-          <AudioLines strokeWidth={2.8} />
+          <svg viewBox="0 0 34 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+            <path d="M7 3H2v18h5M27 3h5v18h-5M9 8v8m5-15v22m5-18v14m5-11v8" />
+          </svg>
           DJ Link <small>V2</small>
         </div>
         <nav>
@@ -263,17 +268,27 @@ function App() {
       )}
       {page === 'mix' && (
         <main className={stage ? 'stage' : ''}>
-          <div className="bar">
-            <div>
-              {stage && (
-                <span className="stageMark">
-                  DJ LINK <em>SIM</em>
-                </span>
-              )}
-              <b className="masterLabel">Master</b>{' '}
-              {master ? 'D' + master.id + '　' + master.bpm.toFixed(1) + ' BPM' : 'Indisponible'}
-            </div>
-            {stage && (
+          <div className={'decks count' + decks.length}>
+            {decks.map((deck) => (
+              <Strip key={deck.id} {...{ deck, received, zoom: span, send, operator: operator && !stage }} />
+            ))}
+            <div className="bar">
+              <div>
+                {stage && (
+                  <span className="stageMark">
+                    DJ Link <small>Sim</small>
+                  </span>
+                )}
+                <b className="masterLabel">Master</b>
+                {master ? (
+                  <>
+                    {pad(master.id)}
+                    <span className="masterTempo">{master.bpm.toFixed(1)} BPM</span>
+                  </>
+                ) : (
+                  'Indisponible'
+                )}
+              </div>
               <div className="beatmeter" aria-hidden="true">
                 {[0, 1, 2, 3].map((beat) => (
                   <b
@@ -286,33 +301,25 @@ function App() {
                   />
                 ))}
               </div>
-            )}
-            <div className="bands">
-              <span>Graves</span>
-              <span>Médiums</span>
-              <span>Aigus</span>
+              <div className="bands">
+                <span>Graves</span>
+                <span>Médiums</span>
+                <span>Aigus</span>
+              </div>
+              <div className="zoom">
+                <button aria-label="Dézoomer" disabled={span >= 16} onClick={() => setZoom(span * 2)}>
+                  <Minus />
+                </button>
+                <span>{span} s</span>
+                <button aria-label="Zoomer" disabled={span <= 2} onClick={() => setZoom(span / 2)}>
+                  <Plus />
+                </button>
+                <button className="stageButton" aria-pressed={stage} onClick={() => setStage(!stage)}>
+                  {stage ? <Minimize /> : <Maximize />}
+                  {stage ? 'Régie' : 'Scène'}
+                </button>
+              </div>
             </div>
-            <div className="zoom">
-              <button aria-label="Dézoomer" disabled={span >= 16} onClick={() => setZoom(span * 2)}>
-                <Minus />
-              </button>
-              <span>{span} s</span>
-              <button aria-label="Zoomer" disabled={span <= 2} onClick={() => setZoom(span / 2)}>
-                <Plus />
-              </button>
-              <button className="stageButton" aria-pressed={stage} onClick={() => setStage(!stage)}>
-                {stage ? <Minimize /> : <Maximize />}
-                {stage ? 'Régie' : 'Scène'}
-              </button>
-            </div>
-          </div>
-          <div
-            className="decks"
-            style={{ gridTemplateRows: 'repeat(' + decks.length + ', minmax(142px, 1fr))' }}
-          >
-            {decks.map((deck) => (
-              <Strip key={deck.id} {...{ deck, received, zoom: span, send, operator: operator && !stage }} />
-            ))}
           </div>
         </main>
       )}
