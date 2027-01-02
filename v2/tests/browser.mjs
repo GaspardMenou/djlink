@@ -131,6 +131,8 @@ try {
   await button(a, 'Enregistrer').click();
   await a.getByText('Révision 1').waitFor();
   await capture(a, 'workspace');
+  // The receiving browser paints independently of the sender.
+  await b.getByRole('article', { name: 'Platine 3' }).waitFor({ state: 'detached' });
   assert.equal(await b.locator('.strip').count(), 3);
   assert.equal(await b.locator('.strip').first().getAttribute('aria-label'), 'Platine 2');
   await a.getByText('Diagnostic', { exact: true }).click();
@@ -139,6 +141,7 @@ try {
   await capture(a, 'diagnostic');
   await a.close();
   await button(b, 'Prendre la main').click();
+  await button(b, 'Libérer la main').waitFor();
   await b.reload();
   await button(b, 'Prendre la main').waitFor();
   await b.getByText(/Signal perdu/).waitFor();
