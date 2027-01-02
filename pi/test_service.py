@@ -12,12 +12,25 @@ import threading
 import time
 import unittest
 
-from bridge import Bridge, PC
+from unittest.mock import patch
+from bridge import Bridge, PC, interface
 from identity import Store, fingerprint
 from server import Admin, DEVICE, SESSION
 
 BASE = Path(__file__).resolve().parents[1]
 JAR = BASE / "target/djlink-1.1.0.jar"
+
+
+class InterfaceTest(unittest.TestCase):
+    @patch("bridge.socket.if_nameindex", return_value=[(1, "lo"), (2, "eth7"), (3, "eth1")])
+    @patch("bridge.Path.exists", return_value=False)
+    def test_wired_startup(self, *_):
+        with patch.dict(os.environ, DJLINK_ETHERNET=""):
+            self.assertEqual(interface(), "eth1")
+        with patch.dict(os.environ, DJLINK_ETHERNET="eth7"):
+            self.assertEqual(interface(), "eth7")
+        with patch.dict(os.environ, DJLINK_ETHERNET="eth8"):
+            self.assertRaises(RuntimeError, interface)
 
 
 class ServiceTest(unittest.TestCase):

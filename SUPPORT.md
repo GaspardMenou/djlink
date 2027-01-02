@@ -5,7 +5,7 @@
 | Besoin | Où aller |
 | --- | --- |
 | Essayer les CDJ-3000 et CDJ-3000X | [Brancher les CDJ](README.md#brancher-les-cdj) · [Simuler deux ou six platines](README.md#affichage-de-la-régie) |
-| Installer la bêta 6 | [Versions et téléchargements](https://github.com/GaspardMenou/djlink/releases) |
+| Installer la bêta 7 | [Versions et téléchargements](https://github.com/GaspardMenou/djlink/releases) |
 | Poser une question | [Rechercher une réponse](https://github.com/GaspardMenou/djlink/issues?q=is%3Aissue), puis [ouvrir une question](https://github.com/GaspardMenou/djlink/issues/new?template=question.yml) |
 | Signaler un dysfonctionnement | [Formulaire de bug](https://github.com/GaspardMenou/djlink/issues/new?template=bug.yml) |
 | Demander une amélioration | [Proposition](https://github.com/GaspardMenou/djlink/issues/new?template=feature.yml) |

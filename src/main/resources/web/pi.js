@@ -74,9 +74,9 @@
     adapters.disabled = !data.adapters.length || data.searching || posting;
     $('pi-search').disabled = !adapters.value || data.searching || posting;
     updateText($('pi-search'), data.searching ? 'Recherche…' : 'Rechercher');
-    updateText($('pi-hint'), !data.adapters.length ? 'Aucune interface disponible. Vérifie le câble et l’attribution d’une adresse IPv4.'
+    updateText($('pi-hint'), !data.adapters.length ? 'En attente d’une adresse IPv4. En câble direct, laisse le temps à la carte Ethernet de passer en Auto-IP.'
       : data.searching ? 'Recherche de deux minutes sur cette interface. Compare le code avec celui de la page du Pi.'
-      : 'Relie les deux appareils au même réseau Ethernet avec DHCP, puis lance la recherche.');
+      : 'Branche le Pi en direct ou via un switch. Choisis la carte Ethernet du PC. Sans DHCP, attends son adresse Auto-IP (169.254.x.x).');
   }
 
   function peerCard(peer, saved, connected) {

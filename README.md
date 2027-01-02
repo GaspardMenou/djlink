@@ -2,34 +2,34 @@
 
 DJ Link suit les lecteurs **XDJ-AZ, CDJ-3000 et CDJ-3000X** sur Ethernet et envoie le tempo à une régie lumière. Il affiche titres, artistes, waves couleur, position de lecture, pitch, master, sync, boucles et cues lorsque le lecteur les transmet.
 
-**CDJ-3000 et CDJ-3000X** · La bêta 6 inclut la prise en charge expérimentale des platines, vérifiée sur des paquets simulés. Consulte le [guide CDJ](#brancher-les-cdj) et fais un [essai hors spectacle](docs/banc-regie.md) avant toute utilisation en régie.
+**CDJ-3000 et CDJ-3000X** · La bêta 7 inclut la prise en charge expérimentale des platines, vérifiée sur des paquets simulés. Consulte le [guide CDJ](#brancher-les-cdj) et fais un [essai hors spectacle](docs/banc-regie.md) avant toute utilisation en régie.
 
 [Premier démarrage](#premier-démarrage) · [Guides](docs/README.md) · [Aide](https://github.com/GaspardMenou/djlink/blob/main/SUPPORT.md) · [Contribuer](https://github.com/GaspardMenou/djlink/blob/main/CONTRIBUTING.md) · [Licence EPL-2.0](LICENSE)
 
-**Raspberry Pi 4 et 5** · [Télécharge l’image Ethernet ARM64](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.6/DJLink-Pi-arm64-beta6.img.xz) et [son empreinte SHA-256](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.6/DJLink-Pi-arm64-beta6.img.xz.sha256). Le Pi démarre en DHCP. [Prépare le premier accès sur écran ou clé USB](docs/image-pi.md), ouvre la gestion HTTPS sur le PC choisi et associe la régie dans **Entrées → Raspberry Pi**. Un seul PC de régie peut être autorisé à la fois. [Boutons et faders Xone](docs/xone-midi.md) · [Mesures audio USB facultatives](docs/mesures-xone.md). Essais sur matériel encore nécessaires.
+**Raspberry Pi 4 et 5** · [Télécharge l’image Ethernet ARM64](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.7/DJLink-Pi-arm64-beta7.img.xz) et [son empreinte SHA-256](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.7/DJLink-Pi-arm64-beta7.img.xz.sha256). Branche le Pi directement au PC ou via un switch. Il utilise le DHCP si disponible et passe en Auto-IP sans serveur DHCP. Laisse la carte Ethernet du PC en IPv4 automatique avec prise en charge des adresses locales 169.254.x.x. [Prépare le premier accès sur écran ou clé USB](docs/image-pi.md), ouvre la gestion HTTPS sur le PC choisi et associe la régie dans **Entrées → Raspberry Pi**. Un seul PC de régie peut être autorisé à la fois. [Boutons et faders Xone](docs/xone-midi.md) · [Mesures audio USB facultatives](docs/mesures-xone.md). Essais sur matériel encore nécessaires.
 
 **Régie hybride expérimentale** · DJ Link propose le suivi en lecture seule de MIDI Clock et des faders Xone:96, en local ou via une passerelle de scène facultative. [Installation et essais hors spectacle](docs/entrees-midi-et-pi.md). Le [suivi facultatif d’Ableton Link](docs/ableton-link.md) affiche aussi le tempo, la phase et les participants de la session via Carabiner, à installer séparément. La [vue Régie LIVE](docs/regie-live.md) compare les sources, estime les prochaines pulsations et permet de choisir puis de verrouiller la référence lumière. Pour l’essayer hors ligne depuis les sources, lance `python3 scripts/build-demo.py --regie` et ouvre `target/DJ-Link-Regie.html`.
 
 **Séquences** · Sur le poste local, [prépare un segment de timecode visuel ou lis un fichier audio sur le PC](docs/sequences.md). Les deux fonctions demandent un armement explicite. Pour tester sans platine depuis les sources, lance `python3 scripts/build-demo.py --sequences` et ouvre `target/DJ-Link-Sequences.html`. La [fiche de compatibilité](docs/compatibilite-timecode-cdj.md) distingue le lecteur intégré, les commandes CDJ et la synchronisation grandMA2.
 
-## Télécharger DJ Link 1.1.0 bêta 6
+## Télécharger DJ Link 1.1.0 bêta 7
 
-Choisis l’archive de ton système sur la [page de la version](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.6) ou utilise un lien direct ci-dessous. Java est inclus dans les applications de bureau. Conserve le dossier complet après extraction.
+Choisis l’archive de ton système sur la [page de la version](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.7) ou utilise un lien direct ci-dessous. Java est inclus dans les applications de bureau. Conserve le dossier complet après extraction.
 
 | Système | Téléchargement | Démarrage |
 | --- | --- | --- |
-| Windows 11 x64 | [ZIP Windows](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.6/DJLink-Windows-beta6.zip) | Lance `DJLink/DJLink.exe` avec Edge installé. |
-| Mac Apple Silicon | [ZIP Mac série M](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.6/DJLink-macOS-arm64-beta6.zip) | Glisse **DJ Link.app** dans Applications. |
-| Mac Intel | [ZIP Mac Intel](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.6/DJLink-macOS-x86_64-beta6.zip) | Glisse **DJ Link.app** dans Applications. |
-| Linux x86_64 | [Archive Linux](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.6/DJLink-Linux-x86_64-beta6.tar.gz) | Lance `./DJLink/bin/DJLink` depuis un terminal. |
+| Windows 11 x64 | [ZIP Windows](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.7/DJLink-Windows-beta7.zip) | Lance `DJLink/DJLink.exe` avec Edge installé. |
+| Mac Apple Silicon | [ZIP Mac série M](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.7/DJLink-macOS-arm64-beta7.zip) | Glisse **DJ Link.app** dans Applications. |
+| Mac Intel | [ZIP Mac Intel](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.7/DJLink-macOS-x86_64-beta7.zip) | Glisse **DJ Link.app** dans Applications. |
+| Linux x86_64 | [Archive Linux](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.7/DJLink-Linux-x86_64-beta7.tar.gz) | Lance `./DJLink/bin/DJLink` depuis un terminal. |
 
-Pour la [passerelle de scène expérimentale](docs/entrees-midi-et-pi.md), le [JAR seul](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.6/djlink-1.1.0.jar) nécessite Java 17 ou ultérieur. Il ne contient pas de runtime.
+Pour la [passerelle de scène expérimentale](docs/entrees-midi-et-pi.md), le [JAR seul](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.7/djlink-1.1.0.jar) nécessite Java 17 ou ultérieur. Il ne contient pas de runtime.
 
 Les fichiers `.sha256` servent à vérifier les téléchargements. Sur Mac, la signature locale ne comporte ni certificat Developer ID ni notarisation Apple. macOS peut bloquer cette version de test. Vérifie la provenance et l’empreinte de l’archive avant installation.
 
 ## Premier démarrage
 
-1. **Sans lecteur**, ouvre **Simulateur**. La bêta 6 propose un XDJ-AZ à quatre decks, une régie de deux ou six CDJ ou une simulation hybride avec machine MIDI et Xone. Utilise **Retour au direct** pour quitter la simulation.
+1. **Sans lecteur**, ouvre **Simulateur**. La bêta 7 propose un XDJ-AZ à quatre decks, une régie de deux ou six CDJ ou une simulation hybride avec machine MIDI et Xone. Utilise **Retour au direct** pour quitter la simulation.
 2. **Avec les lecteurs**, branche les platines et l’ordinateur sur le même réseau Ethernet de confiance. Ouvre DJ Link, charge un morceau analysé et vérifie le panneau **Réseau**.
 3. **Depuis un autre écran**, ouvre `http://ADRESSE_DU_SERVEUR:8080/` sur le même réseau. Le monitoring est accessible sans authentification. Réserve ce réseau à la régie.
 4. **Pour envoyer le tempo**, choisis une destination dans [Régie lumière](#lumière) sur le poste serveur. Les sorties sont coupées au lancement. Vérifie le résultat côté réception avant le spectacle.
@@ -50,7 +50,7 @@ L’API `/api/state` conserve les quatre premières entrées et s’étend jusqu
 
 Les entrées se règlent avec `GET` et `POST /api/inputs` depuis le même loopback autorisé. Le POST exige deux chaînes `clock` et `xone`, vides pour désactiver, sinon identifiants renvoyés par le GET. **Clients de sortie MIDI** · Pour activer une sortie, envoyer dans `POST /api/settings` le couple `midi` et `midiPort` correspondant à `id` et `port` du même résultat de `GET /api/midi`. Un indice seul est désormais refusé pour éviter un changement de destination USB. La désactivation conserve `midi: -1`.
 
-La bêta 6 ajoute à `/api/state` les champs `sources`, `referenceId` et `lightReference`. Le [contrat local de sélection](docs/regie-live.md#contrat-local) décrit `POST /api/reference`. Chaque appareil annoncé ou deck AZ observé dispose d’une identité de session, d’un âge et d’un état de lecture. Une source peut être présente sans tempo ni position connus. [Contrat et vérifications](docs/regie-hybride.md#contrat-des-sources)
+DJ Link expose dans `/api/state` les champs `sources`, `referenceId` et `lightReference`. Le [contrat local de sélection](docs/regie-live.md#contrat-local) décrit `POST /api/reference`. Chaque appareil annoncé ou deck AZ observé dispose d’une identité de session, d’un âge et d’un état de lecture. Une source peut être présente sans tempo ni position connus. [Contrat et vérifications](docs/regie-hybride.md#contrat-des-sources)
 
 ## Affichage de la régie
 
@@ -103,11 +103,11 @@ java -Dorg.slf4j.simpleLogger.defaultLogLevel=warn -jar target/djlink-1.1.0.jar
 
 ## Linux
 
-Télécharge aussi [l’empreinte SHA-256 Linux](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.6/DJLink-Linux-x86_64-beta6.tar.gz.sha256) dans le même dossier que l’archive. Vérifie puis décompresse le paquet.
+Télécharge aussi [l’empreinte SHA-256 Linux](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.7/DJLink-Linux-x86_64-beta7.tar.gz.sha256) dans le même dossier que l’archive. Vérifie puis décompresse le paquet.
 
 ```sh
-sha256sum -c DJLink-Linux-x86_64-beta6.tar.gz.sha256
-tar -xzf DJLink-Linux-x86_64-beta6.tar.gz
+sha256sum -c DJLink-Linux-x86_64-beta7.tar.gz.sha256
+tar -xzf DJLink-Linux-x86_64-beta7.tar.gz
 ./DJLink/bin/DJLink
 ```
 
@@ -119,7 +119,7 @@ L’option `--no-browser` démarre le moteur seul. `--check` vérifie la page et
 
 Le moteur Java et l’interface sont communs aux trois plateformes. Le lanceur Windows ouvre une fenêtre d’application Edge dédiée, avec son propre profil, sans barre d’adresse. Il ne ferme pas les autres fenêtres Edge. La version macOS utilise WebKit.
 
-Pour le **PC de régie Windows 11 x64**, télécharge [DJLink-Windows-beta6.zip](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.6/DJLink-Windows-beta6.zip), extrais toute l’archive dans un dossier local puis lance **DJLink\DJLink.exe**. Java est inclus : aucun JDK ni Python à installer. Microsoft Edge doit être présent. Branche le PC sur le même switch que les lecteurs et autorise l’application sur le réseau privé si le pare-feu le demande. Ferme les autres moniteurs PRO DJ LINK qui occupent les ports 50000–50002.
+Pour le **PC de régie Windows 11 x64**, télécharge [DJLink-Windows-beta7.zip](https://github.com/GaspardMenou/djlink/releases/download/v1.1.0-beta.7/DJLink-Windows-beta7.zip), extrais toute l’archive dans un dossier local puis lance **DJLink\DJLink.exe**. Java est inclus : aucun JDK ni Python à installer. Microsoft Edge doit être présent. Branche le PC sur le même switch que les lecteurs et autorise l’application sur le réseau privé si le pare-feu le demande. Ferme les autres moniteurs PRO DJ LINK qui occupent les ports 50000–50002.
 
 Pour compiler toi-même sur **Windows 10/11**, installe Python 3 et un JDK 17+ avec `javac`, `jlink` et `jpackage` dans PATH. Puis, dans PowerShell :
 
@@ -127,9 +127,9 @@ Pour compiler toi-même sur **Windows 10/11**, installe Python 3 et un JDK 17+ a
 ./build-windows.ps1
 ```
 
-Chaque compilation crée un dossier `target/beta6-windows-<identifiant>/` contenant l’image, **DJLink-Windows-beta6.zip** et son empreinte SHA-256. Garde tout le dossier DJLink : l’EXE dépend de son runtime et de ses ressources, déjà intégrés. Il ne nécessite ni Python ni JDK sur le PC destinataire. Les logs sont dans `%LOCALAPPDATA%\DJLink\logs`.
+Chaque compilation crée un dossier `target/beta7-windows-<identifiant>/` contenant l’image, **DJLink-Windows-beta7.zip** et son empreinte SHA-256. Garde tout le dossier DJLink : l’EXE dépend de son runtime et de ses ressources, déjà intégrés. Il ne nécessite ni Python ni JDK sur le PC destinataire. Les logs sont dans `%LOCALAPPDATA%\DJLink\logs`.
 
-Voir la [procédure de préparation Windows](docs/beta-6-windows.md). Le workflow **Windows app** construit aussi l’archive Windows et exécute les vérifications Java/JavaScript dans GitHub Actions. Le résultat est disponible dans ses artefacts. La [CI Windows du 12 décembre 2026](https://github.com/GaspardMenou/djlink/actions/runs/49025579105) a vérifié la construction du paquet bêta 6, son empreinte et les tests automatisés sous Edge. **Le lancement Edge, le MIDI Windows et l’accès au lecteur restent à valider sur le PC de régie.** Pour les sorties MIDI, choisis un port de l’interface ou un bus virtuel existant ; le pilote IAC est spécifique à macOS. Le pare-feu doit autoriser DJ Link sur le réseau local privé.
+Voir la [procédure de préparation Windows](docs/beta-7-windows.md). Le workflow **Windows app** construit aussi l’archive Windows et exécute les vérifications Java/JavaScript dans GitHub Actions. Le résultat est disponible dans ses artefacts. **Le lancement Edge, le MIDI Windows et l’accès au lecteur restent à valider sur le PC de régie.** Pour les sorties MIDI, choisis un port de l’interface ou un bus virtuel existant ; le pilote IAC est spécifique à macOS. Le pare-feu doit autoriser DJ Link sur le réseau local privé.
 
 ## Lumière
 

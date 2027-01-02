@@ -1,6 +1,6 @@
-# Préparer la bêta 6 Windows
+# Préparer la bêta 7 Windows
 
-Cette procédure construit un app-image Windows x64 et un ZIP avec somme SHA256. Elle ne publie pas de release. Les anciens artefacts restent intacts : chaque lancement écrit dans un nouveau dossier `target/beta6-windows-*`.
+Cette procédure construit un app-image Windows x64 et un ZIP avec somme SHA256. Elle ne publie pas de release. Les anciens artefacts restent intacts : chaque lancement écrit dans un nouveau dossier `target/beta7-windows-*`.
 
 ## Build Windows natif
 
@@ -12,8 +12,8 @@ Depuis un Windows x64 avec Python 3, Node.js et un JDK 17 ou plus récent dans l
 
 Le script compile le JAR, crée un runtime `jlink` neuf pour ce build, assemble l’image `DJLink`, vérifie l’exécutable, le runtime et les documents intégrés, puis produit :
 
-- `target/beta6-windows-<identifiant>/DJLink-Windows-beta6.zip`
-- `target/beta6-windows-<identifiant>/DJLink-Windows-beta6.zip.sha256`
+- `target/beta7-windows-<identifiant>/DJLink-Windows-beta7.zip`
+- `target/beta7-windows-<identifiant>/DJLink-Windows-beta7.zip.sha256`
 
 Le ZIP contient `DJLink/DJLink.exe`, les sous-dossiers de l’image, `README.md`, `LICENSE` et `THIRD_PARTY.md` dans `DJLink/app`, ainsi que les documents Markdown de `docs/` dans `DJLink/app/docs/`. Garde l’arborescence entière lors de l’extraction.
 

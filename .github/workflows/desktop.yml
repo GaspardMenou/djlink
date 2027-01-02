@@ -49,11 +49,11 @@ jobs:
             ./build-linux.sh target/linux
             cd target/linux
           fi
-          shasum -a 256 -c DJLink-${{ matrix.platform }}-beta6.*.sha256
+          shasum -a 256 -c DJLink-${{ matrix.platform }}-beta7.*.sha256
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: DJLink-${{ matrix.platform }}-beta6
-          path: target/**/DJLink-${{ matrix.platform }}-beta6.*
+          name: DJLink-${{ matrix.platform }}-beta7
+          path: target/**/DJLink-${{ matrix.platform }}-beta7.*
           retention-days: 14
           if-no-files-found: error
 
@@ -81,7 +81,7 @@ jobs:
       - name: Verify the standalone JAR for the experimental stage bridge
         working-directory: target
         run: |
-          unzip -p djlink-1.1.0.jar META-INF/MANIFEST.MF | grep -Fx 'Implementation-Version: 1.1.0-beta.6'
+          unzip -p djlink-1.1.0.jar META-INF/MANIFEST.MF | grep -Fx 'Implementation-Version: 1.1.0-beta.7'
           java -Djava.awt.headless=true -cp djlink-1.1.0.jar local.djlink.StageBridge --ports
           sha256sum djlink-1.1.0.jar > djlink-1.1.0.jar.sha256
       - name: Test two real Link peers inside a private network namespace
@@ -109,7 +109,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: DJLink-Java-beta6
+          name: DJLink-Java-beta7
           path: |
             target/djlink-1.1.0.jar
             target/djlink-1.1.0.jar.sha256
@@ -172,19 +172,21 @@ jobs:
       - name: Build DJ Link and check the first-access export on a synthetic FAT volume
         run: |
           sudo -n apt-get update -qq
-          sudo -n apt-get install -y --no-install-recommends fdisk dosfstools mtools e2fsprogs xz-utils
-          python3 build.py
+          sudo -n apt-get install -y --no-install-recommends fdisk dosfstools mtools e2fsprogs xz-utils dnsmasq-base
+          ./check.sh
           python3 pi/image/test_claim.py
       - name: Assemble, inspect and compress the SD card image
         run: |
           bash pi/image/build.sh
           cd target
-          sha256sum -c DJLink-Pi-arm64-beta6.img.xz.sha256
+          sha256sum -c DJLink-Pi-arm64-beta7.img.xz.sha256
+      - name: Test Auto-IP, HTTPS and DHCP recovery on an isolated copy of the Pi image
+        run: bash pi/image/test_network.sh target/DJLink-Pi-arm64-beta7.img.xz
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: DJLink-Pi-arm64-beta6
+          name: DJLink-Pi-arm64-beta7
           path: |
-            target/DJLink-Pi-arm64-beta6.img.xz
-            target/DJLink-Pi-arm64-beta6.img.xz.sha256
+            target/DJLink-Pi-arm64-beta7.img.xz
+            target/DJLink-Pi-arm64-beta7.img.xz.sha256
           retention-days: 14
           if-no-files-found: error

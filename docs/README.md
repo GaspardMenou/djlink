@@ -9,7 +9,7 @@
 | Vérifier le master, la reprise après coupure et les boucles sur XDJ-AZ | [Essai en régie](recette-regie.md) |
 | Mesurer le moteur et préparer la qualification hors spectacle | [Essais logiciels](qualification-logicielle.md) · [Fiche de banc](banc-regie.md) · [Mesures CSV](mesure-reception.md) |
 | Rejouer une session et lire les diagnostics | [Boucles et relecture](../README.md#boucles-et-relecture-hors-ligne) · [Journaux](../README.md#diagnostic-réseau-et-logs) |
-| Préparer le Raspberry Pi et autoriser un seul PC | [Image microSD, DHCP et premier accès](image-pi.md) |
+| Préparer le Raspberry Pi et autoriser un seul PC | [Image microSD, câble direct, DHCP et premier accès](image-pi.md) |
 | Suivre le mixeur Xone:96 | [Commandes MIDI](xone-midi.md) · [Niveaux USB et alertes](mesures-xone.md) |
 | Observer une machine MIDI et un Xone:96 en local ou depuis la scène | [Entrées MIDI et Raspberry Pi](entrees-midi-et-pi.md) |
 | Suivre le tempo et la phase d’une session Link | [Ableton Link en régie ou sur le Pi](ableton-link.md) |
@@ -18,7 +18,7 @@
 | Comparer les tempos, lire les estimations et verrouiller la référence lumière | [Régie LIVE](regie-live.md) |
 | Préparer une régie hybride CDJ, MIDI et Xone | [Audit, compatibilité et scénario de test](regie-hybride.md) |
 | Comprendre les limites des niveaux audio et des contrôles d’EQ | [Étude du mixeur XDJ-AZ](etude-mixeur-xdj-az.md) |
-| Compiler l’application | [macOS](../README.md#construire-sur-mac) · [Linux](../README.md#linux) · [Windows](beta-6-windows.md) |
+| Compiler l’application | [macOS](../README.md#construire-sur-mac) · [Linux](../README.md#linux) · [Windows](beta-7-windows.md) |
 | Examiner les sources et les licences | [Licence du projet](../LICENSE) · [Composants tiers](../THIRD_PARTY.md) |
 
 ## Communauté

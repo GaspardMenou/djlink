@@ -14,19 +14,21 @@
       - name: Build DJ Link and check the first-access export on a synthetic FAT volume
         run: |
           sudo -n apt-get update -qq
-          sudo -n apt-get install -y --no-install-recommends fdisk dosfstools mtools e2fsprogs xz-utils
-          python3 build.py
+          sudo -n apt-get install -y --no-install-recommends fdisk dosfstools mtools e2fsprogs xz-utils dnsmasq-base
+          ./check.sh
           python3 pi/image/test_claim.py
       - name: Assemble, inspect and compress the SD card image
         run: |
           bash pi/image/build.sh
           cd target
-          sha256sum -c DJLink-Pi-arm64-beta6.img.xz.sha256
+          sha256sum -c DJLink-Pi-arm64-beta7.img.xz.sha256
+      - name: Test Auto-IP, HTTPS and DHCP recovery on an isolated copy of the Pi image
+        run: bash pi/image/test_network.sh target/DJLink-Pi-arm64-beta7.img.xz
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: DJLink-Pi-arm64-beta6
+          name: DJLink-Pi-arm64-beta7
           path: |
-            target/DJLink-Pi-arm64-beta6.img.xz
-            target/DJLink-Pi-arm64-beta6.img.xz.sha256
+            target/DJLink-Pi-arm64-beta7.img.xz
+            target/DJLink-Pi-arm64-beta7.img.xz.sha256
           retention-days: 14
           if-no-files-found: error

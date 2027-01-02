@@ -113,11 +113,24 @@ final class PiPairing implements AutoCloseable {
         for (var net : Collections.list(NetworkInterface.getNetworkInterfaces())) {
             if (!net.isUp() || net.isLoopback()) continue;
             for (var a : net.getInterfaceAddresses()) {
-                if (a.getAddress() instanceof Inet4Address ip && a.getBroadcast() != null && !ip.isLinkLocalAddress())
-                    result.add(new Adapter(net.getName(), net.getDisplayName()+" · "+ip.getHostAddress(), ip, a.getBroadcast()));
+                if (a.getAddress() instanceof Inet4Address ip && a.getBroadcast() != null
+                        && !ip.isLoopbackAddress() && !ip.isAnyLocalAddress() && !ip.isMulticastAddress()) {
+                    String label = net.getDisplayName()+" · "+ip.getHostAddress()+(ip.isLinkLocalAddress() ? " · Auto-IP" : "");
+                    result.add(new Adapter(net.getName(), label, ip, a.getBroadcast()));
+                }
             }
         }
-        return result;
+        return preferred(result);
+    }
+
+    // Keep one identity per interface across lost leases, reconnects and IPv4LL overlap.
+    static List<Adapter> preferred(List<Adapter> addresses) {
+        Map<String,Adapter> choices = new LinkedHashMap<>();
+        for (Adapter a : addresses) {
+            choices.merge(a.id, a, (first, next) ->
+                first.local.isLinkLocalAddress() && !next.local.isLinkLocalAddress() ? next : first);
+        }
+        return List.copyOf(choices.values());
     }
 
     private void start() {
@@ -157,9 +170,18 @@ final class PiPairing implements AutoCloseable {
             packet = (PC + Base64.getEncoder().encodeToString(cert)).getBytes(StandardCharsets.US_ASCII);
         }
         try {
-            Adapter a = adapters().stream().filter(n -> n.id.equals(selected)).findFirst().orElseThrow();
+            Adapter a = adapters().stream().filter(n -> n.id.equals(selected)).findFirst().orElse(null);
             synchronized (this) {
                 if (app.closed || !selected.equals(adapter) || (paired == null && !searching())) return;
+                if (a == null) {
+                    peers.clear();
+                    if (paired != null && app.stage != null) {
+                        app.stage.close();
+                        app.stage = null;
+                    }
+                    error = "En attente d’une adresse IPv4 sur la carte choisie. Nouvel essai automatique.";
+                    return;
+                }
                 if (paired != null) listen(a.local);
             }
             try (DatagramSocket socket = new DatagramSocket(0, a.local)) {

@@ -43,7 +43,7 @@ with (APP / 'Info.plist').open('wb') as out:
     plistlib.dump({'CFBundleName':'DJ Link', 'CFBundleDisplayName':'DJ Link',
                   'CFBundleExecutable':'DJLink', 'CFBundleIdentifier':'local.djlink.monitor',
                   'CFBundleIconFile':'DJLink.icns',
-                  'CFBundleVersion':'6', 'CFBundleShortVersionString':'1.1.0',
+                  'CFBundleVersion':'7', 'CFBundleShortVersionString':'1.1.0',
                   'CFBundlePackageType':'APPL', 'LSMinimumSystemVersion':'13.0', 'NSHighResolutionCapable':True,
                   'NSLocalNetworkUsageDescription':'Détecter les XDJ-AZ, CDJ-3000 et CDJ-3000X et recevoir leurs états PRO DJ LINK.',
                   'NSAppTransportSecurity':{'NSAllowsLocalNetworking':True}}, out)
@@ -51,7 +51,7 @@ print('Application prête :', APP.parent)
 
 if args.archive:
     arch = platform.machine()
-    archive = ROOT / 'target' / f'DJLink-macOS-{arch}-beta6.zip'
+    archive = ROOT / 'target' / f'DJLink-macOS-{arch}-beta7.zip'
     # Sign a clean copy. Finder metadata on a local .app can invalidate codesign.
     with tempfile.TemporaryDirectory() as temporary:
         work = Path(temporary)

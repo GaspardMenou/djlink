@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 [[ $(uname -sm) == 'Linux aarch64' && -s target/djlink-1.1.0.jar ]]
-image=DJLink-Pi-arm64-beta6.img
+image=DJLink-Pi-arm64-beta7.img
 base=2026-12-24-raspios-trixie-arm64-lite.img.xz
 digest=32c714792587ada27dc9fb56fce9fe6f5232705d2321635ee6866078427e8e34
 if [[ $# == 0 ]]; then

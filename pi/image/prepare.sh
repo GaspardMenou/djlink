@@ -35,11 +35,15 @@ autoconnect-retries=0
 
 [ipv4]
 method=auto
+link-local=4
 may-fail=false
 
 [ipv6]
 method=auto
 PROFILE
+# NetworkManager 1.52+ supports IPv4LL fallback while DHCP remains automatic.
+dpkg --compare-versions "$(dpkg-query -W -f='${Version}' network-manager)" ge 1.52
+nmcli --offline connection modify connection.id "DJ Link Ethernet" < "$profile" | grep -Fx 'link-local=4'
 # The physical enrollment helper alone has access to a deliberately marked USB partition.
 groupadd --system djlinkexport
 cat >/etc/udev/rules.d/99-djlink-export.rules <<'RULE'
