@@ -336,9 +336,19 @@
 
     // Live inputs. Nothing is shown or requested until something is configured.
     const inputCalls = [];
+    const piCalls = [];
+    const piPeer = {address:'192.0.2.23', code:'ABCD-1234-EF00-5801', fingerprint:'ab'.repeat(32)};
+    const piBase = {adapters:[{id:'en0', label:'Ethernet · 192.0.2.7'}], adapter:'', searching:false, saved:false,
+      peers:[], connected:false, error:'', meters:null};
+    let piReply = piBase;
     let inputReply = {ok:true, body:{ports:[{id:'a',name:'Machine <b>',description:'USB'},{id:'b',name:'Xone',description:'Xone'}], clock:'a', xone:'gone', error:''}};
     const liveFetch = window.fetch;
     window.fetch = (url, options) => {
+      if (url === '/api/pi') {
+        piCalls.push(options.body ? JSON.parse(options.body) : null);
+        const reply = piReply;
+        return Promise.resolve({ok:!!reply, status:reply ? 200 : 409, json:async () => reply || {error:'Manuel'}});
+      }
       if (url !== '/api/inputs') return liveFetch(url, options);
       inputCalls.push(options);
       return Promise.resolve({ok:inputReply.ok, json:async () => inputReply.body});
@@ -361,6 +371,8 @@
     const note = n => channel(n).parentElement.querySelector('small').textContent;
     check(!el('live-inputs').hidden && el('inputs-open').hidden, 'LAN read-only view');
     el('inputs-open').click(); await tick();
+    el('pi-open').click(); await tick();
+    check(el('pi-tabs').hidden && el('pi-panel').hidden && piCalls.length === 0, 'LAN access to Pi settings');
     check(inputCalls.length === 0, 'LAN or implicit input request');
     render(live);
     check(!el('inputs-open').hidden && inputCalls.length === 0, 'local access without automatic request');
@@ -486,6 +498,43 @@
     el('inputs-refresh').click(); await tick(); await tick();
     check(!inputCalls.at(-1).method, 'refresh');
     check(window.fixturePosts === 0, 'inputs changed output settings');
+
+    check(!el('pi-tabs').hidden && !piCalls.length, 'unexpected Pi API call');
+    const piClick = async node => { node.click(); await tick(); await tick(); };
+    await piClick(el('pi-open'));
+    check(!el('pi-panel').hidden && el('inputs-form').hidden && el('pi-search').disabled
+      && piCalls.length === 1 && piCalls[0] === null, 'opening Pi tab must not initiate discovery');
+    el('pi-adapter').value = 'en0';
+    el('pi-adapter').dispatchEvent(new Event('change'));
+    piReply = {...piBase, adapter:'en0', searching:true, peers:[piPeer]};
+    await piClick(el('pi-search'));
+    const piCard = () => el('pi-peers').firstElementChild;
+    check(piCalls[1]?.action === 'search' && piCalls[1].adapter === 'en0' && piCard().textContent.includes(piPeer.code)
+      && piCard().querySelector('button').disabled, 'Pi search and explicit code verification');
+    piCard().querySelector('details').open = true;
+    check(el('inputs-dialog').scrollWidth <= el('inputs-dialog').clientWidth + 1, 'Pi certificate overflow');
+    piCard().querySelector('input').click();
+    const measured = {id:'mix', left:-4, right:-3, rms:-3.5, low:-12, mid:-8, high:-15, peak:-1.2, alert:true};
+    piReply = {...piReply, saved:true, connected:true, searching:false, meters:{state:'live', threshold:-3, channels:[measured]}};
+    await piClick(piCard().querySelector('button'));
+    check(piCalls[2]?.action === 'pair' && piCalls[2].fingerprint === piPeer.fingerprint && el('pi-discovery').hidden,
+      'Pi approval must pin the selected fingerprint');
+    check(el('pi-levels').textContent.includes('USB 11/12') && el('pi-levels').textContent.includes('Alerte')
+      && el('pi-levels').textContent.includes('-1,2') && piCard().querySelector('button').disabled,
+      'Pi meters or forget confirmation');
+    piReply = {...piReply, connected:false, meters:null};
+    await new Promise(resolve => setTimeout(resolve, 300));
+    check(!el('pi-levels').children.length && el('pi-audio').hidden && el('pi-status').textContent === 'Hors ligne',
+      'Pi meters retained after disconnect');
+    piCard().querySelector('input').click();
+    piReply = piBase;
+    await piClick(piCard().querySelector('button'));
+    check(piCalls.at(-1)?.action === 'forget' && piCalls.at(-1).fingerprint === piPeer.fingerprint, 'forget wrong Pi');
+    await piClick(el('pi-local'));
+    piReply = null;
+    await piClick(el('pi-open'));
+    check(el('pi-status').textContent.includes('manuelle') && el('pi-discovery').hidden, 'manual configuration conflict');
+    await piClick(el('pi-local'));
 
     window.fetch = async () => { throw new Error('offline'); };
     await poll();

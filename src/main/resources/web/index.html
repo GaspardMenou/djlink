@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1014"><title>DJ Link — régie live</title>
-  <link rel="stylesheet" href="/style.css?v=12"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=3" defer></script><script src="/player.js?v=4" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script>
-  <script src="/rhythm.js" defer></script><script src="/regie.js" defer></script><script src="/timecode.js" defer></script><script src="/local-player.js" defer></script><script src="/app.js?v=11" defer></script>
+  <link rel="stylesheet" href="/style.css?v=13"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=3" defer></script><script src="/player.js?v=4" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script>
+  <script src="/rhythm.js" defer></script><script src="/regie.js" defer></script><script src="/timecode.js" defer></script><script src="/local-player.js" defer></script><script src="/app.js?v=12" defer></script><script src="/pi.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -253,14 +253,41 @@
     </dialog>
   </dialog>
   <dialog id="inputs-dialog" aria-labelledby="inputs-title"><form method="dialog" class="dialog-close"><button class="quiet" aria-label="Fermer les entrées">Fermer ×</button></form>
-    <h2 id="inputs-title">Entrées MIDI</h2><p>Observation seule, sur ce PC. Désactive le port avant tout échange USB. Si le pilote garde l’ancien appareil, redémarre le moteur avant de confirmer.</p>
+    <h2 id="inputs-title">Entrées</h2>
+    <div id="pi-tabs" role="group" aria-label="Origine des entrées" hidden>
+      <button type="button" class="quiet" id="pi-local" aria-pressed="true" aria-controls="inputs-form">MIDI local</button>
+      <button type="button" class="quiet" id="pi-open" aria-pressed="false" aria-controls="pi-panel">Raspberry Pi</button>
+    </div>
     <form id="inputs-form">
+      <p>Observation seule, sur ce PC. Désactive le port avant tout échange USB. Si le pilote garde l’ancien appareil, redémarre le moteur avant de confirmer.</p>
       <label for="input-clock">Clock MIDI d’une machine</label><select id="input-clock" disabled></select>
       <label for="input-xone">Xone:96 en USB MIDI</label><select id="input-xone" disabled></select>
       <p>Après une perte, actualise les ports puis confirme. Ne relie jamais le port X:LINK du Xone au réseau Ethernet.</p>
       <div class="inputs-actions"><button type="button" class="quiet" id="inputs-refresh">Actualiser les ports</button><button type="submit" class="primary" id="inputs-apply" disabled>Confirmer les entrées</button></div>
       <p id="inputs-message" class="form-message" role="status"></p>
     </form>
+    <section id="pi-panel" aria-label="Passerelle Raspberry Pi" hidden>
+      <div class="pi-line"><h3>Passerelle Ethernet</h3><span id="pi-status" role="status"></span></div>
+      <p id="pi-error" class="form-message error" role="alert" hidden></p>
+      <button type="button" class="quiet" id="pi-retry" hidden>Réessayer</button>
+      <div id="pi-discovery" hidden>
+        <label for="pi-adapter">Interface du PC reliée au Pi</label>
+        <div class="pi-line"><select id="pi-adapter"></select>
+          <button type="button" class="quiet" id="pi-search">Rechercher</button></div>
+        <p id="pi-hint"></p>
+      </div>
+      <div id="pi-admin" hidden>
+        <a href="https://djlink-pi.local:8444/" target="_blank" rel="noopener noreferrer">Administration du Pi ↗</a>
+        <p>Avant de saisir le code de premier accès, compare l’empreinte SHA-256 du certificat HTTPS avec celle fournie sur le Pi. Utilise ensuite le même navigateur et la même adresse.</p>
+      </div>
+      <div id="pi-peers"></div>
+      <section id="pi-audio" aria-labelledby="pi-audio-title" hidden>
+        <div class="pi-line"><h3 id="pi-audio-title">Niveaux USB</h3><span id="pi-threshold"></span></div>
+        <p id="pi-signal" role="status"></p>
+        <div id="pi-levels"></div>
+        <p>USB 11/12 suit le bouton MST ou SEND 2 du mixeur. Seules les mesures en dBFS transitent. L’alerte ne limite pas le son.</p>
+      </section>
+    </section>
   </dialog>
   <dialog id="palette-dialog" aria-label="Couleurs des waves">
     <div class="section-head"><h2>Couleurs des waves</h2><form method="dialog"><button class="quiet" aria-label="Fermer les couleurs">Fermer ×</button></form></div>

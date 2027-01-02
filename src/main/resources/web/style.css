@@ -418,6 +418,29 @@ input[type=range]{cursor:pointer}
 #inputs-dialog::backdrop{background:#050a0ec9}
 #inputs-dialog p{color:var(--muted);font-size:13px}#inputs-dialog .form-message{color:var(--mint)}#inputs-dialog .form-message.error{color:var(--red)}
 #inputs-dialog .inputs-actions{display:flex;flex-wrap:wrap;gap:10px}.inputs-actions .primary{flex:1 1 180px;width:auto}
+#pi-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;margin:16px 0;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+#pi-tabs button{justify-content:center;min-height:34px;background:transparent;border-color:transparent;color:var(--muted)}
+#pi-tabs [aria-pressed=true]{color:var(--blue);background:#224153;border-color:#406479}
+#pi-panel{font-size:13px;overflow-wrap:anywhere;line-height:1.45}
+#pi-panel h3{margin:0;font-size:15px}
+#pi-panel p{margin:6px 0 12px}
+.pi-line{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
+#pi-status,#pi-threshold{color:var(--muted);font-variant-numeric:tabular-nums}
+#pi-status.ready{color:var(--mint)}#pi-status.waiting{color:var(--amber)}
+#pi-panel label{display:flex;align-items:flex-start;gap:8px;margin:14px 0 6px;color:var(--text);font-size:13px}
+#pi-panel input{accent-color:var(--blue);flex:none;margin:3px 0 0}
+#pi-adapter{flex:1 1 195px;width:0;min-width:0;margin:0;text-overflow:ellipsis}
+#pi-admin,#pi-audio,.pi-peer{border-top:1px solid #354450;padding-top:14px;margin-top:14px}
+.pi-peer code{display:block;color:var(--blue);font:600 clamp(15px,4.6vw,22px) ui-monospace,monospace;letter-spacing:.04em;margin:8px 0}
+.pi-peer summary,.pi-peer samp{font-size:12px;color:var(--muted)}
+.pi-peer button{margin-top:8px}
+#pi-panel .primary{width:auto;padding:8px 16px}
+.pi-channel{margin:10px 0 14px;font-variant-numeric:tabular-nums}
+.pi-channel small{font-size:12px;color:var(--muted)}
+.pi-stereo{display:grid;gap:3px;margin:4px 0}
+.pi-stereo i{height:5px;border-radius:2px;background:linear-gradient(to right,var(--mint) 76%,var(--amber) 94%,var(--red));box-shadow:inset 0 0 0 1px #ffffff10;position:relative;overflow:hidden}
+.pi-stereo i:after{content:"";position:absolute;inset:0 0 0 var(--level,0%);background:#0b141a}
+#inputs-dialog #pi-signal.error,.pi-channel.over span{color:var(--red);font-weight:600}
 .simulation #inputs-open,.simulation #live-inputs{display:none}
 @media(max-width:700px){.live-channels{grid-template-columns:repeat(2,minmax(0,1fr))}.live-note{margin-left:0}}
 @media(max-width:560px){.header-actions{flex-wrap:wrap}}
