@@ -3,6 +3,7 @@
 | Objectif | Guide |
 | --- | --- |
 | Installer l’application et démarrer sans matériel | [Premier démarrage](../README.md#premier-démarrage) |
+| Étudier la prochaine architecture, le serveur Pi et la lecture sur CDJ | [Plan d’intégration proposé](plan-serveur-regie.md) · [Beat Link, Rust et autres bibliothèques](veille-pro-dj-link.md) |
 | Brancher des CDJ-3000 et CDJ-3000X | [Configuration](../README.md#brancher-les-cdj) · [Essai sur platines](recette-regie.md#essai-des-cdj-3000-et-cdj-3000x) |
 | Simuler deux ou six CDJ, configurer les decks, les couleurs et le zoom | [Affichage de la régie](../README.md#affichage-de-la-régie) |
 | Relier Daslight, grandMA2 ou une sortie OSC | [Lumière](../README.md#lumière) |

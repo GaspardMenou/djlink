@@ -4,6 +4,8 @@
 
 ## Peut-on lancer le titre sur la platine depuis le PC ?
 
+**Complément du 2 janvier 2027.** Le constructeur documente le chargement et la lecture à distance dans [Stagehand pour iPad, Sound Check](https://www.pioneerdj.com/en/product/software-interfaces/stagehand/) sur CDJ-3000 et CDJ-3000X. Le tableau ci-dessous distingue les autres voies, dont Fader Start. Aucun de ces parcours n’est activé dans DJ Link. Vérifier la [compatibilité par firmware et les limites des bibliothèques](veille-pro-dj-link.md) avant de préparer le [parcours de commande depuis la régie](plan-serveur-regie.md).
+
 **Un chargement peut déjà produire du son.** Le [manuel rekordbox 7.3, p. 115](https://cdn.rekordbox.com/files/20261125175011/rekordbox7.3.0_manual_EN.pdf#page=115) décrit un glisser-déposer sur l’icône du lecteur qui charge et lance le titre. Ce comportement général reste à vérifier par modèle, firmware et réglage Auto Cue. Conserver le verrouillage de chargement en lecture (`Eject/Load Lock`). Pour un départ à un instant choisi, prévoir un opérateur à la platine.
 
 | Appareil | Accès au fichier du PC via rekordbox LINK EXPORT | LOAD par un logiciel tiers | Départ et retour au Cue par Fader Start réseau |

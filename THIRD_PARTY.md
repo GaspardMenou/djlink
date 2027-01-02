@@ -15,6 +15,8 @@ Le handshake Lighting reprend les structures publiques de `VirtualRekordbox` de 
 
 ## Licences des composants distribués
 
+La [revue du 2 janvier 2027](docs/veille-pro-dj-link.md) compare les correctifs locaux avec les 45 commits suivants de Beat Link et examine des alternatives Rust. Elle ne modifie ni les dépendances ni les versions distribuées.
+
 La [licence EPL-2.0 de DJ Link](LICENSE) couvre le projet. Les dépendances gardent leurs propres conditions. Les [sources de DJ Link par version](https://github.com/GaspardMenou/djlink/tags) et le [script de construction](https://github.com/GaspardMenou/djlink/blob/main/build.py) permettent de retrouver les versions et les transformations appliquées. Pour reproduire une distribution, utilise le tag de la version concernée.
 
 | Composant | Version | Licence ou notice de la version utilisée |
