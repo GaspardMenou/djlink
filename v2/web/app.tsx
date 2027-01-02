@@ -1,3 +1,4 @@
+import type { DisplayDeck } from './playback.ts';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -15,14 +16,14 @@ import {
   Unplug,
   X,
 } from 'lucide-react';
-import type { Command, Deck, Size, Snapshot } from '../src/protocol.ts';
+import type { Command, Size, Snapshot } from '../src/protocol.ts';
 import { Tablet } from './Tablet.tsx';
 import { useSession, viewer } from './connection.ts';
 import { Workspace } from './Workspace.tsx';
 import { Mixer, useMixer } from './Mixer.tsx';
 import { createZoom, Overview, Wave, type Palette } from './Wave.tsx';
 import './style.css';
-import { Cabin, Air, pad, type Feed, type SetFader } from './Cabin.tsx';
+import { Cabin, BeatLights, Air, pad, type Feed, type SetFader } from './Cabin.tsx';
 import { Personal } from './Personal.tsx';
 import './settings.css';
 
@@ -48,14 +49,12 @@ function route() {
 
 function Strip({
   deck: d,
-  received,
   zoom,
   palette,
   send,
   operator,
 }: {
-  deck: Deck;
-  received: number;
+  deck: DisplayDeck;
   zoom: ReturnType<typeof createZoom>;
   palette: Palette;
   send: Send;
@@ -75,7 +74,7 @@ function Strip({
             palette={palette}
             deck={d}
             zoom={zoom}
-            received={received}
+
             onExit={canPlay ? () => send({ type: 'exit', deck: id }) : undefined}
           />
         ) : (
@@ -264,7 +263,7 @@ function App() {
           : 'Connexion à la régie locale…'}
       </div>
     );
-  const { state, received } = snapshot;
+  const { state, timing } = snapshot;
   const { layout } = state;
   const mode = state.mixer ? 'Sim + LINK' : mixer.source ? 'Sim + MIDI' : 'Simulation';
   const colors = (
@@ -292,9 +291,10 @@ function App() {
   const change: SetFader | undefined =
     simulated && operator ? (deck, value) => send({ type: 'fader', deck, value }) : undefined;
   const feed: Feed = {
-    decks: state.decks.map((d) =>
-      ready ? mixer.display(d) : { ...d, online: false, playing: false, onAir: null, fader: null }
-    ),
+    decks: state.decks.map((d) => ({
+      ...(ready ? mixer.display(d) : { ...d, online: false, playing: false, onAir: null, fader: null }),
+      timing,
+    })),
     palette,
     source:
       state.mixer?.model ??
@@ -310,7 +310,7 @@ function App() {
   const decks = layout.order
     .filter((id) => !layout.hidden.includes(id))
     .map((id) => feed.decks.find((d) => d.id === id)!);
-  const master = state.decks.find((d) => d.master);
+  const master = feed.decks.find((d) => d.master && d.online);
   return (
     <>
       <header hidden={stage}>
@@ -349,7 +349,7 @@ function App() {
             {decks.map((deck) => (
               <Strip
                 key={deck.id + '-' + state.session + '-' + layout.revision}
-                {...{ deck, received, zoom, palette, send, operator: operator && !stage }}
+                {...{ deck, zoom, palette, send, operator: operator && !stage }}
               />
             ))}
           </div>
@@ -357,7 +357,7 @@ function App() {
       )}
       {page === 'cabine' && (
         <Cabin
-          {...{ feed, received, zoom, change }}
+          {...{ feed, zoom, change }}
           toggle={
             simulated && (!state.operator || operator)
               ? () => send({ type: operator ? 'release' : 'claim' })
@@ -367,7 +367,7 @@ function App() {
       )}
       <Personal
         active={page === 'ecran'}
-        {...{ feed, received, zoom, operator, change }}
+        {...{ feed, zoom, operator, change }}
         board={state.board}
         save={(board) => send({ type: 'board', board })}
       />
@@ -482,16 +482,7 @@ function App() {
               <>
                 Master {pad(master.id)}
                 <span className="beatmeter" aria-hidden="true">
-                  {[0, 1, 2, 3].map((beat) => (
-                    <b
-                      key={beat}
-                      className={
-                        master.playing && Math.floor((master.position * master.bpm) / 60000) % 4 === beat
-                          ? 'lit'
-                          : ''
-                      }
-                    />
-                  ))}
+                  <BeatLights deck={master} active="lit" />
                 </span>
                 {master.bpm.toFixed(1)} BPM
               </>

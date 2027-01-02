@@ -297,6 +297,7 @@ h2 {
   font-weight: 600;
 }
 .overview {
+  overflow: hidden;
   position: relative;
   height: clamp(27px, 4vh, 40px);
 }
@@ -318,6 +319,7 @@ h2 {
   border-block: 2px solid var(--accent);
 }
 .played {
+  transform: translateX(-100%);
   background: #14171b91;
   border-right: 1px solid white;
 }

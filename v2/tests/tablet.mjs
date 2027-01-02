@@ -47,6 +47,66 @@ async function gestures(page) {
   await scale(8);
 }
 
+// Simulate an ordered Wi-Fi stall without changing the server or using the LAN.
+function delayMessages() {
+  window.held = null;
+  window.WebSocket = class extends WebSocket {
+    set onmessage(handler) {
+      super.onmessage = (event) => {
+        if (window.held) window.held.push(() => handler(event));
+        else handler(event);
+      };
+    }
+  };
+}
+async function jitter(page) {
+  const result = await page.evaluate(async () => {
+    const progress = document.querySelector('.strip .played');
+    const start = performance.now();
+    const until = async (ms) => {
+      while (performance.now() - start < ms) await new Promise((r) => requestAnimationFrame(r));
+    };
+    window.held = [];
+    await until(420);
+    const ctx = document.querySelector('.strip .wave canvas').getContext('2d');
+    const original = ctx.drawImage;
+    let draws = 0;
+    ctx.drawImage = function (...args) {
+      draws++;
+      return original.apply(this, args);
+    };
+    const before = progress.getBoundingClientRect().right;
+    await until(700);
+    ctx.drawImage = original;
+    const after = progress.getBoundingClientRect().right;
+    const queue = window.held;
+    window.held = null;
+    queue.forEach((deliver) => deliver());
+    return {
+      before,
+      after,
+      draws,
+      count: queue.length,
+      online: !!document.querySelector('.strip[data-on-air=true]'),
+    };
+  });
+  assert.ok(
+    result.count > 0 && result.draws > 1 && result.online && result.after > result.before,
+    JSON.stringify(result)
+  );
+  // A prolonged loss must actually be reported. Drop the backlog and allow a fresh connection.
+  await page.evaluate(() => {
+    window.held = [];
+  });
+  await page.locator('.alert').waitFor();
+  assert.equal(await page.locator('.strip[data-on-air=true]').count(), 0);
+  await page.evaluate(() => {
+    window.held = null;
+  });
+  await page.locator('.strip[data-on-air=true] .wave canvas').waitFor();
+  await page.locator('.alert').waitFor({ state: 'detached' });
+}
+
 export async function testTablet(browser) {
   const directory = await mkdtemp(join(tmpdir(), 'djlink-tablet-'));
   const srv = await startServer({
@@ -90,12 +150,14 @@ export async function testTablet(browser) {
     assert.equal(await probe(link.origin), 403);
     assert.equal(await probe(link.origin, protocol, srv.url), 403);
     assert.equal(await probe(link.origin, protocol), 1008);
+    await page.addInitScript(delayMessages);
     await page.goto(link.href);
     await page.locator('.strip .wave canvas').last().waitFor();
     assert.ok(page.url().endsWith('/view#mix'));
     await page.reload();
     await page.locator('.strip .wave canvas').last().waitFor();
     await gestures(page);
+    await jitter(page);
     await nav(pc, 'Cabine');
     await button(pc, 'Activer les faders').click();
     await pc.getByRole('slider', { name: 'Fader de voie 2' }).press('Home');
@@ -184,7 +246,7 @@ export async function testTablet(browser) {
     await button(pc, 'Activer le partage').waitFor();
     assert.deepEqual(errors, []);
     console.log(
-      'OK · Partage isolé, lecture seule, zoom tactile, 5 tailles de tablette dans les deux orientations.'
+      'OK · Partage isolé, lecture seule, zoom tactile, gigue, reconnexion, 5 formats dans les deux orientations.'
     );
   } finally {
     await Promise.all([page.close(), pc.close()]);

@@ -35,12 +35,12 @@ import {
   type Board,
   type Tile,
 } from '../src/board.ts';
-import { Air, hasReturn, Console, Player, pad, remaining, type Feed, type SetFader } from './Cabin.tsx';
+import { Air, hasReturn, Console, Player, pad, Remaining, type Feed, type SetFader } from './Cabin.tsx';
 import { Wave, Overview, type createZoom } from './Wave.tsx';
 import { viewer } from './connection.ts';
 import './personal.css';
 
-type Live = { change?: SetFader; feed: Feed; received: number; zoom: ReturnType<typeof createZoom> };
+type Live = { change?: SetFader; feed: Feed; zoom: ReturnType<typeof createZoom> };
 const icons = {
   wave: AudioLines,
   player: Disc3,
@@ -104,7 +104,7 @@ function SourceSelect({ tile, update, label }: { tile: Tile; update: (tile: Tile
   );
 }
 
-function Content({ tile, feed, received, zoom, change }: Live & { tile: Tile }) {
+function Content({ tile, feed, zoom, change }: Live & { tile: Tile }) {
   const { kind, deck } = tile;
   if (kind === 'mixer') return <Console feed={feed} visible={tile.visible} change={change} />;
   const matches = resolveDecks(tile, feed.decks);
@@ -131,13 +131,19 @@ function Content({ tile, feed, received, zoom, change }: Live & { tile: Tile }) 
         {matches.map((item) => (
           <div key={item.id} className="reading">
             <span>Platine {pad(item.id)}</span>
-            {kind === 'time' ? <b>{remaining(item)}</b> : <Air deck={item} />}
+            {kind === 'time' ? (
+              <b>
+                <Remaining deck={item} />
+              </b>
+            ) : (
+              <Air deck={item} />
+            )}
           </div>
         ))}
       </div>
     );
   }
-  if (kind === 'player') return <Player deck={d} palette={feed.palette} received={received} zoom={zoom} />;
+  if (kind === 'player') return <Player deck={d} palette={feed.palette} zoom={zoom} />;
   if (kind === 'wave')
     return (
       <>
@@ -148,7 +154,7 @@ function Content({ tile, feed, received, zoom, change }: Live & { tile: Tile }) 
           <Air deck={d} />
         </div>
         <div className="wave">
-          <Wave deck={d} palette={feed.palette} received={received} zoom={zoom} />
+          <Wave deck={d} palette={feed.palette} zoom={zoom} />
         </div>
       </>
     );
@@ -174,7 +180,7 @@ function Content({ tile, feed, received, zoom, change }: Live & { tile: Tile }) 
         <Air deck={d} />
       ) : (
         <b>
-          {kind === 'time' ? remaining(d) : d.bpm.toFixed(1)}
+          {kind === 'time' ? <Remaining deck={d} /> : d.bpm.toFixed(1)}
           {kind === 'master' && <small> BPM</small>}
         </b>
       )}

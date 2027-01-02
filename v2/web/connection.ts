@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { observe, signalTimeout, type Timing } from './playback.ts';
 import type { Command, Frame, Snapshot } from '../src/protocol.ts';
 
 export const viewer = location.pathname === '/view';
@@ -19,15 +20,27 @@ const token = viewer ? invitation() : null;
 export function useSession() {
   const socket = useRef<WebSocket | null>(null);
   const [id, identify] = useState('');
-  const [snapshot, update] = useState<{ state: Snapshot; received: number }>();
+  const [snapshot, update] = useState<{ state: Snapshot; timing: Timing }>();
   const [error, warn] = useState('');
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let retry: number,
       stopped = false,
       last = performance.now();
+    function disconnect(ws: WebSocket) {
+      if (stopped || ws !== socket.current) return;
+      socket.current = null;
+      identify('');
+      setReady(false);
+      // A broken Wi-Fi link may never finish the old close handshake.
+      retry = window.setTimeout(connect, 900);
+    }
     function connect() {
       if (viewer && !token) return;
+      let timing: Timing | undefined;
+      let animation = 0,
+        presented = false;
+      let pending: { state: Snapshot; timing: Timing } | undefined;
       const ws = new WebSocket('ws://' + location.host + '/stream', viewer ? ['djlink.' + token] : []);
       socket.current = ws;
       last = performance.now();
@@ -38,22 +51,34 @@ export function useSession() {
         if (frame.type === 'hello') identify(frame.id);
         else if (frame.type === 'error') warn(frame.message);
         else {
-          last = performance.now();
-          update({ state: frame, received: last });
-          setReady(true);
+          const sample = observe(timing, frame, performance.now());
+          if (!sample || ws.readyState !== WebSocket.OPEN) return;
+          // A first burst may contain an entire queue from before the tab was visible.
+          timing = presented ? sample : { ...sample, offset: sample.target };
+          last = timing.at + timing.target;
+          // A burst after a brief outage contains complete snapshots. Present only
+          // the newest one per repaint, without queueing obsolete transport states.
+          pending = { state: frame, timing };
+          if (!animation)
+            animation = requestAnimationFrame(() => {
+              animation = 0;
+              if (stopped || ws !== socket.current || ws.readyState !== WebSocket.OPEN || !pending) return;
+              if (performance.now() - last >= signalTimeout) return;
+              presented = true;
+              update(pending);
+              setReady(true);
+            });
         }
       };
       ws.onclose = () => {
-        if (stopped || ws !== socket.current) return;
-        setReady(false);
-        identify('');
-        retry = window.setTimeout(connect, 900);
+        cancelAnimationFrame(animation);
+        disconnect(ws);
       };
     }
     connect();
     function resume() {
       if (document.hidden || stopped) return;
-      if (socket.current?.readyState === WebSocket.CLOSED) {
+      if (!socket.current || socket.current.readyState === WebSocket.CLOSED) {
         window.clearTimeout(retry);
         connect();
       }
@@ -61,11 +86,12 @@ export function useSession() {
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('online', resume);
     const watchdog = window.setInterval(() => {
-      if (performance.now() - last > 1500) {
-        setReady(false);
-        socket.current?.close();
+      const ws = socket.current;
+      if (ws && performance.now() - last >= signalTimeout) {
+        disconnect(ws);
+        ws.close();
       }
-    }, 400);
+    }, 100);
     return () => {
       stopped = true;
       document.removeEventListener('visibilitychange', resume);

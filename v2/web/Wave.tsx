@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useLayoutEffect } from 'react';
 import { LogOut, Repeat2 } from 'lucide-react';
-import type { Deck } from '../src/protocol.ts';
+import { positionAt, type DisplayDeck } from './playback.ts';
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const noise = (n: number, seed: number) => {
@@ -160,6 +160,25 @@ function spectrum(
   bar(Math.min(height * 0.7, Math.max(mid * 0.7, high * 0.95)), core);
 }
 
+// Only the moving detail updates each frame. The rest of the UI renders on snapshots.
+export function usePlayhead(deck: DisplayDeck | undefined, render: (ms: number) => void) {
+  const tick = useRef<(now: number) => void>(() => {});
+  useLayoutEffect(() => {
+    tick.current = (now) => render(deck ? positionAt(deck, now) : 0);
+    if (!deck?.playing) tick.current(performance.now());
+  });
+  const running = !!deck?.playing;
+  useEffect(() => {
+    if (!running) return;
+    let frame = requestAnimationFrame(draw);
+    function draw(now: number) {
+      tick.current(now);
+      frame = requestAnimationFrame(draw);
+    }
+    return () => cancelAnimationFrame(frame);
+  }, [running]);
+}
+
 type Seek = (position: number) => void;
 
 export function Overview({
@@ -167,12 +186,17 @@ export function Overview({
   onSeek,
   palette = '3band',
 }: {
-  deck: Deck;
+  deck: DisplayDeck;
   onSeek?: Seek;
   palette?: Palette;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const played = useRef<HTMLDivElement>(null);
   const { title, duration, bpm, position, cues, loop } = deck;
+  usePlayhead(deck, (ms) => {
+    if (played.current)
+      played.current.style.transform = 'translateX(' + ((100 * ms) / Math.max(1, duration) - 100) + '%)';
+  });
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
@@ -205,7 +229,7 @@ export function Overview({
       {loop?.start != null && loop.end != null && (
         <b style={{ left: percent(loop.start), width: percent(loop.end - loop.start) }} />
       )}
-      <div className="played" style={{ width: percent(position) }} />
+      <div className="played" ref={played} />
       <input
         type="range"
         min={0}
@@ -250,8 +274,7 @@ export function createZoom(base: number) {
 }
 
 type Props = {
-  deck: Deck;
-  received: number;
+  deck: DisplayDeck;
   zoom: ReturnType<typeof createZoom>;
   onExit?: () => void;
   palette?: Palette;
@@ -261,7 +284,9 @@ export function Wave(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const current = useRef(props);
-  current.current = props;
+  useLayoutEffect(() => {
+    current.current = props;
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -344,7 +369,7 @@ export function Wave(props: Props) {
     function paint(now: number) {
       frame = requestAnimationFrame(paint);
       if (!ctx || !rowWidth || !width || !height) return;
-      const { deck: d, received, palette = '3band' } = current.current;
+      const { deck: d, palette = '3band' } = current.current;
       const zoom = current.current.zoom.seconds(now);
       const { loop, title, duration } = d;
       const bpm = d.bpm > 0 ? d.bpm : 120;
@@ -353,11 +378,7 @@ export function Wave(props: Props) {
         loop?.start != null && loop.end != null && loop.end > loop.start
           ? { start: loop.start, length: loop.end - loop.start }
           : null;
-      let position = d.position + (d.playing ? clamp(now - received, 0, 300) : 0);
-      if (bounds && position >= bounds.start + bounds.length) {
-        position = bounds.start + ((position - bounds.start) % bounds.length);
-      }
-      position = Math.min(position, duration);
+      const position = positionAt(d, now);
       // A fader crops the right edge, never the number of pixels per second.
       const span = zoom * 1000;
       const scale = rowWidth / span;
@@ -398,13 +419,24 @@ export function Wave(props: Props) {
       const amplitude = Math.max(1, Math.floor(height / 2) - 1);
       const firstPixel = Math.round(start * scale * ratio);
       if (cache !== key || firstPixel < origin || firstPixel + canvasWidth() > origin + texture.width) {
+        // Shift the existing waveform and only synthesise the incoming strip. Redrawing
+        // four full Retina textures together caused periodic stalls even on loopback.
+        const shift = firstPixel - origin;
+        let retained = 0;
+        if (cache === key && shift > 0 && shift < texture.width) {
+          retained = texture.width - shift;
+          ink.globalCompositeOperation = 'copy';
+          ink.drawImage(texture, -shift, 0);
+          ink.globalCompositeOperation = 'source-over';
+        } else {
+          texture.width = Math.ceil(canvasWidth() * 1.25);
+          texture.height = Math.ceil(height * ratio);
+        }
         cache = key;
         origin = firstPixel;
-        texture.width = Math.ceil(canvasWidth() * 1.4);
-        texture.height = Math.ceil(height * ratio);
         const voice = voiceOf(title);
         const slice = 1 / (scale * ratio * beat);
-        for (let x = 0; x < texture.width; x++) {
+        for (let x = retained; x < texture.width; x++) {
           const time = (origin + x) / (scale * ratio);
           if (time >= 0 && time <= duration) {
             spectrum(

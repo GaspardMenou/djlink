@@ -42,7 +42,7 @@ export const initialBoard: Board = {
 
 // Deterministic across browsers, even if a tablet joins in the middle of a fade.
 // The fader level is never evidence that a player is on air.
-export function resolveDecks(tile: Tile, decks: Deck[]): Deck[] {
+export function resolveDecks<T extends Deck>(tile: Tile, decks: T[]): T[] {
   const source = tile.kind === 'master' ? 'master' : tile.source;
   if (!source) return decks.filter((d) => d.id === tile.deck);
   const online = decks.filter((d) => d.online);

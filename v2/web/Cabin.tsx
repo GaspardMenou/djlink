@@ -1,19 +1,39 @@
 import { useEffect, useState } from 'react';
 import { Pause, Play, Unplug, SlidersVertical, ArrowDownToLine } from 'lucide-react';
 import type { Deck } from '../src/protocol.ts';
-import { Wave, Overview, type Palette, type createZoom } from './Wave.tsx';
+import type { DisplayDeck } from './playback.ts';
+import { Wave, Overview, usePlayhead, type Palette, type createZoom } from './Wave.tsx';
 import './cabin.css';
 
 export type Feed = {
-  decks: Deck[];
+  decks: DisplayDeck[];
   palette: Palette;
   channels: (number | undefined)[];
   source: string;
 };
 export const pad = (n: number) => String(Math.floor(n)).padStart(2, '0');
-export function remaining(d: Deck) {
-  const seconds = Math.ceil(Math.max(0, d.duration - d.position) / 1000);
-  return pad(seconds / 60) + ':' + pad(seconds % 60);
+export function Remaining({ deck }: { deck: DisplayDeck }) {
+  const [seconds, setSeconds] = useState(() => Math.ceil((deck.duration - deck.position) / 1000));
+  usePlayhead(deck, (position) => setSeconds(Math.ceil(Math.max(0, deck.duration - position) / 1000)));
+  return (
+    <>
+      {pad(seconds / 60)}:{pad(seconds % 60)}
+    </>
+  );
+}
+
+export function BeatLights({ deck, active }: { deck?: DisplayDeck; active: string }) {
+  const [beat, setBeat] = useState(-1);
+  usePlayhead(deck, (position) =>
+    setBeat(deck?.playing && position < deck.duration ? Math.floor((position * deck.bpm) / 60000) % 4 : -1)
+  );
+  return (
+    <>
+      {[0, 1, 2, 3].map((i) => (
+        <b className={beat === i ? active : ''} key={i} />
+      ))}
+    </>
+  );
 }
 
 export function Air({ deck }: { deck: Deck }) {
@@ -25,10 +45,10 @@ export function Air({ deck }: { deck: Deck }) {
   );
 }
 
-type Timing = { received: number; zoom: ReturnType<typeof createZoom> };
+type ZoomProps = { zoom: ReturnType<typeof createZoom> };
 export type SetFader = (deck: number, value: number) => void;
 
-export function Player({ deck: d, palette, received, zoom }: Timing & { deck: Deck; palette: Palette }) {
+export function Player({ deck: d, palette, zoom }: ZoomProps & { deck: DisplayDeck; palette: Palette }) {
   return (
     <article className="player" aria-label={'Lecteur ' + d.id}>
       <div className="playerTop">
@@ -48,7 +68,9 @@ export function Player({ deck: d, palette, received, zoom }: Timing & { deck: De
           <div className="playerReadout">
             <div>
               <small>Restant</small>
-              <b>{remaining(d)}</b>
+              <b>
+                <Remaining deck={d} />
+              </b>
             </div>
             <div>
               <small>BPM</small>
@@ -56,7 +78,7 @@ export function Player({ deck: d, palette, received, zoom }: Timing & { deck: De
             </div>
           </div>
           <div className="wave">
-            <Wave deck={d} palette={palette} received={received} zoom={zoom} />
+            <Wave deck={d} palette={palette} zoom={zoom} />
           </div>
           <div className="overview">
             <Overview deck={d} palette={palette} />
@@ -200,11 +222,10 @@ export function Console({
 
 export function Cabin({
   feed,
-  received,
   zoom,
   change,
   toggle,
-}: Timing & { feed: Feed; change?: SetFader; toggle?: () => void }) {
+}: ZoomProps & { feed: Feed; change?: SetFader; toggle?: () => void }) {
   const master = feed.decks.find((d) => d.master && d.online);
   const az = feed.source === 'XDJ-AZ';
   return (
@@ -214,7 +235,7 @@ export function Cabin({
           const ch = feed.channels[d.id - 1];
           return (
             <div key={d.id} className="channel" aria-label={'Voie de la platine ' + d.id}>
-              <Player deck={d} palette={feed.palette} received={received} zoom={zoom} />
+              <Player deck={d} palette={feed.palette} zoom={zoom} />
               {!az && (
                 <div className="stripFader">
                   <span>{ch ? 'CH ' + ch : 'Non liée'}</span>
@@ -228,14 +249,7 @@ export function Cabin({
       <div className="deskClock">
         <span>{master ? 'Master ' + pad(master.id) : 'Sans master'}</span>
         <div aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
-            <b
-              className={
-                master?.playing && Math.floor((master.position * master.bpm) / 60000) % 4 === i ? 'now' : ''
-              }
-              key={i}
-            />
-          ))}
+          <BeatLights deck={master} active="now" />
         </div>
         {master && <strong>{master.bpm.toFixed(1)} BPM</strong>}
         {toggle ? (
