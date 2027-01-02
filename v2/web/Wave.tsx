@@ -329,11 +329,11 @@ export function Wave(props: Props) {
       const loopWidth = bounds ? Math.round(bounds.length * scale) : 0;
       // Keep short loops stationary. When a loop exceeds the viewport, follow
       // playback through its interior and keep the real edges at their true scale.
-      const margin = 46;
+      const margin = 54; // Room for the OUT label and its gap in stage view.
       let head = anchor;
       if (bounds && head + loopWidth > width - margin) {
         const follow = anchor - Math.round((position - bounds.start) * scale);
-        head = Math.max(width - loopWidth - margin, Math.min(margin, follow));
+        head = Math.max(Math.floor(width) - loopWidth - margin, Math.min(margin, follow));
       }
       const start = (bounds?.start ?? position) - head / scale;
       const right = head + loopWidth;

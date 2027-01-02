@@ -239,9 +239,25 @@ try {
   await a.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   assert.ok(await button(deck(a), 'Sortir').evaluate((el) => el.getBoundingClientRect().right <= innerWidth));
   await expectZoom(a, 0.1);
+  // At this zoom a quarter beat fills 75% of the row. OUT must clear the fader.
+  await a.setViewportSize({ width: 1366, height: 768 });
+  await button(deck(a), '¼').click();
+  await deck(a).getByText('¼ temps').waitFor();
+  await a.waitForFunction(
+    (width) => document.querySelector('.loopRail')?.getBoundingClientRect().width === width,
+    Math.round(rowWidth * 0.75)
+  );
+  assert.ok(
+    await rail.locator('.out').evaluate((out) => {
+      const fader = out.closest('.wave').querySelector('.fader');
+      return out.getBoundingClientRect().right <= fader.getBoundingClientRect().left;
+    })
+  );
+  checkScale(await markers(), 0.25, 0.1);
   await looping.press('0');
   await expectZoom(a, 8);
-  await a.setViewportSize({ width: 1366, height: 768 });
+  await button(deck(a), '4').click();
+  await deck(b).getByText('4 temps').waitFor();
   await a.getByText('Disposition', { exact: true }).click();
   await button(a, 'Monter 2').click();
   await button(a, 'Masquer 3').click();
