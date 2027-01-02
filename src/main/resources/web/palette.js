@@ -1,6 +1,7 @@
 // Display remapping only. The original waveform samples stay intact.
 class WavePalette {
   static presets = {
+    bands: ['3 bandes', ['#3579ff','#ff993f','#eafaff']],
     original: ['Original', null],
     deck: ['Par deck', null],
     ice: ['Glacier', ['#3256ed','#15bfff','#c8ffff']],
@@ -9,7 +10,7 @@ class WavePalette {
     mono: ['Blanc', ['#8d9eae','#c6d6e5','#ffffff']],
     custom: ['Personnalisé', null]
   };
-  mode = 'original';
+  mode = 'bands';
   custom = ['#305cee','#1aeaca','#fff292'];
   revision = 0;
   constructor() {
@@ -21,7 +22,7 @@ class WavePalette {
     } catch { /* Defaults also work when storage is disabled. */ }
   }
   colors(wave, deck) {
-    if (this.mode === 'original') return wave.samples.map(s => 'rgb(' + s[1] + ',' + s[2] + ',' + s[3] + ')');
+    if (this.mode === 'original' || this.mode === 'bands') return wave.samples.map(s => 'rgb(' + s[1] + ',' + s[2] + ',' + s[3] + ')');
     const stops = this.mode === 'custom' ? this.custom : this.mode === 'deck'
       ? ['#28364e',colors[deck-1],'#ffffff'] : WavePalette.presets[this.mode][1];
     const rgb = stops.map(hex => [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)));
@@ -35,6 +36,7 @@ class WavePalette {
     const choices = $('palette-choices');
     const pickers = [...document.querySelectorAll('#custom-colors input')];
     const refresh = () => {
+      $('band-legend').hidden = this.mode !== 'bands';
       for (const button of choices.children)
         button.setAttribute('aria-pressed',String(button.value === this.mode));
       pickers.forEach((input,i) => { input.value = this.custom[i]; });

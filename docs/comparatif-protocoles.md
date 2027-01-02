@@ -1,0 +1,74 @@
+# DJ Link autonome · Protocoles et boucles
+
+Étude du 2 janvier 2027, complément à la [veille Java et Rust](veille-pro-dj-link.md) et au [plan serveur](plan-serveur-regie.md). Les essais sont logiciels, hors spectacle. Aucune commande envoyée à une platine.
+
+## Le point de sortie de boucle
+
+**Oui, plusieurs bibliothèques lisent la fin de boucle.** OUT désigne le point du morceau où la lecture revient à IN. L'instant auquel le DJ désactivera la boucle reste inconnu.
+
+| Source analysée | Début et fin de boucle active | Ce que cela permet de vérifier |
+| --- | --- | --- |
+| [Beat Link, CdjStatus](https://github.com/Deep-Symmetry/beat-link/blob/91667dcc7f7ff32561ecfc70d77ab9b92ab4558f/src/main/java/org/deepsymmetry/beatlink/CdjStatus.java#L1250-L1302) | `canReportLooping()` à partir de 458 octets. `getLoopStart()` à `0x1b6`, `getLoopEnd()` à `0x1be`, 4 octets chacun, valeur × 65 536 / 1 000 en ms. Nombre de beats à `0x1c8`. | Les bornes sont utilisables dès le premier statut actif si OUT > IN, même si IN = 0 ou si le nombre de beats manque. La résolution du champ et sa conversion limitent la précision. |
+| [anweiss/prodjlink-rs](https://github.com/anweiss/prodjlink-rs/blob/4fc2bb302b0c3f8a07bb27598f64bd38aa1ce4ea/src/protocol/status.rs#L451-L458) | Même seuil, mêmes offsets et conversion. Options `loop_start`, `loop_end`, `loop_beats`. | Bon candidat pour un second décodeur en lecture seule. Des valeurs présentes peuvent être nulles au sens numérique. Filtrer avec l’état actif. |
+| [Dissecteur Lua](https://github.com/b5i/pioneer-link-wireshark/blob/dfcde1238c5357526912662c05d689d7b990769d/dissectors/prodjlink.lua#L716-L726) | Même emplacement et facteur 65,536. Chaque champ a son propre contrôle de longueur. | Permet une vérification manuelle sur une future capture autorisée. Un accord entre décodeurs peut venir d’une documentation commune. |
+| [Autoblink](https://github.com/strikeout/autoblink/blob/b84c0d59d67bed863c5d172a62321ab7b8a1ef6a/crates/autoblink-core-prolink/src/parse.rs#L150-L161) | Même paire, disponible à partir de 450 octets. Écarte IN = 0. | Le [projet](https://github.com/strikeout/autoblink/tree/b84c0d59d67bed863c5d172a62321ab7b8a1ef6a) réserve ses droits et indique que la position de boucle AZ reste à confirmer. Comparaison seulement. |
+| [takeoff-pdm/prolink-rs](https://github.com/takeoff-pdm/prolink-rs/blob/2099ee4b49e58518c4b9fd4faa435cf680e0f3bb/src/packet/status.rs#L653-L660) | `loop_start_ms` et `loop_end_ms` aux offsets `0x1bc` et `0x1c4`. Le [test](https://github.com/takeoff-pdm/prolink-rs/blob/2099ee4b49e58518c4b9fd4faa435cf680e0f3bb/src/packet/status.rs#L944-L957) injecte directement des millisecondes. | Hypothèse incompatible avec la précédente pour une même trame. Ne pas choisir automatiquement la première valeur plausible. Il faut une capture synchronisée à une observation de la platine. |
+| [python-prodj-link](https://github.com/flesniak/python-prodj-link/blob/b08921e91a72f0f170916f425ad79e8ed4bd153b/prodj/network/packets.py#L390-L402) | Champs `loopStart`, `loopEnd`, `wholeLoopLength`. Le commentaire d’unité diverge. | Une déclaration de structure seule ne valide ni unité ni modèle. |
+| [prolink-go](https://github.com/evanpurkhiser/prolink-go/blob/c3d04cc96760205e8c54f2b0c30bfeaee89d755f/status.go#L184-L213) et [PROcrush](https://github.com/PROcrush/pro-dj-link-monitor/blob/82c38df72309ecfae2b213c16c9c3a83097e77d5/src/prolink/parser.cjs#L141-L176) | Le statut lu indique l’état de lecture. Les deux fonctions comparées n’exposent aucune paire IN/OUT. | Suffisant pour le voyant. Les boucles en mémoire dans la bibliothèque d’un titre sont une autre information. |
+
+### Affichage pendant un set
+
+1. Sur le premier état de boucle (`0x7b = 0x04`), la piste et son voyant s’allument en orange, même sans forme d’onde. En urgence, un message distinct apparaît. La page interroge le serveur 60 ms après la fin de chaque réponse. Le délai de bout en bout dépend aussi du lecteur, du réseau et de l’affichage. Une boucle entièrement comprise entre deux observations peut échapper à la page.
+2. Si le lecteur fournit des bornes valides, la zone hachurée est affichée immédiatement. En mode Mix, les deux temps apparaissent sur grand écran et au survol du voyant. La durée est en beats si disponible, sinon en secondes.
+3. En l’absence de bornes, le [détecteur de positions](../src/main/java/local/djlink/PositionLoop.java) cherche trois retours compatibles, avec au plus 12 ms d’écart entre les longueurs et 50 ms entre les relevés. Une boucle d’un temps à 200 BPM dure 300 ms. Trois retours prennent environ 0,9 s depuis son début. Cette attente concerne uniquement l’estimation des bornes. Le signal de boucle est déjà visible. Les positions brutes restent disponibles.
+4. Si les positions précises ne suffisent pas, deux retours cohérents sur la grille du bon morceau permettent une estimation en beats entiers. Un statut seul garde « Boucle active ». Un saut vers un Hot Cue sans statut de boucle ne suffit jamais. Les estimations restent marquées ≈ et peuvent être masquées. Elles ne déclenchent aucune action. Une séquence de timecode s’interrompt en boucle.
+5. Les tests couvrent notamment IN = 0, une boucle de 75 ms, les pertes, la pause, le Slip, le changement de piste, le changement de taille et les sauts. [Détecteur](../src/test/java/local/djlink/PositionLoopCheck.java) · [Intégration](../src/test/java/local/djlink/DeckTransportCheck.java) · [Statuts de 292 et 512 octets](../src/test/java/local/djlink/RegressionCheck.java). La prise en charge physique reste à qualifier pour chaque modèle et firmware, notamment le XDJ-AZ.
+
+## Ce que les autres projets apportent
+
+[Inventaire de 106 arborescences GitHub versionnées](inventaire-pro-dj-link.csv). Les 15 recherches publiques ont remonté 493 dépôts distincts dont 313 identifiés comme forks. Le corpus brut inclut des applications, des travaux hors sujet et des doublons de code. Le CSV porte sur une sélection de 102 résultats et 4 compléments. Les colonnes de mots clés proviennent d’un repérage automatique dans 103 README. « oui » signifie une mention, une case vide signifie qu’aucun motif ne correspond et « ? » indique une donnée manquante. Les licences détectées par GitHub sont indicatives. La colonne des fichiers ciblés recense le complément de lecture par API, en plus de l’étude par clones. Cette recherche n’est pas exhaustive. Les recherches par code ont aussi rencontré une limite de quota.
+
+Les termes utilisés dans les noms, descriptions et sujets de dépôts publics étaient `"pro dj link"`, `"prodjlink"`, `"pro-dj-link"`, `"pioneer" prolink`, `"pioneer" "dj link"`, `"alphatheta" cdj`, `"beat-link" cdj`, `"cdj" "rekordbox" language:Rust`, `"pioneer" "cdj" protocol`, `"xdj-az"`, `"cdj-3000x"`, `"djlink" pioneer`, `"pro dj link" fork:only`, `topic:pro-dj-link` et `"pro dj link" archived:true`.
+
+| Famille | Comparaison et décision proposée |
+| --- | --- |
+| Découverte et statut | [Beat Link](https://github.com/Deep-Symmetry/beat-link) reste la référence. [Compellerai](https://github.com/Compellerai/prodjlink-rs) est compact. [anweiss](https://github.com/anweiss/prodjlink-rs) couvre davantage de champs. [usr-ein](https://github.com/usr-ein/prolink) et sa variante [k3lb-808](https://github.com/k3lb-808/prolink) partagent du code. Garder les particularités AZ de notre moteur, notamment le statut Lighting et le slot USB 2. |
+| Temps et disponibilité | [takeoff-pdm](https://github.com/takeoff-pdm/prolink-rs/blob/2099ee4b49e58518c4b9fd4faa435cf680e0f3bb/src/packet/beat.rs#L118-L130) propose un type dédié à la position absolue. Distinguer une position précise, une interpolation et une perte. [OpenKontrol](https://github.com/IonlyDJonVinyl/openkontrol/blob/d54f18d902cf8ad0ad21e767be10841c12af481c/crates/services/discovery/src/position_ext.rs#L1-L12) utilise aussi une extension de simulation sur 50005, hors du protocole réel. |
+| Bibliothèque et fréquences | [Rekordcrate](https://github.com/Holzhaus/rekordcrate/blob/681b80d5d55569fdeec39e93bb03d8dcef25db3b/src/anlz.rs#L676-L694) et [anweiss](https://github.com/anweiss/prodjlink-rs/blob/4fc2bb302b0c3f8a07bb27598f64bd38aa1ce4ea/src/data/waveform.rs#L168-L183) décrivent PWV7 dans l’ordre grave, médium, aigu. [Beat Link](https://github.com/Deep-Symmetry/beat-link/blob/91667dcc7f7ff32561ecfc70d77ab9b92ab4558f/src/main/java/org/deepsymmetry/beatlink/data/WaveformDetail.java#L377-L403) utilise médium, aigu, grave avec pondération. [Signalement 106](https://github.com/Deep-Symmetry/beat-link/issues/106). Nous conservons provisoirement le décodage de la lib, avec échelle commune et mention expérimentale. Qualifier avec un export de signaux connus avant d’affirmer la justesse des couleurs sur CDJ. |
+| Serveur et banc | [Open Beat Control](https://github.com/Deep-Symmetry/open-beat-control) illustre un serveur OSC sans écran. [Deckbench](https://github.com/commit-collective/deckbench/blob/c805c3d233472b1aed0b164d7e759349169e85e1/deckbench/protocols/prolink.py#L244-L293) simule notamment le statut de boucle. [OpenProLink](https://github.com/Cd1s/OpenProLink/tree/e3db9cb3e7) fournit des scénarios de platines virtuelles. Utiliser leurs cas comme références hors spectacle. |
+| Contrôle et régie | [prolink-connect](https://github.com/evanpurkhiser/prolink-connect), [alphatheta-connect](https://github.com/chrisle/alphatheta-connect) et [sa variante Rust](https://github.com/chrisle/alphatheta-connect-rs) distinguent plusieurs chemins de contrôle. [Boothmate](https://github.com/yastefan/boothmate) et [ce projet Lua](https://github.com/Anon772000/grandma3-PRO-DJ-LINK) donnent des exemples de liaisons MA3. Laisser les sorties lumière indépendantes de la surveillance des platines. |
+
+Les [Hot Cues](https://github.com/Deep-Symmetry/beat-link/blob/91667dcc7f7ff32561ecfc70d77ab9b92ab4558f/src/main/java/org/deepsymmetry/beatlink/data/CueList.java) reçus sont des repères. Ni le chargement de piste ni le Fader Start de [VirtualCdj](https://github.com/Deep-Symmetry/beat-link/blob/91667dcc7f7ff32561ecfc70d77ab9b92ab4558f/src/main/java/org/deepsymmetry/beatlink/VirtualCdj.java#L1844-L2020) ne sélectionnent A à H. [ShowKontrol R27](https://manual.showkontrol.com/quickref) documente cette fonction. Aucune implémentation ouverte examinée n’a permis de la confirmer sur une platine autonome avec notre pile. DJ Link fonctionne indépendamment de ce logiciel et limite ces touches à la simulation.
+
+## Notre format de données · Essai hors ligne v0
+
+Le [comparateur](../scripts/protocol/compare.py) traduit les mêmes statuts en événements JSONL locaux. Cette v0 sert à tester plusieurs décodeurs. Elle n’ouvre aucun port et ne remplace ni PRO DJ LINK sur le câble ni l’API de la bêta 7.
+
+| Destination UDP dans la capture AZ | Type | Taille utile | Nombre | Lecture |
+| --- | --- | --- | --- | --- |
+| 50000 | 0x06 | 54 | 13 | Annonces |
+| 50001 | 0x28 | 96 | 10 | Beats |
+| 50002 | 0x0a | 292 | 105 | Statuts du test commun |
+| 50004 | 0x20 | 44 | 672 | [Synchronisation Touch Audio selon le dissecteur](https://github.com/b5i/pioneer-link-wireshark/blob/dfcde1238c5357526912662c05d689d7b990769d/dissectors/prodjlink.lua#L805). Fonction précise non vérifiée. Aucune position de morceau déduite. |
+
+Le 2 janvier, les trois décodeurs **Java, Go et JavaScript** ont donné les mêmes 13 champs sur les 105 statuts après normalisation. Sur 46 statuts, Java donne 65535 pour le BPM et −1 pour le beat, Go 0 et 4294967295, JavaScript deux valeurs nulles. La v0 les convertit en `null`. Les 59 statuts qui mentionnent le slot 7 conservent sa valeur numérique. Aucun statut de boucle active dans cet extrait. Aucun décodeur Rust n’a été exécuté. Les tests sur ce corpus ne qualifient ni les statuts étendus, ni les prestations sur le réseau, ni les modèles non présents.
+
+Après `python3 build.py`, lancer depuis la racine avec un PCAP Ethernet IPv4 classique little-endian en microsecondes. Le seul adaptateur requis est Java. Les deux comparateurs facultatifs utilisent [status.go](https://github.com/evanpurkhiser/prolink-go/blob/c3d04cc96760205e8c54f2b0c30bfeaee89d755f/status.go) et [parser.cjs](https://github.com/PROcrush/pro-dj-link-monitor/blob/82c38df72309ecfae2b213c16c9c3a83097e77d5/src/prolink/parser.cjs) enregistrés localement en version brute. Le script contrôle leurs empreintes avant compilation Go ou exécution Node. Sans `--export`, seuls les résultats agrégés s’affichent. Les exports contiennent des identifiants de piste et restent privés.
+
+```sh
+python3 scripts/protocol/compare.py capture.pcap
+python3 scripts/protocol/compare.py capture.pcap --go status.go --js parser.cjs --export target/essai.jsonl
+```
+
+Exemple synthétique de statut sans IN/OUT. Le temps `atUs` est relatif au premier statut, `seq` est l’ordre de lecture, `packet` le compteur du lecteur et `bpm100` le BPM nominal en centièmes. Le code de lecture 4 signifie « en boucle ».
+
+```json
+{"v":0,"kind":"deck.status","seq":0,"atUs":0,"data":{"deck":1,"trackId":88,"sourcePlayer":1,"slot":7,"trackType":1,"playState":4,"onAir":false,"sync":false,"master":true,"bpm100":20000,"beatInBar":1,"beatNumber":33,"packet":120}}
+```
+
+### Suite proposée
+
+- Garder Beat Link 8.0.0 corrigé derrière l’adaptateur Java. Ajouter un adaptateur Rust en lecture seule sur le même corpus. Comparer les erreurs, les absences, la charge ARM64 et la gigue, puis décider du moteur.
+- Pour la liaison Pi–PC, conserver l’appairage existant. Prévoir un instantané à la reconnexion, une identité de session, une séquence monotone par source, l’âge des données et la provenance des estimations. Transporter les formes d’onde à part. Exposer des capacités distinctes pour le statut, IN/OUT, la position et chaque commande. Garder les commandes désactivées tant que le modèle et le firmware ne sont pas qualifiés.
+- Un dépôt privé autonome pour Beat Link serait possible par [duplication](https://docs.github.com/en/repositories/creating-and-managing-repositories/duplicating-a-repository). Un [fork GitHub d’un dépôt public reste public](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks). La construction actuelle applique 14 remplacements dans 8 fichiers à partir de la version 8.0.0 et embarque les sources. Conserver les notices et informer les destinataires de l’accès aux sources couvertes lors de la distribution, conformément aux [sections 3.1 à 3.3 de l’EPL-2.0](https://spdx.org/licenses/EPL-2.0.html). Aucune création de dépôt dans ce lot.
+- Au banc, enregistrer par modèle le premier statut après IN, le premier OUT valide, le redimensionnement, l’arrêt, le Slip et un saut hors boucle. Comparer l’écran du lecteur et la réception sur une même horloge. Inclure un départ à zéro, une boucle manuelle, 4 temps, 1 temps et ¼ à 200 BPM, puis comparer les deux hypothèses d’offset sur des trames de longueur suffisante.

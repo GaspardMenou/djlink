@@ -6,7 +6,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.deepsymmetry.beatlink.*;
 import org.deepsymmetry.beatlink.data.*;
-import org.deepsymmetry.beatlink.dbserver.ConnectionManager;
+import org.deepsymmetry.beatlink.dbserver.*;
 
 import javax.sound.midi.*;
 import java.io.*;
@@ -38,12 +38,17 @@ public final class DjLink {
     final ConcurrentMap<Integer, CdjStatus> statuses = new ConcurrentHashMap<>();
     final DeckStatusSelection statusSelection = new DeckStatusSelection(statuses);
     final ConcurrentMap<Integer, TrackMetadata> knownMetadata = new ConcurrentHashMap<>();
-    record CachedWave(String generation, DataReference reference, Map<String, Object> payload) { }
+    record CachedWave(String generation, DataReference reference, Map<String, Object> payload, WaveformDetail pending) {
+        CachedWave(String generation, DataReference reference, Map<String, Object> payload) {
+            this(generation, reference, payload, null);
+        }
+    }
     record WaveRetry(String generation, DataReference reference, long after) { }
     final Map<Integer, CachedWave> requestedWaves = new HashMap<>();
     final Map<Integer, WaveRetry> waveRetries = new HashMap<>();
     final Object waveformLock = new Object();
     final Function<DataReference, WaveformDetail> waveformFetch;
+    final Function<DataReference, WaveformDetail> bandFetch;
     final LongSupplier nanoTime;
     final List<SourceState.Input> monitorInputs;
     static final long BEAT_DEDUP_WINDOW_NS = 50_000_000L;
@@ -106,10 +111,10 @@ public final class DjLink {
     }
 
     DjLink() throws SocketException {
-        this(Path.of(System.getProperty("djlink.dataDir", "data")), reference -> {
+        this(new MidiInputs(), Path.of(System.getProperty("djlink.dataDir", "data")), reference -> {
             WaveformFinder finder = WaveformFinder.getInstance();
             return finder.isRunning() ? finder.requestWaveformDetailFrom(reference) : null;
-        }, System::nanoTime);
+        }, DjLink::requestBands, System::nanoTime);
     }
 
     DjLink(Path logs, Function<DataReference, WaveformDetail> fetch, LongSupplier time,
@@ -119,9 +124,15 @@ public final class DjLink {
 
     DjLink(MidiInputs midiInputs, Path logs, Function<DataReference, WaveformDetail> fetch, LongSupplier time,
            SourceState.Input... inputs) throws SocketException {
+        this(midiInputs, logs, fetch, reference -> null, time, inputs);
+    }
+
+    DjLink(MidiInputs midiInputs, Path logs, Function<DataReference, WaveformDetail> fetch,
+           Function<DataReference, WaveformDetail> bands, LongSupplier time,
+           SourceState.Input... inputs) throws SocketException {
         this.midiInputs = midiInputs;
         monitorInputs = List.of(inputs);
-        logDirectory = logs; waveformFetch = fetch; nanoTime = time;
+        logDirectory = logs; waveformFetch = fetch; bandFetch = bands; nanoTime = time;
         oscSocket = new DatagramSocket();
     }
 
@@ -318,14 +329,25 @@ public final class DjLink {
         }
     }
 
-    // ponytail: whole-beat bounds inferred from two matching wraps; sub-beat/manual loops need exact hardware bounds.
+    // A loop status is required for either estimate. A backward seek alone never enables a loop.
+    private static boolean canEstimate(CdjStatus s) {
+        return s != null && s.isLooping() && s.isPlaying() && trackReference(s) != null
+            && (s.getPlayState3() == CdjStatus.PlayState3.FORWARD_VINYL
+                || s.getPlayState3() == CdjStatus.PlayState3.FORWARD_CDJ)
+            && !(s.canReportLooping() && s.getLoopEnd() > s.getLoopStart());
+    }
+
     static final class LoopWindow {
+        final PositionLoop precise = new PositionLoop();
         String track = "";
         int previous, maximum, candidateStart, candidateEnd, startBeat, endBeat;
         synchronized void observe(String key, boolean active, boolean reverse, int beat) {
             if (!key.equals(track) || !active || reverse || beat <= 0 || beat == 0xffff) {
                 track = key; previous = maximum = candidateStart = candidateEnd = startBeat = endBeat = 0;
                 return;
+            }
+            if (endBeat > 0 && beat >= endBeat) {
+                candidateStart = candidateEnd = startBeat = endBeat = 0;
             }
             if (previous > 0 && beat > previous + 4) {
                 candidateStart = candidateEnd = startBeat = endBeat = 0; maximum = beat;
@@ -357,7 +379,14 @@ public final class DjLink {
         synchronized (inputLock) {
             if (!network.accepts(sample) || sample.getTimestamp() > nanoTime.getAsLong()) return;
             int n = sample.getDeviceNumber();
-            transport(n).accept(sample, statuses.get(n));
+            CdjStatus status = statuses.get(n);
+            transport(n).accept(sample, status);
+            LoopWindow window = loops.get(n);
+            if (window == null) return;
+            if (canEstimate(status) && sample.getTimestamp() >= status.getTimestamp()
+                && sample.getTimestamp() - status.getTimestamp() <= 500_000_000L)
+                window.precise.observe(sample.getTimestamp(), sample.getPlaybackPosition(), Util.pitchToMultiplier(sample.getPitch()));
+            else window.precise.reset();
         }
     }
 
@@ -418,15 +447,21 @@ public final class DjLink {
         d.put("emergencyLoop", statusFresh && status.getPlayState1() == CdjStatus.PlayState1.EMERGENCY_LOOP);
         d.put("slipping", statusFresh && status.getPlayState3() == CdjStatus.PlayState3.SLIPPING);
         long[] loop = null;
-        boolean inferred = false;
+        boolean inferred = false, byPosition = false;
         if (statusFresh && status.isLooping()) {
             if (status.canReportLooping() && status.getLoopEnd() > status.getLoopStart()) {
                 loop = new long[]{status.getLoopStart(), status.getLoopEnd(), status.getActiveLoopBeats()};
-            } else if (BeatGridFinder.getInstance().isRunning()) {
-                BeatGrid grid = BeatGridFinder.getInstance().getLatestBeatGridFor(status);
+            } else if (canEstimate(status) && now - status.getTimestamp() <= 500_000_000L) {
                 LoopWindow window = loops.get(number);
-                if (window != null) loop = window.bounds(grid);
-                inferred = loop != null;
+                if (window != null) {
+                    loop = window.precise.bounds(now);
+                    byPosition = loop != null;
+                    if (loop == null && BeatGridFinder.getInstance().isRunning()) {
+                        BeatGrid grid = BeatGridFinder.getInstance().getLatestBeatGridFor(status);
+                        if (grid != null && grid.dataReference.equals(trackReference(status))) loop = window.bounds(grid);
+                    }
+                    inferred = loop != null;
+                }
             }
         }
         d.put("loopStart", loop == null ? null : loop[0]);
@@ -434,7 +469,7 @@ public final class DjLink {
         d.put("loopBeats", loop == null || loop[2] <= 0 ? null : loop[2]);
         d.put("loopInferred", inferred);
         d.put("loopSource", !statusFresh || !status.isLooping() ? null :
-            loop == null ? "status" : inferred ? "estimated" : "player");
+            loop == null ? "status" : byPosition ? "position" : inferred ? "estimated" : "player");
         d.put("reverse", statusFresh && status.isPlayingBackwards());
         d.put("beatNumber", statusFresh ? status.getBeatNumber() : null);
         DeckTransport transport = transport(number);
@@ -444,10 +479,14 @@ public final class DjLink {
         d.put("positionPrecise", position != null && position.ageMs() != null);
         if (position != null) {
             if (inferred) d.put("unwrappedPosition", position.value());
-            d.put("position", loop == null ? position.value() : wrapPosition(position.value(), loop[0], loop[1]));
+            d.put("position", loop == null || byPosition ? position.value() : wrapPosition(position.value(), loop[0], loop[1]));
             d.put("reverse", position.reverse());
         }
         if (live) {
+            CachedWave cached = requestedWaves.get(number);
+            if (statusFresh && cached != null && cached.payload().containsKey("bands")
+                && cached.generation().equals(generationFor(number)) && cached.reference().equals(trackReference(status)))
+                d.put("bandsAvailable", true);
             d.put("positionAgeMs", position == null ? null : position.ageMs());
             d.put("positionSampleMs", position == null ? null : position.sampleMs());
             d.put("transportRevision", transport.revision());
@@ -751,8 +790,11 @@ public final class DjLink {
         statusSelection.observeMaster(previous, cdj, now);
         LoopWindow window = loops.computeIfAbsent(n, key -> new LoopWindow());
         String key = Objects.toString(reference, "");
-        if (previous != null && !fresh(previous, now)) window.observe(key, false, false, 0);
-        window.observe(key, cdj.isLooping(), cdj.isPlayingBackwards(), cdj.getBeatNumber());
+        if (!canEstimate(cdj) || previous == null || cdj.getTimestamp() - previous.getTimestamp() > 500_000_000L) {
+            window.precise.reset();
+            window.observe(key, false, false, 0);
+        }
+        if (canEstimate(cdj)) window.observe(key, true, false, cdj.getBeatNumber());
         received.incrementAndGet();
     }
 
@@ -1169,21 +1211,88 @@ public final class DjLink {
                 }
             }
             if (number == 0) return;
-            Map<String, Object> payload = null;
+            CachedWave ready = null;
             try {
                 WaveformDetail wave = waveformFetch.apply(reference);
-                if (wave != null && wave.dataReference.equals(reference)) payload = wavePayload(wave, generation);
+                if (wave != null && wave.dataReference.equals(reference))
+                    ready = new CachedWave(generation, reference, wavePayload(wave, null, generation),
+                        wave.style == WaveformFinder.WaveformStyle.THREE_BAND ? null : wave);
             } catch (RuntimeException e) {
                 networkEvents.offer(Map.of("event", "waveform_retry", "deck", number,
                     "timestamp", System.currentTimeMillis(), "error", e.getClass().getSimpleName()));
             }
             synchronized (inputLock) {
                 if (closed || !generation.equals(generationFor(number)) || !reference.equals(trackReference(statuses.get(number)))) return;
-                if (payload != null) {
-                    requestedWaves.put(number, new CachedWave(generation, reference, payload)); waveRetries.remove(number);
+                if (ready != null) {
+                    requestedWaves.put(number, ready); waveRetries.remove(number);
                 } else waveRetries.put(number, new WaveRetry(generation, reference, nanoTime.getAsLong() + 3_000_000_000L));
             }
         }
+    }
+
+    // A single independent worker enriches the published RGB overview. Never hold a DJ Link lock
+    // during the optional request, or queue old tracks across source changes.
+    void bandTick() {
+        int number = 0;
+        CachedWave base = null;
+        synchronized (inputLock) {
+            if (closed) return;
+            for (int n = 1; n <= MAX_DECK; n++) {
+                CachedWave w = requestedWaves.get(n);
+                if (w == null || w.pending() == null || !fresh(statuses.get(n), nanoTime.getAsLong())
+                    || !w.generation().equals(generationFor(n)) || !w.reference().equals(trackReference(statuses.get(n)))) continue;
+                number = n; base = w; break;
+            }
+        }
+        if (base == null) return;
+        Map<String, Object> payload = base.payload();
+        try {
+            WaveformDetail bands = bandFetch.apply(base.reference());
+            if (bands != null && bands.dataReference.equals(base.reference()))
+                payload = wavePayload(base.pending(), bands, base.generation());
+        } catch (RuntimeException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            networkEvents.offer(Map.of("event", "waveform_bands_failed", "deck", number,
+                "timestamp", System.currentTimeMillis(), "error", cause.getClass().getSimpleName()));
+        }
+        synchronized (inputLock) {
+            if (!closed && requestedWaves.get(number) == base && base.generation().equals(generationFor(number))
+                && base.reference().equals(trackReference(statuses.get(number))))
+                requestedWaves.put(number, new CachedWave(base.generation(), base.reference(), payload));
+        }
+    }
+
+    /** Players known to serve the .2EX analysis. Older ones are never sent this extra request. */
+    static boolean servesBands(String model) {
+        return model != null && Set.of("CDJ-3000", "CDJ-3000X", "XDJ-AZ").contains(model.trim().toUpperCase(Locale.ROOT));
+    }
+
+    /**
+     * Reads the native PWV7 tag alongside the RGB one. Switching WaveformFinder to THREE_BAND instead
+     * would clear its caches and fall back to blue, losing the RGB colors already sent to the browser.
+     */
+    static WaveformDetail requestBands(DataReference reference) {
+        ConnectionManager connections = ConnectionManager.getInstance();
+        DeviceAnnouncement player = connections.isRunning()
+            ? DeviceFinder.getInstance().getLatestAnnouncementFrom(reference.player) : null;
+        if (player == null || !servesBands(player.getDeviceName())) return null;
+        try {
+            // No expected type: a track without .2EX answers UNAVAILABLE, which is not a failure.
+            return connections.invokeWithClientSession(reference.player, client -> bandDetail(reference,
+                client.simpleRequest(Message.KnownType.ANLZ_TAG_REQ, null,
+                    client.buildRMST(Message.MenuIdentifier.MAIN_MENU, reference.slot, reference.trackType),
+                    new NumberField(reference.rekordboxId),
+                    new NumberField(Message.ANLZ_FILE_TAG_3BAND_WAVEFORM_DETAIL),
+                    new NumberField(Message.ALNZ_FILE_TYPE_2EX))), "requesting 3-band waveform detail");
+        } catch (Exception e) {
+            throw new IllegalStateException("3-band waveform request failed", e);
+        }
+    }
+
+    static WaveformDetail bandDetail(DataReference reference, Message response) {
+        if (response.knownType != Message.KnownType.ANLZ_TAG
+            || response.arguments.get(3).getSize() <= WaveformDetail.LEADING_DBSERVER_COLOR_JUNK_BYTES) return null;
+        return new WaveformDetail(reference, response, WaveformFinder.WaveformStyle.THREE_BAND);
     }
 
     Map<String, Object> waveform(int number) {
@@ -1196,22 +1305,59 @@ public final class DjLink {
         }
     }
 
-    static Map<String, Object> wavePayload(WaveformDetail w, String generation) {
+    /** Peak [low, mid, high] over some half-frames, with Beat Link's display weights. */
+    static int[] bandPeaks(WaveformDetail w, int from, int to) {
+        int[] peaks = new int[3];
+        WaveformFinder.ThreeBandLayer[] layers = {WaveformFinder.ThreeBandLayer.LOW,
+            WaveformFinder.ThreeBandLayer.MID, WaveformFinder.ThreeBandLayer.HIGH};
+        for (int i = from; i < Math.min(to, w.getFrameCount()); i++)
+            for (int b = 0; b < 3; b++) peaks[b] = Math.max(peaks[b], w.segmentHeight(i, 1, layers[b]));
+        return peaks;
+    }
+
+    static Map<String, Object> wavePayload(WaveformDetail w, WaveformDetail threeBand, String generation) {
         Map<String, Object> result = new LinkedHashMap<>();
         int frames = w.getFrameCount();
-        List<int[]> samples = new ArrayList<>();
+        boolean nativeStyle = w.style == WaveformFinder.WaveformStyle.THREE_BAND;
+        WaveformDetail bandWave = nativeStyle ? w : threeBand;
+        // Both tags hold 150 half-frames per second from the track start. A length gap over one second
+        // means they describe different audio, so the bands cannot be trusted.
+        if (bandWave != null && (bandWave.style != WaveformFinder.WaveformStyle.THREE_BAND || bandWave.getFrameCount() == 0
+            || Math.abs(bandWave.getFrameCount() - frames) > 150)) bandWave = null;
+        List<int[]> samples = new ArrayList<>(), bands = new ArrayList<>();
         // ponytail: cap the browser payload at 12,000 columns; request smaller windows if finer zoom is needed.
         int scale = Math.max(1, (int) Math.ceil(frames / 12000.0));
+        if (bandWave != null) {
+            // One gain across the whole track. Clipping each channel independently flattens loud kicks.
+            int max = 31;
+            for (int i = 0; i < frames; i += scale) {
+                int[] peaks = bandPeaks(bandWave, i, i + scale);
+                bands.add(peaks);
+                for (int peak : peaks) max = Math.max(max, peak);
+            }
+            if (max > 31) for (int[] row : bands)
+                for (int j = 0; j < 3; j++) row[j] = Math.round(row[j] * 31f / max);
+        }
         for (int i = 0; i < frames; i += scale) {
             int height = 0;
-            for (int j = i; j < Math.min(frames, i + scale); j++) {
-                int h = w.style == WaveformFinder.WaveformStyle.THREE_BAND
-                    ? w.segmentHeight(j, 1, WaveformFinder.ThreeBandLayer.LOW) : w.segmentHeight(j, 1);
-                height = Math.max(height, h);
+            java.awt.Color color;
+            if (nativeStyle) {
+                // This style has no per-column color: use Beat Link's fixed color for the tallest band.
+                int[] peaks = bands.get(i / scale);
+                height = Math.max(peaks[0], Math.max(peaks[1], peaks[2]));
+                color = (height == peaks[0] ? WaveformFinder.ThreeBandLayer.LOW
+                    : height == peaks[1] ? WaveformFinder.ThreeBandLayer.MID : WaveformFinder.ThreeBandLayer.HIGH).color;
+            } else {
+                for (int j = i; j < Math.min(frames, i + scale); j++) height = Math.max(height, w.segmentHeight(j, 1));
+                color = w.segmentColor(i, 1);
             }
-            java.awt.Color color = w.segmentColor(i, 1);
             samples.add(new int[]{height, color.getRed(), color.getGreen(), color.getBlue()});
         }
+        if (bandWave != null) result.put("bands", bands);
+        // Without native bands, name the tag behind the colors: RGB is a display color, not a frequency split.
+        result.put("bandSource", bandWave != null ? "three-band"
+            : w.style == WaveformFinder.WaveformStyle.RGB ? "rgb"
+            : w.style == WaveformFinder.WaveformStyle.BLUE ? "blue" : "unknown");
         result.put("available", true); result.put("sourceGeneration", generation);
         result.put("trackId", Integer.toUnsignedLong(w.dataReference.rekordboxId));
         result.put("trackType", w.dataReference.trackType.toString());
@@ -1367,11 +1513,12 @@ public final class DjLink {
         Thread clock = new Thread(app::clockLoop, "midi-clock"); clock.setDaemon(true); clock.setPriority(Thread.MAX_PRIORITY); clock.start();
         ScheduledExecutorService oscWorker = Executors.newSingleThreadScheduledExecutor();
         ScheduledExecutorService metadataWorker = Executors.newSingleThreadScheduledExecutor();
-        ScheduledExecutorService waveWorker = Executors.newSingleThreadScheduledExecutor();
+        ScheduledExecutorService waveWorker = Executors.newScheduledThreadPool(2);
         ScheduledExecutorService logWorker = Executors.newSingleThreadScheduledExecutor();
         oscWorker.scheduleAtFixedRate(app::oscTick, 0, 200, TimeUnit.MILLISECONDS);
         metadataWorker.scheduleWithFixedDelay(app::metadataTick, 1, 3, TimeUnit.SECONDS);
         waveWorker.scheduleWithFixedDelay(app::waveformTick, 0, 250, TimeUnit.MILLISECONDS);
+        waveWorker.scheduleWithFixedDelay(app::bandTick, 500, 500, TimeUnit.MILLISECONDS);
         logWorker.scheduleWithFixedDelay(app::diagnosticsTick, 0, 250, TimeUnit.MILLISECONDS);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             app.closed = true;

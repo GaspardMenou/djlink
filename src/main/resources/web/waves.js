@@ -23,8 +23,11 @@ class WaveCache {
     const old = this.pending.get(n);
     if (old && old.key !== key) { old.controller.abort(); this.pending.delete(n); }
     if (!d.trackId) { this.waves.delete(n); return; }
-    if (this.waves.get(n)?.key === key) return;
-    this.waves.delete(n);
+    const existing = this.waves.get(n);
+    if (existing?.key === key) {
+      // Keep the RGB waveform visible until the enriched payload for this exact track arrives.
+      if (!d.bandsAvailable || existing.bands) return;
+    } else this.waves.delete(n);
     const retry = this.retries.get(n);
     if (this.pending.has(n) || (retry?.key === key && retry.after > this.now())) return;
     const request = {key, controller:new AbortController()};

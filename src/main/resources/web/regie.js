@@ -69,10 +69,12 @@ globalThis.Regie = (() => {
     const wave = signal.fresh && deck?.statusAvailable && waves.get(deck.number);
     canvas.hidden = !wave;
     if (wave) drawWave(canvas, wave, deck, deck.position, false);
+    const activeLoop = signal.fresh && deck?.statusAvailable && (deck.looping || deck.emergencyLoop);
+    card.classList.toggle('has-loop', !!activeLoop);
     const flags = deck && signal.fresh && deck.statusAvailable ? [
       deck.position == null ? 'Position inconnue' : (deck.positionPrecise ? '' : '≈ ') + formatTime(deck.position),
       deck.master && 'Master', deck.synced && 'Sync', deck.onAir && 'On air',
-      deck.looping && 'Boucle', deck.reverse && 'Reverse'
+      activeLoop && [loopLabel(deck), loopBounds(deck)].filter(Boolean).join(' · '), deck.reverse && 'Reverse'
     ].filter(Boolean).join(' · ') : '';
     const loop = row.patternLoop;
     const position = loop ? ` · boucle, temps ${loop.beat}/${loop.length}` : '';

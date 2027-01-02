@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 python3 build.py
 python3 src/test/mesure-reception-check.py
+python3 -B src/test/protocol-check.py
 mkdir -p target/checks
 javac --release 17 -encoding UTF-8 -cp target/djlink-1.1.0.jar -d target/checks src/test/java/local/djlink/*.java
 java -ea -cp target/checks:target/djlink-1.1.0.jar local.djlink.SelfCheck

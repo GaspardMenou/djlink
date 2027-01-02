@@ -30,6 +30,17 @@ async function cacheChecks() {
   now = 2999; await cache.load(deck); assert.equal(requests.length, 4);
   now = 3000; const retry = cache.load(deck); requests[4].resolve(response('restart')); await retry;
   assert.equal(cache.waves.size, 1);
+  const rgb = cache.waves.get(1);
+  const richer = cache.load({...deck, bandsAvailable:true});
+  assert.equal(cache.waves.get(1), rgb, 'RGB stays visible during the optional band update');
+  const reply = response('restart', 88, 3);
+  const detail = await reply.json();
+  requests.at(-1).resolve({ok:true,json:async()=>({...detail,bands:[[12,3,7]],bandSource:'three-band'})});
+  await richer;
+  await cache.load({...deck,bandsAvailable:true});
+  assert.equal(cache.waves.get(1).bands[0][0], 12);
+  assert.equal(requests.length, 6, 'Only one upgrade request per successful waveform');
+  requests.pop();
   const changing = cache.load({...deck,trackId:89});
   const replacement = cache.load({...deck,trackId:90});
   assert.equal(requests[5].options.signal.aborted, true);

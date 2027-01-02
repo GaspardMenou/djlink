@@ -23,3 +23,14 @@ const jitter = new Motion(); jitter.sample(deck, 100); jitter.position(200); jit
 assert(jitter.position(216) <= 1118.4, 'Network corrections must not exceed 15% of frame speed');
 m.sample({...deck,trackId:3,position:null}, 3400); assert.equal(m.position(3400), null);
 console.log('OK — jitter smoothing, seek/reverse/loop snaps, dropout freeze, track reset.');
+
+// Inferred position boundaries are overlays. They must never shift the received transport.
+const short = new Motion();
+const looping = {...deck, looping:true, loopSource:'position', loopStart:1990, loopEnd:2290};
+short.sample({...looping, position:2285}, 100);
+assert.equal(short.position(120),2305);
+short.sample({...looping, position:2010}, 125);
+assert.equal(short.position(125),2010);
+
+short.sample({...looping, position:2030}, 445); // 320 ms have passed in a 300 ms loop.
+assert.equal(short.position(445),2030);

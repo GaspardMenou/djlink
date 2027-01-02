@@ -41,6 +41,10 @@ La [licence EPL-2.0 de DJ Link](LICENSE) couvre le projet. Les dépendances gard
 
 Références du protocole : [états détaillés](https://djl-analysis.deepsymmetry.org/djl-analysis/vcdj.html), [requêtes de métadonnées](https://djl-analysis.deepsymmetry.org/djl-analysis/track_metadata.html).
 
+## Vérification du 2 janvier 2027
+
+Les 14 remplacements de `build.py` portent sur huit fichiers Java de Beat Link 8.0.0. Le [comparateur hors ligne](docs/comparatif-protocoles.md) peut aussi appeler deux décodeurs fournis séparément par l’opérateur. Leurs sources ne sont ni redistribuées ni liées au JAR.
+
 ## Décision du 23 novembre 2026
 
 **DJlink conserve Beat Link 8.0.0 et ses cinq correctifs.** Deep Symmetry a publié cette stable le 22 juillet 2025. Maven Central indique toujours `8.0.0` dans les champs `latest` et `release`. Le 27 octobre 2026, Deep Symmetry a publié la préversion 8.1.0-SNAPSHOT au commit `1483c00616`, également en tête de la branche `main` lors de la vérification. [Release stable](https://github.com/Deep-Symmetry/beat-link/releases/tag/v8.0.0) · [Maven Central](https://repo.maven.apache.org/maven2/org/deepsymmetry/beat-link/maven-metadata.xml) · [Préversion](https://github.com/Deep-Symmetry/beat-link/releases/tag/latest-preview) · [43 commits depuis la stable](https://github.com/Deep-Symmetry/beat-link/compare/v8.0.0...1483c006162237bd2681aab95288c345241bcd2d)

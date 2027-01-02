@@ -2,6 +2,8 @@
 
 **Plan proposé le 2 janvier 2027** · Point de départ [bêta 7](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.7) · [Étude des bibliothèques et des commandes CDJ](veille-pro-dj-link.md)
 
+**Mise à jour du 2 janvier** · Fonctionnement autonome sans dépendance à ShowKontrol. La [vue Mix](../README.md#affichage-de-la-régie) est intégrée à la version de développement et le [comparateur de statuts v0](comparatif-protocoles.md) fonctionne hors ligne. Le format réseau Pi–PC reste à définir.
+
 Le régisseur ouvre le site du Raspberry Pi, voit les platines et les machines, choisit sa référence lumière et retrouve son espace de travail. Fermer le navigateur ne doit pas arrêter le moteur. Pour une intro, il choisit un titre et une platine disponible, contrôle ce qui est effectivement chargé puis décide du départ. **La CDJ décode et joue le son.** Le câblage audio habituel de la platine vers le mixeur reste en place.
 
 Ce document décrit une cible. La bêta 7 garde le moteur principal sur ordinateur. Son Pi collecte du MIDI, la Xone, des mesures USB et éventuellement Link via Carabiner. Son lecteur web lit sur le PC. Elle ne sert pas de fichiers aux CDJ et ne commande pas leur transport.

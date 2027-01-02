@@ -26,14 +26,47 @@ const drawWave = (() => {
     ctx.stroke();
   }
 
+  // Keep the peak of each band, even if a short transient lands between two bass peaks.
+  function drawBands(ctx, bands, from, to, x, height, ratio) {
+    let low = 0, mid = 0, high = 0;
+    for (let i = from; i < to; i++) {
+      low = Math.max(low, bands[i][0]);
+      mid = Math.max(mid, bands[i][1]);
+      high = Math.max(high, bands[i][2]);
+    }
+    const total = low + mid + high;
+    if (!total) return;
+    // The strongest band sets the envelope. Divide its height in proportion to the three peaks.
+    const unit = Math.max(low, mid, high) * height * .47 / (31 * total);
+    const colors = WavePalette.presets.bands[1];
+    let h = total * unit;
+    if (high) {
+      ctx.fillStyle = colors[2]; ctx.fillRect(x, height / 2 - h, ratio, h * 2);
+      h -= high * unit;
+    }
+    if (mid) {
+      ctx.fillStyle = colors[1]; ctx.fillRect(x, height / 2 - h, ratio, h * 2);
+      h -= mid * unit;
+    }
+    if (low) {
+      ctx.fillStyle = colors[0]; ctx.fillRect(x, height / 2 - h, ratio, h * 2);
+    }
+  }
+
   function waveform(ctx, wave, width, height, ratio, start, span, deck) {
     if (!wave?.samples?.length || !(wave.duration > 0) || !(span > 0)) return;
-    const samples = wave.samples, count = samples.length, colors = colorsFor(wave, deck);
+    const samples = wave.samples, count = samples.length;
+    const bands = (wavePalette.mode === 'bands' || wave.bandSource === 'local') && wave.bands?.length === count ? wave.bands : null;
+    const colors = bands ? null : colorsFor(wave, deck);
     for (let x = 0; x < width; x += Math.max(1, ratio)) {
       const time = start + x / width * span;
       const index = Math.floor(time / wave.duration * count);
       if (index < 0 || index >= count) continue;
       const end = Math.min(count, Math.max(index + 1, Math.floor((time + span / width * ratio) / wave.duration * count)));
+      if (bands) {
+        drawBands(ctx, bands, index, end, x, height, ratio);
+        continue;
+      }
       let peak = index;
       for (let i = index + 1; i < end; i++) if (samples[i][0] > samples[peak][0]) peak = i;
       const h = Math.max(1, samples[peak][0] / 31 * height * .47);
@@ -60,7 +93,7 @@ const drawWave = (() => {
     // Values, not object identity: state snapshots are recreated on every poll.
     const cues = d.cues || [];
     const cueKey = cues.map(cue => `${cue.time}:${cue.hotCue || 0}`).join(',');
-    const key = `${width}|${height}|${ratio}|${zoom}|${start}|${span}|${position}|${d.looping}|${d.loopStart}|${d.loopEnd}|${d.loopInferred}|${d.loopBeats}|${cueKey}`;
+    const key = `${width}|${height}|${ratio}|${zoom}|${start}|${span}|${position}|${d.looping}|${d.emergencyLoop}|${d.loopStart}|${d.loopEnd}|${d.loopInferred}|${d.loopBeats}|${cueKey}`;
     if (!resized && cache.key === key && cache.wave === wave) return;
     cache.key = key; cache.wave = wave;
     const ctx = canvas.getContext('2d');
@@ -89,13 +122,23 @@ const drawWave = (() => {
     }
     if (d.looping && d.loopStart != null && d.loopEnd != null) {
       const left = xAt(d.loopStart), right = xAt(d.loopEnd);
-      ctx.fillStyle = 'rgba(237,185,91,.16)'; ctx.fillRect(left, 0, right - left, height);
+      ctx.fillStyle = 'rgba(255,176,45,.24)'; ctx.fillRect(left, 0, right - left, height);
+      if (zoom) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(left, 0, right - left, height); ctx.clip();
+        ctx.strokeStyle = 'rgba(255,200,75,.40)'; ctx.lineWidth = ratio;
+        ctx.beginPath();
+        for (let x = Math.max(left, 0) - height; x < Math.min(width, right); x += 9 * ratio) {
+          ctx.moveTo(x, height); ctx.lineTo(x + height, 0);
+        }
+        ctx.stroke(); ctx.restore();
+      }
       ctx.strokeStyle = '#edb95b'; ctx.lineWidth = 2 * ratio;
       ctx.setLineDash(d.loopInferred ? [5 * ratio, 3 * ratio] : []);
       ctx.strokeRect(left, ratio, right - left, Math.max(0, height - 2 * ratio)); ctx.setLineDash([]);
       if (zoom && right > 0 && left < width) {
         ctx.font = `600 ${12 * ratio}px sans-serif`;
-        const label = `${d.loopInferred ? '≈ ' : ''}LOOP ${d.loopBeats || ''}`;
+        const label = `${d.loopInferred ? '≈ ' : ''}LOOP ${d.loopBeats === .25 ? '¼' : d.loopBeats || ''}`;
         const x = Math.max(3 * ratio, left + 4 * ratio);
         ctx.fillStyle = '#edb95b'; ctx.fillRect(x, 3 * ratio, ctx.measureText(label).width + 10 * ratio, 18 * ratio);
         ctx.fillStyle = '#171711'; ctx.fillText(label, x + 5 * ratio, 16 * ratio);
@@ -111,14 +154,15 @@ const drawWave = (() => {
         ctx.font = `700 ${11 * ratio}px sans-serif`;
         const labelWidth = ctx.measureText(label).width + 8 * ratio;
         const labelX = Math.min(Math.max(0, x + 2 * ratio), Math.max(0, width - labelWidth));
-        ctx.fillStyle = '#09141a'; ctx.fillRect(labelX, 2 * ratio, labelWidth, 16 * ratio);
-        ctx.fillStyle = color; ctx.fillText(label, labelX + 4 * ratio, 14 * ratio);
+        const top = d.looping && d.loopStart != null ? height - 18 * ratio : 2 * ratio;
+        ctx.fillStyle = '#09141a'; ctx.fillRect(labelX, top, labelWidth, 16 * ratio);
+        ctx.fillStyle = color; ctx.fillText(label, labelX + 4 * ratio, top + 12 * ratio);
       }
     }
     if (position != null) {
       const x = xAt(position);
       if (x >= 0 && x <= width) {
-        ctx.fillStyle = '#fff'; ctx.fillRect(x - ratio, 0, 2 * ratio, height);
+        ctx.fillStyle = zoom ? '#ff5269' : '#fff'; ctx.fillRect(x - ratio, 0, 2 * ratio, height);
         ctx.beginPath(); ctx.moveTo(x - 5 * ratio, 0); ctx.lineTo(x + 5 * ratio, 0);
         ctx.lineTo(x, 7 * ratio); ctx.closePath(); ctx.fill();
       }

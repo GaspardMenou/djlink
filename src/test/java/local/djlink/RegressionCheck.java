@@ -3,6 +3,7 @@ package local.djlink;
 import com.sun.net.httpserver.*;
 import org.deepsymmetry.beatlink.*;
 import org.deepsymmetry.beatlink.data.*;
+import org.deepsymmetry.beatlink.dbserver.*;
 import javax.sound.midi.*;
 import java.io.*;
 import java.net.*;
@@ -64,7 +65,7 @@ final class RegressionCheck {
             MidiInputsCheck.run();
             HybridFixture.check(root.resolve("hybrid.jsonl"));
             clock(root); statusPriority(root); masterHandoff(root); loopReports(root); midiFailure(root); outputLoopback(root);
-            tracks(root); waveforms(root); diagnostics(); capturesAndLogs(root); replayExport(root); http(root);
+            tracks(root); waveforms(root); waveformBands(root); diagnostics(); capturesAndLogs(root); replayExport(root); http(root);
         } finally {
             try (var files = Files.walk(root)) {
                 for (Path p : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
@@ -485,6 +486,89 @@ final class RegressionCheck {
             switching.acceptStatus(status(88, 120, now.get())); finish.countDown(); fetching.get(1, TimeUnit.SECONDS);
             assert switching.waveform(1).get("available").equals(false) : "A to B to A rejects the old device generation";
         } finally { finish.countDown(); switchWorker.shutdownNow(); close(switching); }
+    }
+
+    static WaveformDetail wave(DataReference ref, WaveformFinder.WaveformStyle style, int... bytes) {
+        byte[] data = new byte[bytes.length];
+        for (int i = 0; i < data.length; i++) data[i] = (byte)bytes[i];
+        return new WaveformDetail(ref, ByteBuffer.wrap(data), style);
+    }
+    static void assertRows(Object actual, int[]... expected) {
+        assert Arrays.deepEquals(((List<?>)actual).toArray(), expected) : Arrays.deepToString(((List<?>)actual).toArray());
+    }
+
+    static void waveformBands(Path root) throws Exception {
+        var blue = WaveformFinder.WaveformStyle.BLUE; var rgb = WaveformFinder.WaveformStyle.RGB;
+        var three = WaveformFinder.WaveformStyle.THREE_BAND;
+        DataReference ref = new DataReference(1, CdjStatus.TrackSourceSlot.USB_SLOT, 88, CdjStatus.TrackType.REKORDBOX);
+        // RGB tag: 3 bits per color then 5 bits of height. PWV7 tag: mid, high, low.
+        WaveformDetail color = wave(ref, rgb, 0xe0, 0x7c, 0, 0x28);
+        int[] native3 = {50, 100, 20, 255, 255, 255};
+        WaveformDetail bands = wave(ref, three, native3);
+
+        var plain = DjLink.wavePayload(color, null, "g");
+        assert plain.get("bandSource").equals("rgb") && !plain.containsKey("bands") : "RGB colors are not frequency bands";
+        assertRows(plain.get("samples"), new int[]{31, 255, 0, 0}, new int[]{10, 0, 0, 0});
+        var full = DjLink.wavePayload(color, bands, "g");
+        assert full.get("bandSource").equals("three-band");
+        assertRows(full.get("bands"), new int[]{2, 5, 2}, new int[]{31, 23, 5});
+        assert DjLink.JSON.toJson(full.get("samples")).equals(DjLink.JSON.toJson(plain.get("samples")))
+            && full.get("duration").equals(plain.get("duration")) : "Bands are additive";
+        var old = DjLink.wavePayload(wave(ref, blue, 31, 1), null, "g");
+        assert old.get("bandSource").equals("blue") && !old.containsKey("bands");
+        var only = DjLink.wavePayload(bands, null, "g");
+        assert only.get("bandSource").equals("three-band");
+        assertRows(only.get("samples"), new int[]{5, 242, 170, 60}, new int[]{31, 32, 83, 217});
+        assertRows(only.get("bands"), new int[]{2, 5, 2}, new int[]{31, 23, 5});
+
+        // Long tracks: each column keeps the peak of its own half-frames; bands of another length are refused.
+        int[] longBands = new int[24_001 * 3]; longBands[4 * 3 + 2] = 50; longBands[24_000 * 3] = 100;
+        WaveformDetail longWave = wave(ref);
+        var capped = DjLink.wavePayload(new WaveformDetail(ref, ByteBuffer.wrap(new byte[24_001]), blue), wave(ref, three, longBands), "g");
+        List<?> rows = (List<?>)capped.get("bands");
+        assert rows.size() == ((List<?>)capped.get("samples")).size() && rows.size() == 8_001;
+        assert Arrays.equals((int[])rows.get(1), new int[]{20, 0, 0}) && Arrays.equals((int[])rows.get(8_000), new int[]{0, 30, 0});
+        var mismatch = DjLink.wavePayload(longWave, wave(ref, three, longBands), "g");
+        assert mismatch.get("bandSource").equals("blue") && !mismatch.containsKey("bands") : "Bands from other audio are refused";
+        assert !DjLink.wavePayload(color, color, "g").containsKey("bands");
+
+        // dbserver replies: 28 leading bytes before the entries, or an explicit refusal.
+        byte[] tag = new byte[28 + native3.length];
+        for (int i = 0; i < native3.length; i++) tag[28 + i] = (byte)native3[i];
+        var zero = new NumberField(0);
+        var reply = new Message(1, Message.KnownType.ANLZ_TAG, zero, zero, new NumberField(tag.length), new BinaryField(tag), zero);
+        WaveformDetail decoded = DjLink.bandDetail(ref, reply);
+        assert decoded.style == three && decoded.equals(bands);
+        assert DjLink.bandDetail(ref, new Message(1, Message.KnownType.UNAVAILABLE, zero)) == null;
+        assert DjLink.bandDetail(ref, new Message(1, Message.KnownType.ANLZ_TAG, zero, zero, zero, new BinaryField(new byte[28]), zero)) == null;
+        assert DjLink.servesBands("CDJ-3000") && DjLink.servesBands("CDJ-3000X") && DjLink.servesBands("XDJ-AZ");
+        assert !DjLink.servesBands("CDJ-2000NXS2") && !DjLink.servesBands(null);
+
+        // Through the worker and HTTP. A failed or foreign band reply keeps the RGB waveform.
+        AtomicLong now = new AtomicLong(10_000_000_000L);
+        DataReference other = new DataReference(1, CdjStatus.TrackSourceSlot.USB_SLOT, 99, CdjStatus.TrackType.REKORDBOX);
+        for (int mode = 0; mode < 3; mode++) {
+            int test = mode;
+            DjLink app = new DjLink(new MidiInputs(), root.resolve("bands" + mode), r -> wave(r, rgb, 0xe0, 0x7c, 0, 0x28), r -> {
+                if (test == 1) throw new IllegalStateException(new IOException("synthetic"));
+                return wave(test == 2 ? other : r, three, native3);
+            }, now::get);
+            try {
+                app.selectNetwork(LOCAL); app.acceptStatus(status(88, 120, now.get())); app.waveformTick();
+                assert "rgb".equals(app.waveform(1).get("bandSource")) : "Publish RGB before the optional fetch";
+                assert !app.deck(1, now.get()).containsKey("bandsAvailable");
+                app.bandTick();
+                assert app.deck(1, now.get()).containsKey("bandsAvailable") == (mode == 0);
+                assert app.requestedWaves.get(1).pending() == null;
+                Exchange e = new Exchange("/api/waveform/1", "GET", "", "127.0.0.1");
+                app.http(e);
+                String body = e.output.toString(StandardCharsets.UTF_8);
+                assert e.code == 200 && body.contains("\"samples\":[[31,255,0,0],[10,0,0,0]]") : body;
+                assert body.contains(mode == 0 ? "\"bands\":[[2,5,2],[31,23,5]],\"bandSource\":\"three-band\"" : "\"bandSource\":\"rgb\"") : body;
+                assert mode == 0 || !body.contains("\"bands\"") : body;
+                assert app.networkEvents.stream().anyMatch(v -> v.toString().contains("waveform_bands_failed")) == (mode == 1);
+            } finally { close(app); }
+        }
     }
 
     static void diagnostics() throws Exception {

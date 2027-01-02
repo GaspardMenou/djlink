@@ -124,6 +124,7 @@ class SessionPlayer {
     const seek = $('sim-seek');
     const draw = this.redraw = (reset = false) => {
       const t = this.time();
+      if (t < this.last && this.session instanceof DjSimulation) this.session.resetTransports();
       const s = this.session.stateAt(t);
       if (reset || t < this.last) {
         this.transportRevision++;
@@ -162,7 +163,17 @@ class SessionPlayer {
       this.offset = this.time(); this.origin = performance.now(); this.paused = !this.paused;
       draw(true);
     };
+    $('decks').addEventListener('click', event => {
+      const button = event.target.closest('button[data-player]');
+      if (!button || !(this.session instanceof DjSimulation)) return;
+      const n = Number(button.dataset.player), size = $('sim-loop-size').value;
+      const changed = button.hasAttribute('data-hot-cue')
+        ? this.session.jump(n, Number(button.dataset.hotCue), this.time())
+        : this.session.toggleLoop(n, size === 'unknown' ? size : Number(size), this.time());
+      if (changed) draw(true);
+    });
     seek.oninput = () => {
+      if (this.session instanceof DjSimulation) this.session.resetTransports();
       this.offset = Number(seek.value); this.origin = performance.now(); draw(true);
     };
     $('sim-import').onclick = () => $('sim-file').click();
@@ -176,7 +187,7 @@ class SessionPlayer {
         $('sim-error').textContent = 'Session invalide. Choisis un export JSON de ReplayExport de 16 Mo maximum.';
       } finally { event.target.value = ''; }
     };
-    const demo = () => load(new DjSimulation(setup.value === 'hybrid' ? 'hybrid' : Number(setup.value)));
+    const demo = () => load(new DjSimulation(['hybrid','uptempo'].includes(setup.value) ? setup.value : Number(setup.value)));
     $('sim-reset').onclick = demo;
     setup.onchange = demo;
     demo();

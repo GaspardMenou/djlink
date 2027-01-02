@@ -3,7 +3,7 @@ class DeckMotion {
   value = null; anchor = null; at = 0; drawnAt = 0; key = ''; data = {};
   wrap(value, d = this.data) {
     const length = d.loopEnd - d.loopStart;
-    return d.looping && length > 0 ? d.loopStart + ((value - d.loopStart) % length + length) % length : Math.max(0, value);
+    return d.looping && d.loopSource !== 'position' && length > 0 ? d.loopStart + ((value - d.loopStart) % length + length) % length : Math.max(0, value);
   }
   speed(d = this.data) { return d.playing === true ? (d.reverse ? -1 : 1) * (1 + (d.pitch || 0) / 100) : 0; }
   target(now) { return this.anchor == null ? null : this.wrap(this.anchor + Math.min(1000, Math.max(0, now - this.at)) * this.speed()); }
@@ -14,10 +14,13 @@ class DeckMotion {
       this.anchor = this.value; this.at = now; this.data = {...this.data, playing:false}; return;
     }
     const predicted = this.target(now), delta = predicted == null ? 0 : d.position - predicted;
-    const seek = d.beatNumber < this.data.beatNumber && !d.looping && !d.reverse;
+    // At 200 BPM an entire quarter-beat loop may fit between two polls.
+    const preciseWrap = d.loopSource === 'position'
+      && (d.position < this.data.position || Math.abs(delta) >= (d.loopEnd - d.loopStart) / 2);
+    const seek = preciseWrap || d.beatNumber < this.data.beatNumber && !d.looping && !d.reverse;
     const snap = key !== this.key || this.value == null || d.reverse !== this.data.reverse
       || d.playing !== this.data.playing || !d.playing || seek || (!d.looping && Math.abs(delta) > 700)
-      || d.loopStart !== this.data.loopStart || d.loopEnd !== this.data.loopEnd;
+      || d.loopSource !== this.data.loopSource || d.loopStart !== this.data.loopStart || d.loopEnd !== this.data.loopEnd;
     this.data = {...d}; this.key = key; this.anchor = d.position; this.at = now;
     if (snap) { this.value = this.wrap(d.position); this.drawnAt = now; }
   }

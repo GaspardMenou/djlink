@@ -53,7 +53,59 @@ final class DeckTransportCheck {
         assert deck.containsKey("positionSampleMs") && deck.get("positionSampleMs") == null;
     }
 
+    private static void loopPositions(Path root) throws Exception {
+        PositionLoopCheck.run();
+        AtomicLong now = new AtomicLong(20_000 * MS);
+        DjLink app = new DjLink(root, ref -> null, now::get);
+        try {
+            app.selectNetwork(LOCAL);
+            // The first loop status can already contain both boundaries. Zero is a valid IN.
+            byte[] direct = packet(now.get(), 88, 4, 9, 8).getPacketBytes();
+            ByteBuffer.wrap(direct).putInt(0x1b6, 0).putInt(0x1be, 31).putShort(0x1c8, (short) 4);
+            final long initial = now.get();
+            app.acceptStatus(new CdjStatus(new DatagramPacket(direct, direct.length, InetAddress.getByName("127.0.0.1"), 50002)) {
+                @Override public long getTimestamp() { return initial; }
+            });
+            var first = app.deck(1, initial);
+            assert Boolean.TRUE.equals(first.get("looping")) && "player".equals(first.get("loopSource"));
+            assert first.get("loopStart").equals(0L) && first.get("loopEnd").equals(2031L);
+            for (int scenario = 0; scenario < 4; scenario++) {
+                int mode = scenario == 0 ? 3 : 4;
+                for (int i = 0; i <= 40; i++) {
+                    long at = now.addAndGet(30 * MS);
+                    if (i % 5 == 0) app.acceptStatus(packet(at, 88, mode, 9, 8));
+                    if (i == 0 && mode == 4) {
+                        var active = app.deck(1, at);
+                        assert Boolean.TRUE.equals(active.get("looping")) && "status".equals(active.get("loopSource"));
+                        assert active.get("loopEnd") == null : "Immediate flag, no speculative OUT";
+                    }
+                    app.acceptPosition(sample(at, 2000 + i % 10 * 30));
+                }
+                Map<String,Object> d = app.deck(1, now.get());
+                if (mode == 3) {
+                    assert d.get("loopStart") == null : "No loop status, even with repeated seeks";
+                } else {
+                    assert "position".equals(d.get("loopSource")) && Boolean.TRUE.equals(d.get("loopInferred")) : d;
+                    assert (long)d.get("loopEnd") - (long)d.get("loopStart") == 300;
+                    assert d.get("position").equals(2000L) && d.get("loopBeats") == null;
+                    if (scenario == 1) {
+                        app.acceptStatus(packet(now.addAndGet(10 * MS), 88, 5, 1, 8));
+                        assert app.deck(1, now.get()).get("loopEnd") == null : "Pause";
+                    } else if (scenario == 2) {
+                        var lost = app.deck(1, now.addAndGet(100 * MS));
+                        assert lost.get("loopEnd") == null && Boolean.TRUE.equals(lost.get("looping")) : "Position gap";
+                    }
+                }
+            }
+            app.acceptStatus(packet(now.addAndGet(10 * MS), 88, 4, 11, 8));
+            assert app.deck(1, now.get()).get("loopStart") == null : "Slip clears the estimate";
+            app.acceptStatus(packet(now.addAndGet(10 * MS), 88, 4, 9, 8));
+            assert app.deck(1, now.get()).get("loopStart") == null : "Rebuild after Slip";
+        } finally { close(app); }
+    }
+
     static void run(Path root) throws Exception {
+        loopPositions(root);
         AtomicLong now = new AtomicLong(20_000 * MS);
         DjLink app = new DjLink(root, ref -> null, now::get, t -> {
             now.addAndGet(25 * MS); // Another input holds up GET before the deck snapshot.

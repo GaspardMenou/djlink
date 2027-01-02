@@ -63,8 +63,60 @@ class FakeAudio extends Element {
   }
 }
 
+// Minimal offline graph using the Web Audio biquad formulas. Input is always synthetic.
+const contexts = [], decodes = [], draws = [], observers = [];
+class FakeOfflineAudioContext {
+  constructor(channels, length, sampleRate) {
+    Object.assign(this, {channels, length, sampleRate, destination:this.node()});
+    contexts.push(this);
+  }
+  node(extra) {
+    const inputs = [];
+    return {inputs, connect(target, output = 0, input = 0) { target.inputs[input] = this; return target; }, ...extra};
+  }
+  decodeAudioData(encoded) {
+    return new Promise((resolve, reject) => decodes.push({encoded, resolve, reject}));
+  }
+  createBufferSource() {
+    return this.node({start(when, offset) { assert.equal(when, 0); this.offset = offset; }});
+  }
+  createChannelMerger(count) { return this.node({count}); }
+  createBiquadFilter() { return this.node({frequency:{}, Q:{}}); }
+  signal(node) {
+    if (node.buffer) {
+      const from = Math.round(node.offset * this.sampleRate);
+      return node.buffer.data.subarray(from, from + this.length);
+    }
+    const input = this.signal(node.inputs[0]), output = new Float32Array(this.length);
+    const w = 2 * Math.PI * node.frequency.value / this.sampleRate, cos = Math.cos(w);
+    const alpha = Math.sin(w) / 2 / 10 ** (node.Q.value / 20);
+    const low = node.type === 'lowpass';
+    assert(low || node.type === 'highpass');
+    const b1 = low ? 1 - cos : -1 - cos, b0 = Math.abs(b1) / 2, a0 = 1 + alpha;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < output.length; i++) {
+      const x = input[i], y = (b0 * x + b1 * x1 + b0 * x2 + 2 * cos * y1 - (1 - alpha) * y2) / a0;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      output[i] = y;
+    }
+    return output;
+  }
+  async startRendering() {
+    const merger = this.destination.inputs[0];
+    assert.equal(merger.count, this.channels);
+    const channels = merger.inputs.map(input => this.signal(input));
+    return {getChannelData:band => channels[band]};
+  }
+}
+
 const sandbox = {
-  Audio:FakeAudio, AbortController,
+  Audio:FakeAudio, AbortController, OfflineAudioContext:FakeOfflineAudioContext,
+  drawWave:(...args) => draws.push(args),
+  ResizeObserver:class {
+    constructor(callback) { this.callback = callback; observers.push(this); }
+    observe(target) { this.target = target; }
+    disconnect() { this.disconnected = true; }
+  },
   CustomEvent:class extends Event {
     constructor(type, {detail}) { super(type); this.detail = detail; }
   },
@@ -250,7 +302,136 @@ async function check() {
   assert.equal(root.children.size, 0);
 }
 
-check().then(() => console.log('Local audio player checks passed.')).catch(error => {
+async function checkWave() {
+  const rate = 22050, root = new Element();
+  const player = sandbox.LocalPlayer.mount(root);
+  const get = id => root.querySelector('#local-' + id);
+  const button = get('analyse'), canvas = get('wave'), status = get('wave-status');
+  const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
+  let reads = 0;
+  function select(seconds, size = 1000) {
+    get('file').files = [{name:'signal.wav', type:'audio/wav', size,
+      async arrayBuffer() { reads++; return new ArrayBuffer(8); }}];
+    get('file').emit('change');
+    tracks.at(-1).metadata(seconds);
+    return tracks.at(-1);
+  }
+  const buffer = (seconds, signal) => {
+    const data = Float32Array.from({length:Math.round(seconds * rate)}, (_, i) => signal(i / rate));
+    return {data, length:data.length, duration:data.length / rate};
+  };
+  const tone = (frequency, level = .8) => t => level * Math.sin(2 * Math.PI * frequency * t);
+  async function analyse(seconds, signal) {
+    const track = select(seconds);
+    button.click();
+    button.click();
+    assert(button.disabled);
+    assert.equal(status.dataset.state, 'analysing');
+    await settle();
+    decodes.at(-1).resolve(buffer(seconds, signal));
+    await settle();
+    assert.equal(status.dataset.state, 'ready', status.textContent);
+    assert(!canvas.hidden && !get('wave-legend').hidden && button.disabled);
+    assert.equal(track.plays, 0);
+    return draws.at(-1)[1];
+  }
+
+  assert(button.disabled && canvas.hidden);
+  select(5);
+  await settle();
+  assert(!button.disabled && reads === 0 && contexts.length === 0, 'analysis must stay voluntary');
+
+  const colors = [[53,121,255], [255,153,63], [234,250,255]];
+  for (const [frequency, band] of [[60,0], [700,1], [6000,2]]) {
+    const wave = await analyse(2, tone(frequency));
+    assert.equal(wave.bandSource, 'local');
+    assert.equal(wave.duration, 2000);
+    assert.equal(wave.samples.length, 100);
+    assert.equal(wave.bands.length, 100);
+    for (let i = 5; i < 95; i++) {
+      const levels = wave.bands[i];
+      assert(levels[band] >= 28, `${frequency} Hz: ${levels}`);
+      assert(levels.every((level, other) => other === band || level <= 1), `${frequency} Hz leaks: ${levels}`);
+      assert.equal(wave.samples[i][0], levels[band]);
+      wave.samples[i].slice(1).forEach((value, c) => assert(Math.abs(value - colors[band][c]) <= 12));
+    }
+  }
+  // At a cutoff, both neighbours sit at -6 dB and share the signal equally.
+  for (const [frequency, pair] of [[200,[0,1]], [2500,[1,2]]]) {
+    const levels = (await analyse(1, t => tone(frequency, .4)(t) + tone(60, .0001)(t))).bands[25];
+    assert(Math.abs(levels[pair[0]] - levels[pair[1]]) <= 2, `${frequency} Hz: ${levels}`);
+  }
+  const quiet = await analyse(1, () => 0);
+  assert(quiet.samples.flat().every(value => value === 0) && quiet.bands.flat().every(value => value === 0));
+  const faint = await analyse(1, tone(700, .001));
+  assert(faint.bands.every(levels => Math.max(...levels) <= 4), 'noise must not be blown up');
+
+  // Chunk boundaries cannot show, and each render stays short.
+  const before = contexts.length;
+  const long = await analyse(61, tone(60));
+  assert.equal(contexts.length - before, 4); // One decoder, three chunks.
+  assert(contexts.slice(before).every(context => context.length <= 30.24 * rate));
+  assert.equal(long.bands.length, 3050);
+  assert(long.bands.slice(5, -5).every(levels => levels[0] >= 30 && levels[1] <= 1 && levels[2] === 0));
+
+  const track = tracks.at(-1);
+  track.currentTime = 12.5;
+  track.emit('timeupdate');
+  assert.equal(JSON.stringify(draws.at(-1).slice(2)), '[{"number":1,"cues":[]},12500,false]');
+  assert.equal(draws.at(-1)[0], canvas);
+  const drawn = draws.length;
+  observers.at(-1).callback();
+  assert.equal(draws.length, drawn + 1);
+
+  // Refusals happen before the file is read or decoded.
+  const readCount = reads;
+  select(601);
+  assert(button.disabled && canvas.hidden && /10 minutes/.test(status.textContent));
+  select(60, 64 * 1024 * 1024 + 1);
+  assert(button.disabled && /64 Mo/.test(status.textContent) && !get('arm').disabled);
+  button.click();
+  await settle();
+  assert.equal(reads, readCount);
+
+  select(5);
+  button.click();
+  await settle();
+  decodes.at(-1).resolve({length:601 * rate, duration:601});
+  await settle();
+  assert(!button.disabled && canvas.hidden && /trop long/.test(status.textContent));
+  button.click();
+  await settle();
+  decodes.at(-1).reject(new Error('unsupported'));
+  await settle();
+  assert.equal(get('status').dataset.state, 'ready'); // Playback does not depend on the analysis.
+  assert(!button.disabled && /impossible/.test(status.textContent));
+
+  // A new selection drops the old result and waits for the old decoder before starting its own.
+  button.click();
+  await settle();
+  const stale = decodes.at(-1), count = decodes.length, drawCount = draws.length;
+  select(2);
+  assert(!button.disabled && canvas.hidden && status.textContent === '');
+  button.click();
+  await settle();
+  assert.equal(decodes.length, count);
+  stale.resolve(buffer(5, tone(60)));
+  await settle();
+  assert.equal(decodes.length, count + 1);
+  assert.equal(draws.length, drawCount);
+  assert.equal(status.dataset.state, 'analysing');
+
+  const contextCount = contexts.length;
+  player.destroy();
+  decodes.at(-1).resolve(buffer(2, tone(60)));
+  await settle();
+  assert.equal(draws.length, drawCount);
+  assert.equal(contexts.length, contextCount);
+  assert(observers.at(-1).disconnected);
+  assert.equal(blobs.size, 0);
+}
+
+check().then(checkWave).then(() => console.log('Local audio player checks passed.')).catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

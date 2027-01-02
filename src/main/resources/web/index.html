@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1014"><title>DJ Link — régie live</title>
-  <link rel="stylesheet" href="/style.css?v=13"><script src="/motion.js" defer></script><script src="/waves.js" defer></script><script src="/simulation.js?v=3" defer></script><script src="/player.js?v=4" defer></script><script src="/palette.js" defer></script><script src="/wave-renderer.js" defer></script>
-  <script src="/rhythm.js" defer></script><script src="/regie.js" defer></script><script src="/timecode.js" defer></script><script src="/local-player.js" defer></script><script src="/app.js?v=12" defer></script><script src="/pi.js" defer></script>
+  <link rel="stylesheet" href="/style.css?v=14"><script src="/motion.js?v=2" defer></script><script src="/waves.js?v=2" defer></script><script src="/simulation.js?v=4" defer></script><script src="/player.js?v=5" defer></script><script src="/palette.js?v=2" defer></script><script src="/wave-renderer.js?v=2" defer></script>
+  <script src="/rhythm.js" defer></script><script src="/regie.js?v=2" defer></script><script src="/timecode.js" defer></script><script src="/local-player.js?v=2" defer></script><script src="/app.js?v=13" defer></script><script src="/pi.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -26,6 +26,7 @@
     <section id="sim-controls" hidden aria-label="Simulation locale">
       <select id="sim-setup" aria-label="Configuration du simulateur">
         <option value="4">XDJ-AZ · 4 decks</option>
+        <option value="uptempo">Uptempo · 200 BPM</option>
         <option value="2">2 CDJ · 3000 et 3000X</option>
         <option value="6">6 CDJ · 3000 et 3000X</option>
         <option value="hybrid">Hybride · 2 CDJ, live, Xone:96</option>
@@ -92,6 +93,7 @@
           <div class="layouts" role="group" aria-label="Disposition">
             <button type="button" id="layout-grid" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z"/></svg>Grille</button>
             <button type="button" id="layout-rows" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 3h16M2 8h16M2 13h16M2 18h16"/></svg>Bandes</button>
+            <button type="button" id="layout-mix" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 5h3m-3 5h3m-3 5h3M8 5h10M8 10h10M8 15h10M12 2v16"/></svg>Mix</button>
           </div>
           <button type="button" id="palette-open" aria-label="Couleurs des waves" title="Couleurs des waves"><svg viewBox="0 0 20 20" aria-hidden="true"><path stroke="#52d9ff" d="M2 8v4M6 4v12"/><path stroke="#b69cff" d="M10 2v16M14 5v10"/><path stroke="#ffbc68" d="M18 7v6"/></svg>Couleurs</button>
           <div class="mixer-controls">
@@ -120,6 +122,16 @@
             <button id="zoom-in" type="button" aria-label="Zoomer les waves">+</button>
             <output id="zoom-value" for="wave-zoom">8 s</output>
           </div>
+        </div>
+        <div class="mix-guide" id="mix-guide" hidden>
+          <div id="band-legend"><span>Graves</span><span>Médiums</span><span>Aigus</span></div>
+          <label id="sim-loop-settings" hidden>Boucle simulée
+            <select id="sim-loop-size">
+              <option value="4">4 temps</option><option value="1">1 temps</option>
+              <option value="0.25">¼ de temps</option><option value="unknown">Bornes inconnues</option>
+            </select>
+          </label>
+          <span id="cue-guide">Hot Cues en lecture seule</span>
         </div>
         <p id="mixer-status" class="mixer-status" hidden>Lecture seule · Mixer et master audio indisponibles en live. La liaison Ethernet ne fournit pas ces mesures.</p><div class="decks" id="decks"></div>
         <p id="all-hidden" hidden>Choisis un numéro de deck pour l’afficher.</p>
@@ -291,7 +303,8 @@
   </dialog>
   <dialog id="palette-dialog" aria-label="Couleurs des waves">
     <div class="section-head"><h2>Couleurs des waves</h2><form method="dialog"><button class="quiet" aria-label="Fermer les couleurs">Fermer ×</button></form></div>
-    <p>Original conserve les couleurs reçues. Les autres palettes suivent la hauteur des pics sur les deux vues.</p>
+    <p>3 bandes utilise le même code sur chaque piste. Les graves sont bleus, les médiums orange et les aigus blancs. Sans bandes séparées, la forme d’onde garde ses couleurs d’origine.</p>
+    <p>Les médiums peuvent contenir des voix ou des instruments. Les repères de structure viennent des cues. Les palettes décoratives suivent la hauteur des pics.</p>
     <div id="palette-choices"><button type="button" value="custom" class="quiet" id="custom-preset">Personnalisé</button></div>
     <div id="custom-colors">
       <label>Faibles<input type="color" value="#305cee"></label>
@@ -304,7 +317,7 @@
     <p>Si le lecteur annonce une boucle sans ses bornes, le voyant reste actif. Cette option masque les estimations marquées ≈.</p>
     <div id="capture-panel" hidden>
       <h3>Boucles en direct</h3>
-      <div class="table-scroll"><table><thead><tr><th>Deck</th><th>Dernier statut</th><th>Boucle</th><th>Bornes du lecteur</th><th>Octets modifiés</th></tr></thead><tbody id="loop-rows"></tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>Deck</th><th>Dernier statut</th><th>Boucle</th><th>Bornes et origine</th><th>Octets modifiés</th></tr></thead><tbody id="loop-rows"></tbody></table></div>
       <p>Lance la capture, active une boucle, change sa durée puis quitte-la. La dernière colonne indique les octets qui ont changé lors de la dernière transition de boucle. Le tempo et les compteurs peuvent aussi les faire varier. Les paquets et identifiants de morceau restent dans le journal local.</p>
       <button id="capture-loop" type="button" class="quiet">Capturer 20 s</button>
       <p id="capture-status" role="status"></p>

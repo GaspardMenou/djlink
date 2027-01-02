@@ -22,7 +22,7 @@ for (let n = 1; n <= colors.length; n++) {
       <span class="onair" id="air-${n}" title="Routage vers le master audio indiqué par le lecteur">AIR —</span>
     </div>
     <div class="wave-area">
-      <div class="wave-head"><span class="badge" id="badge-${n}">Hors ligne</span><span class="play-state" id="play-${n}">Inconnu</span><span id="pitch-${n}">Pitch —</span><span id="key-${n}">Tonalité —</span><div class="deck-signals"><span id="sync-${n}"></span><span class="loop-status" id="loop-${n}">Boucle —</span></div></div>
+      <div class="wave-head"><span class="badge" id="badge-${n}">Hors ligne</span><span class="play-state" id="play-${n}">Inconnu</span><span id="pitch-${n}">Pitch —</span><span id="key-${n}">Tonalité —</span><span class="band-source" id="band-source-${n}"></span><div class="deck-signals"><span id="sync-${n}"></span><span class="loop-times" id="bounds-${n}"></span><span class="loop-status" id="loop-${n}">Boucle —</span></div></div>
       <div class="wave-container"><canvas id="wave-${n}" class="wave-zoom" aria-label="Waveform détaillée du deck ${n}"></canvas><span class="wave-empty" id="wave-empty-${n}">Waveform en attente du matériel</span></div>
       <div class="mixer-row" role="group" data-mixer-deck="${n}" hidden aria-label="Mixer du deck ${n}, lecture seule">
         <div class="mixer-level" role="group" aria-label="Deck ${n}, niveau indisponible">
@@ -35,7 +35,7 @@ for (let n = 1; n <= colors.length; n++) {
         <div class="mixer-fx"><span>Sound Color FX <b>Indisponible</b></span><span>Beat FX <b>Indisponible</b></span></div>
       </div>
       <canvas id="overview-${n}" class="wave-overview" aria-label="Waveform complète du deck ${n}"></canvas>
-      <div class="time-line"><span id="elapsed-${n}">--:--</span><span id="position-info-${n}">Position indisponible</span><div class="cue-list" id="cues-${n}"></div><span id="remaining-${n}">--:--</span></div>
+      <div class="time-line"><span id="elapsed-${n}">--:--</span><span id="position-info-${n}">Position indisponible</span><div class="cue-list" id="cues-${n}"></div><button hidden class="sim-loop" id="sim-loop-${n}" type="button" data-player="${n}" aria-pressed="false" aria-label="Boucle simulée du deck ${n}">↻ Loop</button><span id="remaining-${n}">--:--</span></div>
     </div>`;
   $('decks').append(article);
 }
@@ -98,7 +98,9 @@ function renderLoopDiagnostics(s) {
   if (!$('network-dialog').open) return;
   $('loop-rows').innerHTML = s.decks.map(d => {
     const packet = d.statusAvailable ? `${esc(d.statusFormat)} · ${d.statusBytes} octets` : 'Signal perdu';
-    const bounds = d.loopSource === 'player' ? `${d.loopStart} – ${d.loopEnd} ms` : d.looping ? 'Non transmises' : '—';
+    const bounds = d.loopSource === 'player' ? `${d.loopStart} – ${d.loopEnd} ms` : d.loopInferred && d.loopStart != null
+      ? `≈ ${esc(d.loopStart)} – ${esc(d.loopEnd)} ms · ${d.loopSource === 'position' ? 'positions' : 'grille'}`
+      : d.looping ? 'Non transmises' : '—';
     const changes = (s.loopChanges?.[d.number] || []).map(n => '0x' + n.toString(16)).join(' ');
     return `<tr><th>${d.number}</th><td>${packet}</td><td>${d.emergencyLoop ? 'Urgence' : d.looping == null ? '—' : d.looping ? 'Active' : 'Inactive'}</td><td>${bounds}</td><td class="changes">${changes || '—'}</td></tr>`;
   }).join('');
@@ -119,15 +121,20 @@ $('direct-loops').addEventListener('change', () => {
   directLoops = $('direct-loops').checked;
   localStorage.setItem('djlink.directLoops', String(directLoops));
 });
+function loopBounds(d) {
+  if (!d.statusAvailable || !d.looping || d.loopStart == null || !(d.loopEnd > d.loopStart)) return '';
+  const stamp = ms => formatTime(Math.round(ms)) + '.' + String(Math.round(ms) % 1000).padStart(3,'0');
+  return `${d.loopInferred ? '≈ ' : ''}IN ${stamp(d.loopStart)}   OUT ${stamp(d.loopEnd)}`;
+}
 function loopLabel(d) {
   if (d.statusAvailable && d.emergencyLoop) return 'Boucle d’urgence';
   if (d.statusAvailable && d.slipping && !d.looping) return 'Slip';
   if (!d.statusAvailable || d.looping == null) return 'Boucle —';
   if (!d.looping) return 'Pas de boucle';
   if (d.loopStart == null || d.loopEnd == null) return d.slipping ? '↻ Boucle Slip' : '↻ Boucle active';
-  const label = d.loopBeats ? d.loopBeats + ' beats' : ((d.loopEnd-d.loopStart)/1000).toFixed(2) + ' s';
+  const label = d.loopBeats ? (d.loopBeats === .25 ? '¼' : d.loopBeats) + (d.loopBeats <= 1 ? ' beat' : ' beats') : ((d.loopEnd-d.loopStart)/1000).toFixed(2) + ' s';
   const origin = d.model === 'XDJ-AZ' ? 'AZ' : d.model?.startsWith('CDJ-') ? 'CDJ' : 'Lecteur';
-  return '↻ ' + (d.loopInferred ? '≈ ' : simulation ? '' : origin + ' · ') + label;
+  return '↻ ' + (d.loopInferred ? (d.loopSource === 'position' ? 'Positions ≈ ' : 'Grille ≈ ') : simulation ? '' : origin + ' · ') + label;
 }
 // Xone channel associations live in this page only. They follow one device session, never a replacement.
 const channelMap = new Map();
@@ -425,6 +432,7 @@ function render(s, requestedAt) {
     if (directLoops && d.loopInferred) {
       d.position = d.unwrappedPosition ?? d.position;
       d.loopStart = d.loopEnd = d.loopBeats = null;
+      d.loopInferred = false; d.loopSource = 'status';
     }
     motions.get(d.number).sample(d, receivedAt);
   }
@@ -453,9 +461,27 @@ function render(s, requestedAt) {
     $(`air-${n}`).classList.toggle('active', d.statusAvailable && d.onAir === true);
     $(`pitch-${n}`).textContent = d.pitch == null ? 'Pitch —' : `Pitch ${d.pitch >= 0 ? '+' : ''}${d.pitch.toFixed(2)} %`;
     $(`key-${n}`).textContent = d.key ? `Tonalité ${d.key}` : 'Tonalité —';
+    const bounds = loopBounds(d);
+    updateText($(`bounds-${n}`), bounds);
+    $(`loop-${n}`).title = bounds;
     updateText($(`loop-${n}`), loopLabel(d));
     $(`loop-${n}`).classList.toggle('active', d.statusAvailable && (d.looping === true || d.emergencyLoop === true));
-    const cueMarkup = (d.cues || []).filter(c => c.hotCue > 0).map(c => `<span class="cue" title="${esc(c.label || (c.loopEnd != null ? 'Boucle mémorisée' : 'Hot cue'))}"><b>${esc(String.fromCharCode(64 + c.hotCue))}</b>${formatTime(c.time)}${c.loopEnd != null ? ' ↺' : ''}</span>`).join('');
+    if (simulation) {
+      const toggle = $(`sim-loop-${n}`);
+      toggle.hidden = !(player.session instanceof DjSimulation);
+      toggle.setAttribute('aria-pressed', String(!!d.looping));
+      updateText(toggle, d.looping ? '↻ Sortir' : '↻ Loop');
+    }
+    const cueMarkup = (d.cues || []).filter(c => c.hotCue > 0).map(c => {
+      const letter = String.fromCharCode(64 + c.hotCue);
+      const label = esc(c.label || (c.loopEnd != null ? 'Boucle mémorisée' : 'Hot Cue'));
+      const time = formatTime(c.time);
+      const content = `<b>${esc(letter)}</b><span>${time}${c.loopEnd != null ? ' ↺' : ''}</span>`;
+      if (simulation && player.session instanceof DjSimulation)
+        return `<button class="cue" type="button" data-player="${n}" data-hot-cue="${c.hotCue}"
+          title="${label} · ${time} · Simulation" aria-label="Deck ${n}, Hot Cue ${letter}, ${label}, ${time}, simulation">${content}</button>`;
+      return `<span class="cue" title="${label} · ${time} · Lecture seule">${content}</span>`;
+    }).join('');
     const cueList = $(`cues-${n}`);
     if (cueList.lastMarkup !== cueMarkup) { cueList.innerHTML = cueMarkup; cueList.lastMarkup = cueMarkup; }
     if (simulation) {
@@ -466,6 +492,9 @@ function render(s, requestedAt) {
   }
   if (simulation) {
     globalThis.Regie?.update(s);
+    $('sim-loop-settings').hidden = !(player.session instanceof DjSimulation);
+    updateText($('cue-guide'), player.session instanceof DjSimulation
+      ? 'Hot Cues simulés · A – D' : 'Relecture de capture');
     $('connection').textContent = 'Simulation locale';
     $('live-output').textContent = 'Sans envoi';
     $('notice').hidden = true;
@@ -543,11 +572,12 @@ async function poll() {
       motions.get(n).sample({statusAvailable:false}, performance.now());
       $(`title-${n}`).closest('.deck').classList.add('stale'); $(`title-${n}`).closest('.deck').classList.remove('looping');
       $(`bpm-${n}`).textContent = '—'; $(`badge-${n}`).textContent = 'Connexion perdue'; $(`badge-${n}`).classList.remove('is-master'); $(`play-${n}`).textContent = 'État inconnu'; $(`play-${n}`).classList.remove('playing'); $(`air-${n}`).textContent = 'AIR —'; $(`air-${n}`).classList.remove('active');
+      $(`bounds-${n}`).textContent = ''; $(`loop-${n}`).title = '';
       $(`sync-${n}`).textContent = ''; $(`loop-${n}`).textContent = 'Boucle —'; $(`loop-${n}`).classList.remove('active');
       markBeat(`beats-${n}`, 0, false);
     }
     markBeat('master-beats', 0, false);
-  } finally { setTimeout(poll, 120); }
+  } finally { setTimeout(poll, 60); }
 }
 $('output-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -653,19 +683,24 @@ wavePalette.bind();
 if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
   $('apply').disabled = true; message('Réglage des sorties depuis localhost:8080 sur le PC serveur.');
 }
-let layout = localStorage.getItem('djlink.layout') === 'rows' ? 'rows' : 'grid';
+const layouts = ['grid','rows','mix'];
+const savedLayout = localStorage.getItem('djlink.layout');
+let layout = document.documentElement?.hasAttribute('data-mix') ? 'mix'
+  : layouts.includes(savedLayout) ? savedLayout : 'grid';
 function updateLayout() {
   const count = document.querySelectorAll('.deck:not([hidden])').length;
   $('all-hidden').hidden = count > 0;
-  $('decks').classList.toggle('rows', layout === 'rows');
+  $('mix-guide').hidden = layout !== 'mix';
+  $('decks').classList.toggle('mix', layout === 'mix');
+  $('decks').classList.toggle('rows', layout !== 'grid');
   $('decks').classList.toggle('single', count === 1);
   $('decks').classList.toggle('many', count > 4);
   $('decks').style.setProperty('--count', Math.max(1, count));
   $('decks').style.setProperty('--grid-rows', Math.max(1, Math.ceil(count / 2)));
-  for (const name of ['grid','rows']) $('layout-' + name).setAttribute('aria-pressed', String(layout === name));
+  for (const name of layouts) $('layout-' + name).setAttribute('aria-pressed', String(layout === name));
 }
-for (const name of ['grid','rows']) $('layout-' + name).addEventListener('click', () => {
-  layout = name; localStorage.setItem('djlink.layout', name); updateLayout();
+for (const name of layouts) $('layout-' + name).addEventListener('click', () => {
+  layout = name; localStorage.setItem('djlink.layout', name); updateLayout(); sizeDecks();
 });
 updateLayout();
 function sizeDecks() {
@@ -676,7 +711,7 @@ function sizeDecks() {
 }
 if (typeof ResizeObserver !== 'undefined') {
   const observer = new ResizeObserver(sizeDecks);
-  for (const el of document.querySelectorAll('.topbar, #notice, #sim-controls, #hybrid, #live-inputs, .monitor-toolbar, #mixer-status')) observer.observe(el);
+  for (const el of document.querySelectorAll('.topbar, #notice, #sim-controls, #hybrid, #live-inputs, .monitor-toolbar, #mix-guide, #mixer-status')) observer.observe(el);
   window.addEventListener('resize', sizeDecks);
   sizeDecks();
 }
@@ -704,6 +739,11 @@ function animateWaves(now) {
   if (state && !document.hidden) for (const d of state.decks) {
     if ($(`title-${d.number}`).closest('.deck').hidden) continue;
     const wave = waves.get(d.number);
+    const provenance = wave?.bandSource;
+    updateText($(`band-source-${d.number}`), !wave || wavePalette.mode !== 'bands' ? ''
+      : wave.bands?.length && wave.bands.length === wave.samples?.length
+        ? (provenance === 'simulation' ? '3 bandes · démo' : '3 bandes · expérimental')
+        : provenance === 'blue' ? 'Bleu · source' : provenance === 'rgb' ? 'RVB · source' : 'Original');
     let position = player?.paused ? d.position : motions.get(d.number).position(performance.now(), Number($('smoothing').value));
     const duration = d.duration ? d.duration * 1000 : wave?.duration;
     if (position != null && duration) position = Math.min(duration, Math.max(0, position));
@@ -714,7 +754,7 @@ function animateWaves(now) {
     updateText($(`clock-label-${d.number}`), position == null ? 'Position indisponible' : !transportOnline || !d.statusAvailable ? 'Signal perdu · position figée' : d.positionPrecise ? 'Position reçue' : 'Position estimée');
     updateText($(`remaining-${d.number}`), position != null && duration ? `−${formatTime(Math.max(0, duration - position))}` : '--:--');
     updateText($(`position-info-${d.number}`), position == null ? 'Position indisponible' : !transportOnline || !d.statusAvailable ? 'Signal perdu · position figée' : d.positionPrecise ? 'Position du lecteur' : 'Position estimée par la grille');
-    const display = transportOnline && d.statusAvailable ? d : {...d, looping:false};
+    const display = transportOnline && d.statusAvailable ? d : {...d, looping:false, emergencyLoop:false};
     drawWave($(`wave-${d.number}`), wave, display, position, true);
     drawWave($(`overview-${d.number}`), wave, display, position, false);
   }

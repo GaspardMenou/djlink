@@ -20,6 +20,30 @@
         check(document.documentElement.scrollWidth <= innerWidth + 1, 'simulator overflow');
       }
       check(el('hybrid').hidden, 'hybrid panel outside its setup');
+      el('layout-mix').click();
+      setup.value = 'uptempo'; setup.dispatchEvent(new Event('change'));
+      el('sim-play').click();
+      const lane = el('wave-2').closest('.deck');
+      const other = state.decks[0].position;
+      const cue = state.decks[1].cues[3];
+      el('cues-2').querySelector('[data-hot-cue="4"]').click();
+      check(state.decks[0].position === other && state.decks[1].position === cue.time, 'isolated Hot Cue');
+      check(state.decks[1].bpm === 200, 'uptempo deck');
+      el('sim-loop-size').value = 'unknown';
+      el('sim-loop-2').click();
+      check(lane.classList.contains('looping') && el('loop-2').textContent.includes('Boucle active')
+        && state.decks[1].loopStart === null, 'show loop immediately without fake bounds');
+      el('sim-loop-2').click();
+      check(!lane.classList.contains('looping'), 'loop exit');
+      el('sim-loop-size').value = '0.25';
+      el('sim-loop-2').click();
+      check(state.decks[1].loopEnd - state.decks[1].loopStart === 75, 'quarter beat at 200 BPM');
+      check(document.documentElement.scrollWidth <= innerWidth + 1, 'Mix overflow');
+      check(el('wave-2').clientHeight >= 38, 'Mix wave height');
+      if (innerWidth >= 760) check(el('wave-1').getBoundingClientRect().left === el('wave-2').getBoundingClientRect().left, 'aligned playheads');
+      seek.value = 3000; seek.dispatchEvent(new Event('input'));
+      check(!state.decks[1].looping && state.decks[1].position === 30000, 'scrub restores scripted decks');
+      el('layout-grid').click();
       setup.value = 'hybrid'; setup.dispatchEvent(new Event('change'));
       check(!el('hybrid').hidden && Number(seek.max) === 39999, 'hybrid setup');
       const card = id => document.querySelector(`[data-source="${id}"]`);
@@ -189,6 +213,8 @@
       check(el(`title-${d.number}`).textContent === `Track ${d.number}`, `deck ${d.number}`);
     }
     check(el('loop-1').textContent.includes('8 beats'), 'loop');
+    check(el('bounds-1').textContent.includes('OUT 1:02.000'), 'loop OUT from the first status');
+    check(!el('cues-1').querySelector('button') && el('sim-loop-1').hidden, 'live loop and cues are read-only');
     check(document.querySelectorAll('.onair.active').length === 2 && el('air-1').offsetHeight >= 36, 'ON AIR visibility');
     const withoutBounds = structuredClone(sample);
     Object.assign(withoutBounds.decks[0],{loopStart:null,loopEnd:null,loopBeats:null});

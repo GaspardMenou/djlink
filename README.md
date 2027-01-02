@@ -54,17 +54,24 @@ DJ Link expose dans `/api/state` les champs `sources`, `referenceId` et `lightRe
 
 ## Affichage de la régie
 
+**Mix** aligne les formes d’onde sous une même tête de lecture. Pour l’essayer sur PC seul, exécute `python3 scripts/build-demo.py --mix` et ouvre `target/DJ-Link-Mix.html`. Choisis **Uptempo · 200 BPM**, clique sur **D** pour atteindre les kicks puis sur **↻ Loop**. Le menu **Boucle simulée** règle la taille de la prochaine boucle ou simule une platine qui ne donne pas les bornes. Le curseur de session rétablit le scénario. Les Hot Cues et le bouton Loop agissent uniquement sur le deck simulé. Les repères des vraies platines restent en lecture seule.
+
+**3 bandes** applique la même convention à chaque piste. Les graves sont bleus, les médiums orange et les aigus blancs. Une voix ne se déduit pas de la quantité de médiums. Les noms « Drop » et « Break » de la démo viennent de ses repères écrits à l’avance. Le mode **Original** rétablit les couleurs reçues. Sur matériel, la lecture supplémentaire PWV7 est expérimentale. Le navigateur garde le rendu d’origine en l’absence de bandes. Voir les [divergences entre décodeurs](docs/comparatif-protocoles.md).
+
+Dans **Séquences → Lecteur local**, ouvre ton fichier puis clique sur **Analyser la forme d’onde**. Le navigateur prépare silencieusement l’aperçu en mono à 22 050 Hz, avec des coupures à 200 Hz et 2,5 kHz. Limite de 10 minutes et 64 Mio par fichier. Les canaux en opposition de phase peuvent s’annuler. La lecture audio reste séparée et requiert l’armement du lecteur local.
+
 **Grille** place les decks sur deux colonnes à partir de 940 px de largeur. **Bandes** permet de comparer les morceaux sur toute la largeur. L’interface garde le choix en mémoire et adapte la hauteur des waves à la fenêtre et aux decks affichés. Une fenêtre plus étroite passe sur une colonne. Les boutons numérotés masquent ou réaffichent chaque deck. Les decks vides sont réduits au démarrage.
 
 Le voyant rouge **ON AIR** suit le routage signalé par le lecteur. **OFF AIR** indique un routage inactif et **AIR —** une information inconnue. Ce voyant est indépendant de la lecture, du tempo master et du niveau sonore.
 
 **Couleurs** permet de conserver la wave d’origine, de teinter chaque deck ou de choisir une palette. **Personnalisé** règle les couleurs des pics faibles, moyens et forts dans la vue détaillée et la vue d’ensemble. Le réglage est local au navigateur. Le zoom commun va de **0,5 à 32 secondes** avec le curseur, les boutons +/− ou Ctrl + molette.
 
-**Simulateur** propose quatre configurations avec des morceaux fictifs. Dans les trois premières, le master passe au deck suivant toutes les 30 secondes. Utilise **Pause** ou le curseur pour examiner une transition.
+**Simulateur** propose cinq configurations avec des morceaux fictifs. Hors mode hybride, le master passe au deck suivant toutes les 30 secondes. Utilise **Pause** ou le curseur pour examiner une transition.
 
 | Configuration | Durée | À observer |
 | --- | --- | --- |
 | XDJ-AZ · 4 decks | 2 min | Boucle du deck 3 à 1 min 05 |
+| Uptempo · 200 BPM | 2 min | Quatre pistes, un temps de 300 ms et un quart de temps de 75 ms |
 | 2 CDJ · 3000 et 3000X | 1 min | Passage du master au CDJ-3000X à 30 s |
 | 6 CDJ · 3000 et 3000X | 3 min | Decks 5 et 6 au master à 2 min puis 2 min 30 |
 | Hybride · 2 CDJ, live, Xone:96 | 40 s | Deux CDJ à 150 BPM et une machine qui passe de 148 à 132 BPM |
@@ -151,12 +158,12 @@ Les données viennent de PRO DJ LINK et du dbserver du lecteur. Les CDJ envoient
 - Le compteur `h:m:s.ms` affiche une position de morceau. Il est signalé comme estimé lorsqu’il provient de la grille ; ce n’est pas une sortie SMPTE. Les hot cues ne sont affichés que lorsqu’ils sont réellement fournis.
 - Le lissage **Direct / Normal / Fort** réduit les petits écarts de position. Les corrections de vitesse sont limitées à ±15 % en Normal et ±8 % en Fort pour empêcher les paquets groupés de secouer la wave. Seeks détectés, changement de morceau, pause et reverse se recalent immédiatement. Les retours de boucle utilisent le modulo. Une interruption est extrapolée au maximum une seconde, puis figée ; la dernière wave reste visible. Le lissage n’altère pas les beats MIDI/OSC.
 - Les réponses de titre vides sont réessayées toutes les trois secondes en arrière-plan. Le dernier titre connu est conservé pour la même référence chargée pendant une interruption, puis invalidé lors du changement de morceau ou de lecteur. Si le catalogue ne contient plus cette référence, aucun titre n’est inventé.
-- Les waves sont récupérées sur un worker dédié, une requête à la fois, avec trois secondes avant de réessayer une référence en échec. L’API renvoie immédiatement le cache ou `available:false` ; une réponse lente du catalogue ne bloque pas le monitoring ni les réglages. Un changement de lecteur ou un redémarrage du moteur invalide les waves et le lissage du navigateur, même si les identifiants de morceau sont identiques. Sans données disponibles, l’interface l’indique. L’application ne reçoit ni audio ni stems, et ne reconstitue pas les gestes du jog qui ne sont pas transmis par le lecteur.
+- La forme d’onde de base est publiée avant la requête facultative des bandes sur une tâche séparée. Beat Link peut partager une connexion au catalogue du même lecteur. La tâche de base travaille sur une requête à la fois, avec trois secondes avant de réessayer une référence en échec. L’API renvoie immédiatement le cache ou `available:false` ; une réponse lente du catalogue ne bloque pas le monitoring ni les réglages. Un changement de lecteur ou un redémarrage du moteur invalide les waves et le lissage du navigateur, même si les identifiants de morceau sont identiques. Sans données disponibles, l’interface l’indique. L’application ne reçoit ni audio ni stems, et ne reconstitue pas les gestes du jog qui ne sont pas transmis par le lecteur.
 - La découverte reste active et la connexion est retentée automatiquement après un échec de démarrage. Les caches sont réinitialisés lors d’un changement de lecteur.
 
 ## Boucles et relecture hors ligne
 
-Le statut de boucle est affiché dès sa réception. **AZ** ou **CDJ** indique des bornes fournies par le lecteur, **≈** une estimation et **Boucle active** une boucle dont les bornes sont inconnues. L’option **Réseau → Boucles du lecteur uniquement** masque les estimations et suspend leur utilisation pour le lissage dans cette fenêtre. Elle laisse les données de l’API et les autres écrans inchangés.
+Le statut de boucle est affiché dès sa réception par l’interface. Les points **IN et OUT** apparaissent sur grand écran en vue Mix, au survol du voyant ou dans le diagnostic réseau. OUT est le point de retour dans le morceau. Le voyant s’éteint dès le premier statut hors boucle. [Comparaison des bibliothèques et du format des paquets](docs/comparatif-protocoles.md). **AZ** ou **CDJ** indique des bornes fournies par le lecteur, **≈** une estimation et **Boucle active** une boucle dont les bornes sont inconnues. L’option **Réseau → Boucles du lecteur uniquement** masque les estimations et suspend leur utilisation pour le lissage dans cette fenêtre. Elle laisse les données de l’API et les autres écrans inchangés.
 
 Sur le poste serveur, **Réseau → Boucles en direct** montre le format des statuts, leur taille et les bornes reçues. **Capturer 20 s** enregistre localement les statuts et beats traités. La colonne des octets modifiés compare deux statuts successifs du même morceau et du même format lors d’un changement de boucle. Les écarts sont exprimés en hexadécimal. Un changement simultané peut aussi venir d’un compteur. Ce diagnostic couvre les paquets que le moteur reçoit. [Essai sur AZ](docs/recette-regie.md)
 
