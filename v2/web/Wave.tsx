@@ -300,6 +300,40 @@ export function Wave(props: Props) {
       else return;
       event.preventDefault();
     };
+    // Keep vertical scrolling for one finger. Only a pinch changes the shared scale.
+    let distance = 0;
+    let tap: { x: number; y: number; at: number } | undefined;
+    let lastTap: typeof tap;
+    const touch = (event: TouchEvent) => {
+      const [a, b] = event.targetTouches;
+      if (event.type === 'touchstart' && event.touches.length === 1 && a) {
+        tap = { x: a.clientX, y: a.clientY, at: performance.now() };
+        return;
+      }
+      tap = lastTap = undefined;
+      if (!a || !b || event.touches.length !== 2) {
+        distance = 0;
+        return;
+      }
+      if (event.cancelable) event.preventDefault();
+      const next = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (distance && next) adjust(400 * Math.log(distance / next));
+      distance = next;
+    };
+    const endTouch = (event: TouchEvent) => {
+      distance = 0;
+      if (event.type === 'touchend' && tap && !event.touches.length && performance.now() - tap.at < 300) {
+        if (lastTap && tap.at - lastTap.at < 350 && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < 32) {
+          reset();
+          lastTap = undefined;
+        } else lastTap = tap;
+      } else lastTap = undefined;
+      tap = undefined;
+    };
+    canvas.addEventListener('touchstart', touch, { passive: false });
+    canvas.addEventListener('touchmove', touch, { passive: false });
+    canvas.addEventListener('touchend', endTouch);
+    canvas.addEventListener('touchcancel', endTouch);
     const surface = canvas.parentElement!;
     // Different-sized modules on a custom screen share one pixel scale.
     const ruler = surface.closest<HTMLElement>('.boardGrid, .lanes') ?? surface;
@@ -455,6 +489,10 @@ export function Wave(props: Props) {
     observer.observe(ruler);
     return () => {
       cancelAnimationFrame(frame);
+      canvas.removeEventListener('touchstart', touch);
+      canvas.removeEventListener('touchmove', touch);
+      canvas.removeEventListener('touchend', endTouch);
+      canvas.removeEventListener('touchcancel', endTouch);
       surface.removeEventListener('wheel', wheel);
       canvas.removeEventListener('dblclick', reset);
       canvas.removeEventListener('keydown', keydown);

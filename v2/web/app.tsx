@@ -16,7 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import type { Command, Deck, Size, Snapshot } from '../src/protocol.ts';
-import { useSession } from './connection.ts';
+import { Tablet } from './Tablet.tsx';
+import { useSession, viewer } from './connection.ts';
 import { Workspace } from './Workspace.tsx';
 import { Mixer, useMixer } from './Mixer.tsx';
 import { createZoom, Overview, Wave, type Palette } from './Wave.tsx';
@@ -207,7 +208,7 @@ function preference(key: string) {
 function App() {
   const { snapshot, send, operator, error, warn, ready } = useSession();
   const [page, navigate] = useState(route);
-  const [section, setSection] = useState(location.hash === '#diagnostic' ? 'sources' : 'mix');
+  const [section, setSection] = useState(!viewer && location.hash === '#diagnostic' ? 'sources' : 'mix');
   const [stage, setStage] = useState(false);
   const mixer = useMixer(snapshot?.state.mixer);
   const baseZoom = snapshot?.state.layout.zoom ?? 8;
@@ -230,8 +231,9 @@ function App() {
   }, [palette, above]);
   useEffect(() => {
     const onHash = () => {
+      if (viewer && location.hash.startsWith('#join=')) return location.reload();
       setStage(false);
-      if (location.hash === '#diagnostic') setSection('sources');
+      if (!viewer && location.hash === '#diagnostic') setSection('sources');
       if (location.hash === '#vue') setSection('mix');
       navigate(route());
     };
@@ -257,7 +259,9 @@ function App() {
     return (
       <div className="noSignal">
         <Radio />
-        Connexion à la régie locale…
+        {viewer
+          ? 'Connexion à la régie… Si l’écran reste ici, scanne le code actuel dans Configuration → Tablette sur le PC.'
+          : 'Connexion à la régie locale…'}
       </div>
     );
   const { state, received } = snapshot;
@@ -284,7 +288,7 @@ function App() {
       <option value="below">Infos en bas</option>
     </select>
   );
-  const simulated = ready && !state.mixer && !mixer.source;
+  const simulated = !viewer && ready && !state.mixer && !mixer.source;
   const change: SetFader | undefined =
     simulated && operator ? (deck, value) => send({ type: 'fader', deck, value }) : undefined;
   const feed: Feed = {
@@ -341,7 +345,7 @@ function App() {
       )}
       {page === 'mix' && (
         <main className={stage ? 'stage' : ''}>
-          <div className={above ? 'decks above' : 'decks'}>
+          <div className={(above ? 'decks above' : 'decks') + (viewer ? ' observer' : '')}>
             {decks.map((deck) => (
               <Strip
                 key={deck.id + '-' + state.session + '-' + layout.revision}
@@ -370,48 +374,57 @@ function App() {
       <div hidden={page !== 'configuration'} className="settings">
         <aside>
           <h1>Configuration</h1>
-          {Object.entries({
-            mix: 'Affichage du Mix',
-            sources: 'Mixeur et entrées',
-            simulation: 'Simulation',
-          }).map(([id, title]) => (
+          {Object.entries(
+            viewer
+              ? { mix: 'Affichage du Mix' }
+              : {
+                  mix: 'Affichage du Mix',
+                  sources: 'Mixeur et entrées',
+                  simulation: 'Simulation',
+                  tablet: 'Tablette',
+                }
+          ).map(([id, title]) => (
             <button key={id} aria-pressed={section === id} onClick={() => setSection(id)}>
               {title}
             </button>
           ))}
-          <div className="access">
-            <strong>Commandes de simulation</strong>
-            <p>
-              {operator
-                ? 'Tu peux piloter les lecteurs et publier tes dispositions.'
-                : state.operator
-                  ? 'Un autre écran a les commandes.'
-                  : 'Les commandes sont disponibles.'}
-            </p>
-            <button
-              className={operator ? '' : 'primary'}
-              title={
-                operator
-                  ? 'Libérer les commandes pour un autre écran et continuer à suivre la simulation.'
+          {viewer ? (
+            <div className="access">Tablette · Lecture seule</div>
+          ) : (
+            <div className="access">
+              <strong>Commandes de simulation</strong>
+              <p>
+                {operator
+                  ? 'Tu peux piloter les lecteurs et publier tes dispositions.'
                   : state.operator
-                    ? 'Un autre écran pilote la simulation. Les commandes sont en lecture seule.'
-                    : 'Activer les commandes de simulation sur cet écran. Les autres écrans restent en lecture seule.'
-              }
-              disabled={!ready || (!!state.operator && !operator)}
-              onClick={() => send({ type: operator ? 'release' : 'claim' })}
-            >
-              {operator ? <CircleStop /> : <SlidersHorizontal />}
-              {operator
-                ? 'Passer en lecture seule'
-                : state.operator
-                  ? 'Lecture seule'
-                  : 'Piloter la simulation'}
-            </button>
+                    ? 'Un autre écran a les commandes.'
+                    : 'Les commandes sont disponibles.'}
+              </p>
+              <button
+                className={operator ? '' : 'primary'}
+                title={
+                  operator
+                    ? 'Libérer les commandes pour un autre écran et continuer à suivre la simulation.'
+                    : state.operator
+                      ? 'Un autre écran pilote la simulation. Les commandes sont en lecture seule.'
+                      : 'Activer les commandes de simulation sur cet écran. Les autres écrans restent en lecture seule.'
+                }
+                disabled={!ready || (!!state.operator && !operator)}
+                onClick={() => send({ type: operator ? 'release' : 'claim' })}
+              >
+                {operator ? <CircleStop /> : <SlidersHorizontal />}
+                {operator
+                  ? 'Passer en lecture seule'
+                  : state.operator
+                    ? 'Lecture seule'
+                    : 'Piloter la simulation'}
+              </button>
 
-            <small>
-              {state.clients} {state.clients > 1 ? 'écrans connectés' : 'écran connecté'}
-            </small>
-          </div>
+              <small>
+                {state.clients} {state.clients > 1 ? 'écrans connectés' : 'écran connecté'}
+              </small>
+            </div>
+          )}
         </aside>
         <div hidden={section !== 'mix'}>
           <section className="page preferences">
@@ -431,22 +444,36 @@ function App() {
               <Overview deck={decks[0]} palette={palette} />
             </div>
           </section>
-          <Workspace {...{ state, operator }} save={(layout) => send({ type: 'layout', layout })} />
-          <section className="page keys">
-            <h2>Raccourcis du Mix</h2>
-            <p>
-              Molette ou + et − sur une onde pour zoomer sur toutes les pistes. Double-clic ou 0 pour rétablir
-              le zoom initial.
-            </p>
-            <p>S masque les commandes et agrandit les numéros des platines. Échap revient au Mix.</p>
-          </section>
+          {!viewer && (
+            <Workspace {...{ state, operator }} save={(layout) => send({ type: 'layout', layout })} />
+          )}
+          {viewer ? (
+            <section className="page keys">
+              <h2>Gestes</h2>
+              <p>
+                Écarte ou rapproche deux doigts sur une onde pour régler le zoom des pistes. Un double toucher
+                rétablit le zoom par défaut. Personnalise Mon écran pour garder ta disposition sur cette
+                tablette.
+              </p>
+            </section>
+          ) : (
+            <section className="page keys">
+              <h2>Raccourcis du Mix</h2>
+              <p>
+                Molette ou + et − sur une onde pour zoomer sur toutes les pistes. Double-clic ou 0 pour
+                rétablir le zoom initial.
+              </p>
+              <p>S masque les commandes et agrandit les numéros des platines. Échap revient au Mix.</p>
+            </section>
+          )}
         </div>
-        {section === 'sources' && (
+        {!viewer && section === 'tablet' && <Tablet />}
+        {!viewer && section === 'sources' && (
           <section className="page">
             <Mixer link={state.mixer} {...{ mixer, decks: state.decks, operator, send }} />
           </section>
         )}
-        {section === 'simulation' && <Simulation {...{ state, send, operator }} />}
+        {!viewer && section === 'simulation' && <Simulation {...{ state, send, operator }} />}
       </div>
       <footer>
         {page === 'mix' && (
@@ -475,7 +502,7 @@ function App() {
         )}
         <span className="sourceLabel">
           <i className={ready ? '' : 'red'} />
-          {ready ? mode : 'Déconnecté'}
+          {ready ? (viewer ? mode + ' · Lecture seule' : mode) : 'Déconnecté'}
         </span>
         {page === 'configuration' && <span className="event">{state.event}</span>}
         {stage && <span>Échap</span>}

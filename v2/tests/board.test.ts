@@ -1,3 +1,5 @@
+import { Engine } from '../src/engine.ts';
+import { resolveDecks, type Source } from '../src/board.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arrange, initialBoard, parseBoard, vacant } from '../src/board.ts';
@@ -51,4 +53,44 @@ test('formats compacts et voies du mixeur sans doublon', () => {
   for (const tile of initialBoard.tiles.filter((t) => ['time', 'air', 'master'].includes(t.kind))) {
     assert.equal(parseBoard({ revision: 0, tiles: [{ ...tile, w: 1, h: 1 }] }).tiles[0].h, 1);
   }
+});
+
+test('sources dynamiques : deux groupes, fondu, reprise et perte de signal', () => {
+  const decks = new Engine(0).snapshot(0);
+  const ids = (source: Source) => resolveDecks({ ...initialBoard.tiles[0], source }, decks).map((d) => d.id);
+  assert.deepEqual(ids('pair12'), [1]);
+  assert.deepEqual(ids('pair34'), [3]);
+  decks[3].playing = true;
+  assert.deepEqual(ids('pair34'), [4]);
+  decks[1].onAir = decks[2].onAir = true;
+  assert.deepEqual(ids('allAir'), [1, 2, 3]);
+  assert.deepEqual(ids('pair34'), [3]);
+  decks[0].onAir = false;
+  assert.deepEqual(ids('pair12'), [2]);
+  assert.deepEqual(ids('air1'), [2]);
+  assert.deepEqual(ids('air2'), [3]);
+  decks[0].master = false;
+  decks[2].master = true;
+  assert.deepEqual(ids('air1'), [3]);
+  assert.deepEqual(ids('air2'), [2]);
+  decks[2].online = false;
+  decks[1].onAir = null;
+  assert.deepEqual(ids('allAir'), []);
+  assert.deepEqual(ids('air1'), []);
+  assert.deepEqual(ids('air2'), []);
+  assert.deepEqual(ids('master'), []);
+  assert.deepEqual(ids('pair34'), [4]);
+  decks[3].online = false;
+  assert.deepEqual(ids('pair34'), []);
+});
+
+test('la source est conservée à la sauvegarde, une affectation fixe reste fixe', () => {
+  const single = (fields: object) =>
+    parseBoard({ revision: 0, tiles: [{ ...initialBoard.tiles[0], ...fields }] }).tiles[0];
+  for (const source of ['pair12', 'pair34', 'air1', 'air2', 'master'])
+    assert.equal(single({ source }).source, source);
+  assert.equal(single({ source: undefined, deck: 4 }).source, undefined);
+  for (const source of [null, '', 'other', 'allAir', 1, {}]) assert.throws(() => single({ source }));
+  assert.throws(() => single({ kind: 'mixer' }));
+  assert.throws(() => single({ kind: 'master' }));
 });

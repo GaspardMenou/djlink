@@ -27,6 +27,8 @@ import {
   initialBoard,
   modules,
   parseBoard,
+  resolveDecks,
+  type Source,
   singleton,
   vacant,
   type Kind,
@@ -35,6 +37,7 @@ import {
 } from '../src/board.ts';
 import { Air, hasReturn, Console, Player, pad, remaining, type Feed, type SetFader } from './Cabin.tsx';
 import { Wave, Overview, type createZoom } from './Wave.tsx';
+import { viewer } from './connection.ts';
 import './personal.css';
 
 type Live = { change?: SetFader; feed: Feed; received: number; zoom: ReturnType<typeof createZoom> };
@@ -58,16 +61,82 @@ function loadLocal() {
   }
 }
 
+const sourceLabels: Record<Source, string> = {
+  pair12: 'Auto · 1–2',
+  pair34: 'Auto · 3–4',
+  air1: 'ON AIR · principale',
+  air2: 'ON AIR · seconde',
+  allAir: 'Toutes les ON AIR',
+  master: 'Tempo master',
+};
+function SourceSelect({ tile, update, label }: { tile: Tile; update: (tile: Tile) => void; label: string }) {
+  return (
+    <select
+      aria-label={label}
+      value={tile.source ?? tile.deck}
+      onChange={(e) => {
+        const value = e.target.value;
+        update(
+          Number(value)
+            ? { ...tile, deck: Number(value), source: undefined }
+            : { ...tile, source: value as Source }
+        );
+      }}
+    >
+      <optgroup label="Suivi automatique">
+        {Object.entries(sourceLabels).map(
+          ([id, name]) =>
+            (id !== 'allAir' || tile.kind === 'air' || tile.kind === 'time') && (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            )
+        )}
+      </optgroup>
+      <optgroup label="Platine fixe">
+        {[1, 2, 3, 4].map((id) => (
+          <option key={id} value={id}>
+            {pad(id)}
+          </option>
+        ))}
+      </optgroup>
+    </select>
+  );
+}
+
 function Content({ tile, feed, received, zoom, change }: Live & { tile: Tile }) {
   const { kind, deck } = tile;
   if (kind === 'mixer') return <Console feed={feed} visible={tile.visible} change={change} />;
-  const d = kind === 'master' ? feed.decks.find((d) => d.master) : feed.decks.find((d) => d.id === deck);
-  if (!d?.online)
+  const matches = resolveDecks(tile, feed.decks);
+  const d = matches[0];
+  if (!d?.online) {
+    const unknown = feed.decks.some((d) => !d.online || d.onAir === null);
+    const message =
+      kind === 'master' || tile.source === 'master'
+        ? 'Sans master'
+        : !tile.source
+          ? 'Platine ' + pad(deck) + ' hors ligne'
+          : tile.source === 'pair12' || tile.source === 'pair34'
+            ? sourceLabels[tile.source] + ' hors ligne'
+            : unknown
+              ? 'Diffusion inconnue'
+              : tile.source === 'air2'
+                ? 'Pas de seconde piste'
+                : 'Aucune piste ON AIR';
+    return <div className="noSignal">{message}</div>;
+  }
+  if (tile.source === 'allAir') {
     return (
-      <div className="noSignal">
-        {kind === 'master' ? 'Sans master' : 'Platine ' + pad(deck) + ' hors ligne'}
+      <div className="simultaneous" data-count={matches.length}>
+        {matches.map((item) => (
+          <div key={item.id} className="reading">
+            <span>Platine {pad(item.id)}</span>
+            {kind === 'time' ? <b>{remaining(item)}</b> : <Air deck={item} />}
+          </div>
+        ))}
       </div>
     );
+  }
   if (kind === 'player') return <Player deck={d} palette={feed.palette} received={received} zoom={zoom} />;
   if (kind === 'wave')
     return (
@@ -87,7 +156,7 @@ function Content({ tile, feed, received, zoom, change }: Live & { tile: Tile }) 
     return (
       <div className="song">
         <strong>
-          {pad(deck)} · {d.title}
+          {pad(d.id)} · {d.title}
         </strong>
         <span>{d.artist}</span>
         <div className="overview">
@@ -182,16 +251,18 @@ function ModuleSettings({
       ) : (
         kind !== 'master' && (
           <label>
-            Platine{' '}
-            <select value={tile.deck} onChange={(e) => update({ ...tile, deck: Number(e.target.value) })}>
-              {feed.decks.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {pad(d.id)}
-                </option>
-              ))}
-            </select>
+            Source <SourceSelect tile={tile} label="Source du module" update={update} />
           </label>
         )
+      )}
+      {tile.source && tile.source !== 'master' && (
+        <small className="sourceHint">
+          {tile.source === 'pair12' || tile.source === 'pair34'
+            ? 'ON AIR en priorité, puis la platine en lecture.'
+            : tile.source === 'allAir'
+              ? 'Toutes les platines en diffusion simultanée.'
+              : 'En cas de fondu, le master passe en premier, puis le plus petit numéro.'}
+        </small>
       )}
       <button className="removeTile" onClick={remove}>
         Retirer
@@ -303,7 +374,8 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
     const deck =
       live.feed.decks.find((d) => !view.tiles.some((t) => t.kind === kind && t.deck === d.id))?.id ?? 1;
     const { w, h } = modules[kind];
-    return { id, kind, deck, x: 0, y: 0, w, h };
+    const source = kind === 'time' ? 'air1' : kind === 'air' ? 'allAir' : undefined;
+    return { id, kind, deck, source, x: 0, y: 0, w, h };
   }
   function add(kind: Kind) {
     const tile = vacant(view.tiles, newTile(kind));
@@ -444,28 +516,31 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
               {notice ||
                 (stale
                   ? 'Le serveur a changé. Recharge ou garde une copie locale.'
-                  : !operator
-                    ? 'Pour publier, prends la main dans Configuration.'
-                    : 'Glisse les modules et ajuste leur taille par le coin.')}
+                  : viewer
+                    ? 'Les changements restent sur cette tablette.'
+                    : !operator
+                      ? 'Pour publier, prends la main dans Configuration.'
+                      : 'Glisse les modules et ajuste leur taille par le coin.')}
             </span>
             <button onClick={keep} className="primary">
               <Monitor />
               Garder ici
             </button>
-            {stale ? (
-              <button onClick={follow}>Recharger le serveur</button>
-            ) : (
-              <button
-                disabled={!operator}
-                onClick={() => {
-                  setPending(view);
-                  save(view);
-                }}
-              >
-                <Server />
-                Publier
-              </button>
-            )}
+            {!viewer &&
+              (stale ? (
+                <button onClick={follow}>Recharger le serveur</button>
+              ) : (
+                <button
+                  disabled={!operator}
+                  onClick={() => {
+                    setPending(view);
+                    save(view);
+                  }}
+                >
+                  <Server />
+                  Publier
+                </button>
+              ))}
           </>
         ) : (
           <>
@@ -525,7 +600,7 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
       <div className="boardScroll">
         <div className="boardGrid" ref={grid}>
           {tiles.map((tile) => {
-            const { kind, id, deck, x, y, w, h } = tile;
+            const { kind, id, x, y, w, h } = tile;
             const name = modules[kind].label + ' ' + id;
             return (
               <section
@@ -551,21 +626,11 @@ export function Personal({ active, board = initialBoard, operator, save, ...live
                       <span>{modules[kind].label}</span>
                     </button>
                     {kind !== 'master' && kind !== 'mixer' && (
-                      <select
-                        aria-label={'Platine pour ' + name}
-                        value={deck}
-                        onChange={(e) =>
-                          edit(
-                            view.tiles.map((t) => (t.id === id ? { ...t, deck: Number(e.target.value) } : t))
-                          )
-                        }
-                      >
-                        {live.feed.decks.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {pad(d.id)}
-                          </option>
-                        ))}
-                      </select>
+                      <SourceSelect
+                        tile={tile}
+                        label={'Platine pour ' + name}
+                        update={(next) => edit(view.tiles.map((t) => (t.id === id ? next : t)))}
+                      />
                     )}
                     <button
                       aria-label={'Réglages ' + name}

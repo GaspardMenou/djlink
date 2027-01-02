@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { MixerMonitor } from './mixer.ts';
 import { initialBoard, parseBoard } from './board.ts';
+import { localAdapters, screenShare } from './sharing.ts';
 import { Engine } from './engine.ts';
 import { parseLayout, type Command, type Snapshot, type Layout, type Frame } from './protocol.ts';
 
@@ -19,10 +20,12 @@ export async function startServer({
   port,
   directory,
   mixer,
+  adapters = localAdapters,
 }: {
   port: number;
   directory: string;
   mixer?: MixerMonitor;
+  adapters?: typeof localAdapters;
 }) {
   const session = randomUUID();
   const engine = new Engine(performance.now());
@@ -73,7 +76,7 @@ export async function startServer({
   const board = store('board', initialBoard, parseBoard);
 
   let authority = '';
-  const http = createServer((req, res) => {
+  function serve(req: IncomingMessage, res: ServerResponse, authority: string) {
     const asset = assets.get(req.url ?? '');
     if (req.headers.host !== authority || req.method !== 'GET' || !asset) {
       res.writeHead(404).end();
@@ -90,14 +93,18 @@ export async function startServer({
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
       'Content-Security-Policy':
-        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ws://" +
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://" +
         authority +
         "; frame-ancestors 'none'; base-uri 'none'",
     });
     res.end(readFileSync(url));
+  }
+  const http = createServer((req, res) => {
+    if (req.url === '/sharing') void share.handle(req, res, authority);
+    else serve(req, res, authority);
   });
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
-  const peers = new Map<WebSocket, { id: string; alive: boolean }>();
+  const peers = new Map<WebSocket, { id: string; alive: boolean; viewer: boolean }>();
   let seq = 0,
     operator: string | null = null;
   let stopping = false;
@@ -152,53 +159,75 @@ export async function startServer({
     }
     broadcast();
   }
-  http.on('upgrade', (req, socket, head) => {
-    if (
-      stopping ||
-      req.headers.host !== authority ||
-      req.headers.origin !== 'http://' + authority ||
-      req.url !== '/stream' ||
-      peers.size >= 16
-    ) {
-      socket.on('error', () => socket.destroy());
-      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-      return;
-    }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      const peer = { id: randomUUID(), alive: true };
-      peers.set(ws, peer);
-      const send = (frame: Frame) => ws.send(JSON.stringify(frame));
-      ws.on('error', () => ws.terminate());
-      ws.on('pong', () => {
-        peer.alive = true;
-      });
-      ws.on('close', () => {
-        peers.delete(ws);
-        if (operator === peer.id) {
-          operator = null;
-          event = 'Écran de commande déconnecté';
-        }
+  function attach(
+    server: Server,
+    authority: string,
+    protocol?: string,
+    allowed?: (req: IncomingMessage) => boolean
+  ) {
+    const viewer = !!protocol;
+    server.on('upgrade', (req, socket, head) => {
+      if (
+        stopping ||
+        (allowed && !allowed(req)) ||
+        req.headers['sec-websocket-protocol'] !== protocol ||
+        (viewer && peers.size >= 12) ||
+        req.headers.host !== authority ||
+        req.headers.origin !== 'http://' + authority ||
+        req.url !== '/stream' ||
+        peers.size >= 16
+      ) {
+        socket.on('error', () => socket.destroy());
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        return;
+      }
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        const peer = { id: randomUUID(), alive: true, viewer };
+        peers.set(ws, peer);
+        const send = (frame: Frame) => ws.send(JSON.stringify(frame));
+        ws.on('error', () => ws.terminate());
+        ws.on('pong', () => {
+          peer.alive = true;
+        });
+        ws.on('close', () => {
+          peers.delete(ws);
+          if (operator === peer.id) {
+            operator = null;
+            event = 'Écran de commande déconnecté';
+          }
+          broadcast();
+        });
+        ws.on('message', (data, binary) => {
+          if (viewer) return ws.close(1008, 'Lecture seule');
+          if (binary) return ws.close(1003);
+          try {
+            command(peer.id, JSON.parse(data.toString()));
+          } catch (error) {
+            const message =
+              error instanceof Error && !(error instanceof SyntaxError) ? error.message : 'Message invalide.';
+            send({ v: 2, type: 'error', message });
+          }
+        });
+        send({ v: 2, type: 'hello', id: peer.id });
         broadcast();
       });
-      ws.on('message', (data, binary) => {
-        if (binary) return ws.close(1003);
-        try {
-          command(peer.id, JSON.parse(data.toString()));
-        } catch (error) {
-          const message =
-            error instanceof Error && !(error instanceof SyntaxError) ? error.message : 'Message invalide.';
-          send({ v: 2, type: 'error', message });
-        }
-      });
-      send({ v: 2, type: 'hello', id: peer.id });
-      broadcast();
     });
+  }
+  const share = screenShare({
+    adapters,
+    serve,
+    attach,
+    count: () => [...peers.values()].filter((p) => p.viewer).length,
+    disconnect: () => {
+      for (const [ws, peer] of peers) if (peer.viewer) ws.terminate();
+    },
   });
   http.listen(port, '127.0.0.1');
   await once(http, 'listening');
   const addr = http.address();
   if (!addr || typeof addr === 'string') throw new Error('Port local indisponible');
   authority = '127.0.0.1:' + addr.port;
+  attach(http, authority);
   const ticks = setInterval(broadcast, 100);
   const heartbeat = setInterval(() => {
     for (const [ws, peer] of peers) {
@@ -213,6 +242,7 @@ export async function startServer({
     url: 'http://' + authority,
     async close() {
       stopping = true;
+      await share.stop();
       clearInterval(ticks);
       clearInterval(heartbeat);
       for (const ws of peers.keys()) ws.terminate();

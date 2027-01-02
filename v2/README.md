@@ -13,7 +13,18 @@ npm run build
 npm start
 ```
 
-Ouvrir [la régie locale](http://127.0.0.1:8282) et garder le terminal ouvert. L'adresse exacte est aussi affichée au lancement. Le port peut être changé avec `DJLINK_V2_PORT`. Ctrl+C arrête le moteur. Le serveur web n’écoute que sur la boucle locale IPv4. Un autre poste du réseau ne peut pas s’y connecter. Le droit de commande est attaché à une connexion locale. Il n’y a pas d’authentification réseau dans ce prototype.
+Ouvrir [la régie locale](http://127.0.0.1:8282) et garder le terminal ouvert. L'adresse exacte est aussi affichée au lancement. Le port peut être changé avec `DJLINK_V2_PORT`. Ctrl+C arrête le moteur. Par défaut, le serveur écoute uniquement sur la boucle locale IPv4. Seuls les navigateurs de ce PC peuvent prendre la main.
+
+### Suivre la régie sur iPad
+
+1. Relier le PC au réseau privé de régie, de préférence par Ethernet. Connecter la tablette au Wi-Fi du même sous-réseau IPv4. Le routeur doit autoriser les échanges entre appareils. Un câble direct entre le Pi et le PC ne crée pas de Wi-Fi.
+2. Sur le PC, ouvrir **Configuration → Tablette**, sélectionner l’adresse du réseau de régie et cliquer sur **Activer le partage**. Éviter les interfaces VPN. Si nécessaire, autoriser le port TCP affiché dans le pare-feu uniquement pour le réseau privé.
+3. Scanner le QR code dans l’appareil photo et ouvrir dans Safari. Le lien est aussi disponible sous **Afficher le lien**. Tourner la tablette pour changer de format. Écarter ou rapprocher deux doigts sur une onde pour zoomer toutes les pistes de cet écran. Toucher deux fois pour réinitialiser.
+4. **Arrêter le partage** coupe les écrans distants et invalide leur invitation. Un redémarrage du serveur désactive le partage. Si le PC change d’adresse, arrêter et réactiver le partage puis scanner le nouveau code.
+
+Le deuxième serveur écoute sur l’adresse privée choisie et le même port TCP. L’invitation est créée sur le PC et reste valable jusqu’à l’arrêt. Le navigateur la garde pour cet onglet. Le serveur refuse les commandes distantes, y compris les publications de disposition. **Garder ici** enregistre un écran propre au navigateur et à l’adresse du serveur. L’iPad suit la simulation ou les entrées LINK du serveur. Le MIDI USB local d’un onglet PC ne lui est pas transmis.
+
+**Confidentialité** · Le transport HTTP et WebSocket est en clair. Toute personne du sous-réseau qui obtient l’invitation peut lire le flux. Réserver ce mode au réseau de régie de confiance, sans redirection de port, sans Wi-Fi public et sans partage du QR code. Il ne donne aucun accès à la gestion HTTPS du Pi.
 
 ### Les quatre vues
 
@@ -33,6 +44,13 @@ Le module Mixeur de **Mon écran** accepte lui aussi les gestes du pilote hors �
 Dans **Mon écran → Personnaliser**, glisser un module depuis la barre ou cliquer pour l’ajouter. Choisir la platine avec le sélecteur du module. Déplacer par la poignée du haut, redimensionner par le coin inférieur droit. Les flèches du clavier agissent sur la poignée sélectionnée. L’aperçu se réorganise pendant le geste, les lecteurs continuent à défiler. Échap interrompt le geste. La flèche de retour annule la dernière modification. Le bouton **Annuler** quitte le brouillon.
 
 Ouvrir les réglages d’un module pour choisir sa largeur et sa hauteur ou passer directement au format **Compact**. Les compteurs et la diffusion peuvent occuper une case. Une onde ou un morceau utilisent au minimum deux colonnes sur une ligne. Une platine ou un mixeur tiennent sur deux colonnes et deux lignes.
+
+Dans **Personnaliser → Réglages du module → Source**, choisir une platine fixe ou un suivi automatique. Le modèle initial propose deux ondes pour les groupes **1–2** et **3–4**, la diffusion simultanée et le décompte principal. Les écrans déjà enregistrés gardent leurs affectations. Le bouton **Modèle initial** permet d’essayer ce réglage dans un brouillon.
+
+- **Auto · 1–2** et **Auto · 3–4** suivent la platine ON AIR de la paire. Sans diffusion confirmée, elles privilégient une platine en lecture, puis une platine en ligne. L’état OFF AIR ou inconnu reste affiché.
+- **ON AIR · principale** et **ON AIR · seconde** suivent uniquement les diffusions confirmées. Pendant un fondu, le master a priorité s’il est diffusé, puis le plus petit numéro. La position des faders ne décide jamais de la diffusion.
+- **Toutes les ON AIR** affiche les platines diffusées simultanément dans un module Diffusion ou Temps restant. Le décompte reste associé à son numéro. En l’absence de source confirmée, aucun décompte n’est inventé.
+- **Tempo master** suit le master même s’il n’est pas à l’antenne.
 
 Le mixeur et le tempo master sont uniques. À la restauration d’un ancien écran avec des doublons, seule la première instance de chacun est retenue. Dans les réglages du mixeur, choisir les voies manuellement ou activer **Voies reçues**. Ce filtre conserve toute platine en ligne dont la position ou la diffusion est connue, y compris un fader fermé ou une voie OFF AIR. La sélection manuelle suit les platines si le routage change.
 

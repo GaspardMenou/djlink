@@ -1,6 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Command, Frame, Snapshot } from '../src/protocol.ts';
 
+export const viewer = location.pathname === '/view';
+function invitation() {
+  const token = location.hash.match(/^#join=([a-f0-9]{48})$/)?.[1];
+  try {
+    if (token) {
+      sessionStorage.setItem('djlink.view', token);
+      history.replaceState(null, '', '/view#mix');
+    }
+    return token ?? sessionStorage.getItem('djlink.view');
+  } catch {
+    return token;
+  }
+}
+const token = viewer ? invitation() : null;
+
 export function useSession() {
   const socket = useRef<WebSocket | null>(null);
   const [id, identify] = useState('');
@@ -12,7 +27,8 @@ export function useSession() {
       stopped = false,
       last = performance.now();
     function connect() {
-      const ws = new WebSocket('ws://' + location.host + '/stream');
+      if (viewer && !token) return;
+      const ws = new WebSocket('ws://' + location.host + '/stream', viewer ? ['djlink.' + token] : []);
       socket.current = ws;
       last = performance.now();
       ws.onmessage = ({ data }) => {
@@ -28,13 +44,22 @@ export function useSession() {
         }
       };
       ws.onclose = () => {
-        if (stopped) return;
+        if (stopped || ws !== socket.current) return;
         setReady(false);
         identify('');
         retry = window.setTimeout(connect, 900);
       };
     }
     connect();
+    function resume() {
+      if (document.hidden || stopped) return;
+      if (socket.current?.readyState === WebSocket.CLOSED) {
+        window.clearTimeout(retry);
+        connect();
+      }
+    }
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
     const watchdog = window.setInterval(() => {
       if (performance.now() - last > 1500) {
         setReady(false);
@@ -43,12 +68,15 @@ export function useSession() {
     }, 400);
     return () => {
       stopped = true;
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
       window.clearTimeout(retry);
       window.clearInterval(watchdog);
       socket.current?.close();
     };
   }, []);
   const send = (command: Command) => {
+    if (viewer) return;
     if (!ready || socket.current?.readyState !== WebSocket.OPEN) return warn('Serveur indisponible.');
     warn('');
     socket.current.send(JSON.stringify(command));

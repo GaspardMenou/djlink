@@ -1,3 +1,4 @@
+import { testTablet } from './tablet.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -509,6 +510,7 @@ try {
   await b.getByText(/Signal perdu/).waitFor();
   assert.deepEqual(errors, []);
   console.log('OK · Deux écrans, boucles, perte, reconnexion, disposition, 7 formats.');
+  await testTablet(browser);
 } finally {
   await browser.close();
   await srv.close();

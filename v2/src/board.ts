@@ -1,3 +1,5 @@
+import type { Deck } from './protocol.ts';
+
 // Logical units keep a saved screen independent of the monitor's resolution.
 export const columns = 12;
 export const rows = 48;
@@ -12,10 +14,13 @@ export const modules = {
   track: { label: 'Morceau', w: 4, h: 2, minW: 2, minH: 1 },
 };
 export type Kind = keyof typeof modules;
+export const sources = ['pair12', 'pair34', 'air1', 'air2', 'allAir', 'master'] as const;
+export type Source = (typeof sources)[number];
 export type Tile = {
   id: number;
   kind: Kind;
   deck: number;
+  source?: Source;
   visible?: 'auto' | number[];
   x: number;
   y: number;
@@ -26,14 +31,35 @@ export type Board = { revision: number; tiles: Tile[] };
 export const initialBoard: Board = {
   revision: 0,
   tiles: [
-    { id: 1, kind: 'wave', deck: 1, x: 0, y: 0, w: 8, h: 2 },
-    { id: 2, kind: 'wave', deck: 2, x: 0, y: 2, w: 8, h: 2 },
+    { id: 1, kind: 'wave', deck: 1, source: 'pair12', x: 0, y: 0, w: 8, h: 2 },
+    { id: 2, kind: 'wave', deck: 3, source: 'pair34', x: 0, y: 2, w: 8, h: 2 },
     { id: 3, kind: 'mixer', deck: 1, x: 8, y: 0, w: 4, h: 6 },
     { id: 4, kind: 'master', deck: 1, x: 0, y: 4, w: 2, h: 2 },
-    { id: 5, kind: 'air', deck: 1, x: 2, y: 4, w: 3, h: 2 },
-    { id: 6, kind: 'time', deck: 2, x: 5, y: 4, w: 3, h: 2 },
+    { id: 5, kind: 'air', deck: 1, source: 'allAir', x: 2, y: 4, w: 3, h: 2 },
+    { id: 6, kind: 'time', deck: 1, source: 'air1', x: 5, y: 4, w: 3, h: 2 },
   ],
 };
+
+// Deterministic across browsers, even if a tablet joins in the middle of a fade.
+// The fader level is never evidence that a player is on air.
+export function resolveDecks(tile: Tile, decks: Deck[]): Deck[] {
+  const source = tile.kind === 'master' ? 'master' : tile.source;
+  if (!source) return decks.filter((d) => d.id === tile.deck);
+  const online = decks.filter((d) => d.online);
+  if (source === 'master') return online.filter((d) => d.master).slice(0, 1);
+  const priority = (a: Deck, b: Deck) => Number(b.master) - Number(a.master) || a.id - b.id;
+  const live = online.filter((d) => d.onAir === true).sort(priority);
+  if (source === 'allAir') return live;
+  if (source === 'air1') return live.slice(0, 1);
+  if (source === 'air2') return live.slice(1, 2);
+  const pair = (d: Deck) => d.id <= 2 === (source === 'pair12');
+  const current = live.find(pair);
+  if (current) return [current];
+  return online
+    .filter(pair)
+    .sort((a, b) => Number(b.playing) - Number(a.playing) || priority(a, b))
+    .slice(0, 1);
+}
 
 const overlaps = (a: Tile, b: Tile) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -58,7 +84,16 @@ export function parseBoard(value: unknown, restore = false): Board {
     const { id, kind, deck, x, y, w, h } = raw;
     const spec = modules[kind];
     const tile: Tile = { id, kind, deck, x, y, w, h };
-    const { visible } = raw;
+    const { source, visible } = raw;
+    if (source !== undefined) {
+      if (
+        singleton(kind) ||
+        !sources.includes(source) ||
+        (source === 'allAir' && kind !== 'time' && kind !== 'air')
+      )
+        throw invalid;
+      tile.source = source;
+    }
     if (visible !== undefined) {
       if (
         kind !== 'mixer' ||

@@ -13,7 +13,7 @@ with ZipFile(OUTPUT, 'w', ZIP_DEFLATED) as archive:
             if file.is_file() and file != ROOT / 'web/index.html':
                 archive.write(file, file.relative_to(ROOT))
     archive.write(ROOT.parent / 'LICENSE', 'LICENSE.txt')
-    for lib in ('react', 'react-dom', 'lucide-react', 'scheduler'):
+    for lib in ('react', 'react-dom', 'lucide-react', 'scheduler', 'qrcode.react'):
         archive.write(ROOT / 'node_modules' / lib / 'LICENSE', 'licenses/' + lib + '.txt')
     archive.writestr('Lancer DJ Link.cmd', '@echo off\r\ncd /d "%~dp0"\r\nnode src/start.ts\r\npause\r\n')
     archive.write(ROOT / 'Lancer DJ Link.command', 'Lancer DJ Link.command')
@@ -29,7 +29,10 @@ Pour arrêter le serveur, faire Ctrl+C dans le terminal.
 Molette sur une piste pour zoomer sur toutes les pistes de cet écran, double-clic pour réinitialiser. S pour la vue Scène.
 Les faders verts à droite des ondes suivent les positions connues, sans commande physique.
 Dans Configuration > Mixeur et entrées, régler les faders et les témoins ON AIR de la simulation indépendamment.
-Quatre platines fictives sans son, sans accès réseau externe ni sortie physique.
+Quatre platines fictives sans son ni sortie physique. Partage désactivé au démarrage.
+Pour un iPad sur le même réseau privé, ouvrir Configuration > Tablette et scanner le QR code.
+Lecture seule par HTTP non chiffré. Arrêter le partage pour invalider le lien. Voir README.md.
+Mon écran > Personnaliser > Réglages du module > Source permet de suivre une paire ou les platines ON AIR.
 Entrées MIDI USB et LINK passif facultatives. Voir README.md pour les limites et le lancement.
 Dans Cabine, Activer les faders prend la main sur la simulation. Les entrées physiques restent en lecture seule.
 Dans Mon écran, les réglages de chaque module donnent accès au format Compact et au choix des voies du mixeur.

@@ -160,3 +160,98 @@ footer .sourceLabel {
     font-size: 11px;
   }
 }
+#root {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.invite {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.invite > div {
+  flex: 1;
+  min-width: min(100%, 230px);
+}
+.invite svg {
+  width: 208px;
+  height: 208px;
+}
+.invite details {
+  margin: 14px 0;
+}
+.invite summary {
+  cursor: pointer;
+  color: var(--soft);
+}
+.invite code {
+  overflow-wrap: anywhere;
+  user-select: all;
+  display: block;
+  padding: 10px 0;
+}
+.tablet [role='alert'] {
+  color: #ffaaa7;
+}
+.observer .controls {
+  display: none;
+}
+.observer .identity {
+  grid-template-columns: minmax(240px, 34%) auto minmax(0, 1fr);
+}
+.observer .overview {
+  margin: 0;
+}
+@media (max-width: 810px) {
+  .observer .identity {
+    grid-template-columns: minmax(0, 1fr) 100px;
+  }
+}
+@media (pointer: coarse) {
+  header nav a,
+  .boardTools button,
+  .boardTools .button,
+  .library button,
+  .moduleOptions button,
+  .moduleOptions select,
+  .tools button,
+  .tools select,
+  .resize,
+  .settings button,
+  .settings select {
+    min-height: 38px;
+  }
+  .editing .boardGrid {
+    --step: max(105px, calc((100dvh - 220px) / 6));
+  }
+  .tools .grip,
+  .resize {
+    touch-action: none;
+  }
+  .wave canvas {
+    touch-action: pan-y;
+  }
+  .moduleOptions select,
+  .settings select {
+    font-size: 16px;
+  }
+}
+@media (pointer: coarse) {
+  @container tile (max-width:145px) {
+    .editing .tile > .reading,
+    .editing .tile > .simultaneous {
+      padding-bottom: 22px;
+    }
+    .editing .resize {
+      min-height: 22px;
+      width: 100%;
+      justify-content: end;
+    }
+    .editing .tile > .player .playerStatus {
+      padding-bottom: 23px;
+    }
+  }
+}
