@@ -25,9 +25,9 @@ Chaque piste occupe toute la largeur. Dans **Mix** sur grand écran, ou **Dispos
 | RGB | Les contributions des graves, médiums et aigus se mélangent. Les attaques graves tirent vers le rouge, les médiums vers le jaune ou le vert et les aigus vers le bleu. |
 | Contraste | Graves rouges, médiums jaunes, aigus bleus. Cette palette est propre à DJ Link. |
 
-Les formes d’onde sont synthétiques. Elles ne détectent ni voix ni drops. La molette ou le défilement vertical du trackpad zoome progressivement sur la seule piste survolée, même en lecture seule. Double-cliquer sur l’onde pour revenir au réglage initial. Au clavier, sélectionner l’onde avec Tab puis utiliser +, − ou 0. Le zoom du navigateur reste disponible avec Ctrl ou Cmd. Le raccourci **S** masque les commandes et agrandit les identifiants. **Échap** revient à la régie. Le plein écran reste celui du navigateur.
+Les formes d’onde sont synthétiques. Elles ne détectent ni voix ni drops. La molette ou le défilement vertical du trackpad sur une onde règle progressivement le zoom de **toutes les pistes de cet écran**, même en lecture seule. Une seconde occupe la même largeur partout, avec ou sans fader. Un double-clic rétablit le zoom initial pour toutes les pistes. Au clavier, sélectionner l’onde avec Tab puis utiliser +, − ou 0. Le zoom du navigateur reste disponible avec Ctrl ou Cmd. Le raccourci **S** masque les commandes et agrandit les identifiants. **Échap** revient à la régie. Le plein écran reste celui du navigateur.
 
-Une bande ambre entre deux traits verticaux marque **IN** et **OUT**. Le nombre de temps reste sur l’onde et la suite du morceau reste visible. L’échelle de cette piste s’adapte à la longueur de la boucle, même à ¼ de temps. La molette règle alors la portion d’écran occupée par la boucle. Sans bornes connues, seule la mention **Boucle active** apparaît.
+Une bande ambre entre deux traits verticaux marque **IN** et **OUT**. Une boucle conserve le zoom commun, même à ¼ de temps. Si elle dépasse la largeur visible, l’onde défile avec la lecture et les chevrons signalent les bornes hors champ. Sans bornes connues, seule la mention **Boucle active** apparaît.
 
 ### Distinguer diffusion, lecture et fader
 

@@ -26,7 +26,7 @@ Ouvrir http://127.0.0.1:8282 dans le navigateur. Laisser le terminal ouvert.
 Cliquer sur « Piloter la simulation » pour activer les commandes. Ouvrir un autre onglet pour le suivi.
 Pour arrêter le serveur, faire Ctrl+C dans le terminal.
 
-Molette sur une piste pour zoomer, double-clic pour réinitialiser. S pour la vue Scène.
+Molette sur une piste pour zoomer sur toutes les pistes de cet écran, double-clic pour réinitialiser. S pour la vue Scène.
 Les faders verts à droite des ondes suivent les positions connues, sans commande physique.
 Dans Diagnostic, régler les faders et les témoins ON AIR de la simulation indépendamment.
 Quatre platines fictives sans son, sans accès réseau externe ni sortie physique.

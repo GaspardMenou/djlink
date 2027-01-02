@@ -481,7 +481,8 @@ h2 {
   height: 26px;
   display: flex;
   align-items: center;
-  color: var(--accent);
+  color: #ffd23f;
+  pointer-events: none;
   font: 600 14px/1 system-ui;
   white-space: nowrap;
 }
@@ -504,7 +505,41 @@ h2 {
   margin-inline: 8px 12px;
   flex-basis: auto;
 }
+/* Move the label, never the loop boundaries, when the beats no longer fit. */
+.loopRail.short .loopTag {
+  position: absolute;
+  right: calc(100% + 34px);
+}
+.loopRail.short .out {
+  margin-left: calc(100% + 5px);
+}
+.loopRail.wide {
+  height: 100%;
+  align-items: flex-start;
+  padding-top: 3px;
+}
+.loopRail.wide .exitLoop {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+}
+.loopRail.inset-in .in {
+  left: 5px;
+  right: auto;
+}
+.loopRail.before .in::before {
+  content: '‹ ';
+}
+.loopRail.inset-out .out {
+  position: absolute;
+  right: 5px;
+  margin: 0;
+}
+.loopRail.after .out::after {
+  content: ' ›';
+}
 .exitLoop {
+  pointer-events: auto;
   min-height: 23px;
   padding: 0 7px;
   gap: 5px;

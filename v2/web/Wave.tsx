@@ -226,10 +226,33 @@ export function Overview({
   );
 }
 
+// One clock per display. All canvases read the same scale for a given animation frame.
+export function createZoom(base: number) {
+  let from = base,
+    target = base,
+    started = 0;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function seconds(now: number) {
+    const gap = (from - target) * Math.exp(-Math.max(0, now - started) / 48);
+    return reduced.matches || Math.abs(gap) < target * 0.002 ? target : target + gap;
+  }
+  function move(next: number) {
+    const now = performance.now();
+    from = seconds(now);
+    started = now;
+    target = next;
+  }
+  return {
+    seconds,
+    reset: () => move(base),
+    adjust: (delta: number) => move(clamp(target * Math.exp(clamp(delta, -300, 300) / 400), 0.1, 32)),
+  };
+}
+
 type Props = {
   deck: Deck;
   received: number;
-  zoom: number;
+  zoom: ReturnType<typeof createZoom>;
   onExit?: () => void;
   palette?: Palette;
 };
@@ -244,29 +267,19 @@ export function Wave(props: Props) {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    // Cache one viewport plus look-ahead. Loop boundaries never depend on the
-    // animated head. A loop is magnified so both marks stay apart at every zoom.
+    // Cache one viewport plus look-ahead.
     const texture = document.createElement('canvas');
     const ink = texture.getContext('2d')!;
     let frame = 0,
+      rowWidth = 0,
       width = 0,
       height = 0,
       ratio = 1;
     let origin = 0,
       previous = '',
       cache = '';
-    // Zoom belongs to this display and this deck. Do not send wheel events to the mixer.
-    let base = current.current.zoom;
-    let zoom = base,
-      target = base,
-      last = performance.now();
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const reset = () => {
-      target = base;
-    };
-    const adjust = (delta: number) => {
-      target = clamp(target * Math.exp(clamp(delta, -300, 300) / 400), 0.1, 32);
-    };
+    const reset = () => current.current.zoom.reset();
+    const adjust = (delta: number) => current.current.zoom.adjust(delta);
     const wheel = (event: WheelEvent) => {
       if (
         event.ctrlKey ||
@@ -294,15 +307,9 @@ export function Wave(props: Props) {
 
     function paint(now: number) {
       frame = requestAnimationFrame(paint);
-      if (!ctx || !width || !height) return;
+      if (!ctx || !rowWidth || !width || !height) return;
       const { deck: d, received, palette = '3band' } = current.current;
-      if (base !== current.current.zoom) base = target = current.current.zoom;
-      const dt = clamp(now - last, 0, 100);
-      last = now;
-      zoom =
-        reduced.matches || Math.abs(zoom - target) < target * 0.002
-          ? target
-          : zoom + (target - zoom) * (1 - Math.exp(-dt / 48));
+      const zoom = current.current.zoom.seconds(now);
       const { loop, title, duration } = d;
       const bpm = d.bpm > 0 ? d.bpm : 120;
       const beat = 60000 / bpm;
@@ -315,18 +322,19 @@ export function Wave(props: Props) {
         position = bounds.start + ((position - bounds.start) % bounds.length);
       }
       position = Math.min(position, duration);
-      const head = Math.round(width / 3);
-      // The whole 0.1 to 32 s range moves the loop width: no dead zone, even at ¼ beat.
-      // The maximum leaves room for OUT and Sortir, including on a 320 px phone.
-      const narrow = width <= 550;
-      const minLoop = narrow ? 72 : Math.max(104, width / 7);
-      const maxLoop = Math.max(minLoop, width - head - (narrow ? 120 : 160));
-      const closeness = clamp(Math.log(32 / zoom) / Math.log(320), 0, 1);
-      const loopWidth = bounds ? Math.round(minLoop + (maxLoop - minLoop) * closeness) : 0;
-      const span = bounds ? (bounds.length * width) / loopWidth : zoom * 1000;
-      const visible = (span / 1000).toFixed(3);
-      if (surface.dataset.span !== visible) surface.dataset.span = visible;
-      const scale = width / span;
+      // A fader crops the right edge, never the number of pixels per second.
+      const span = zoom * 1000;
+      const scale = rowWidth / span;
+      const anchor = Math.round(rowWidth / 3);
+      const loopWidth = bounds ? Math.round(bounds.length * scale) : 0;
+      // Keep short loops stationary. When a loop exceeds the viewport, follow
+      // playback through its interior and keep the real edges at their true scale.
+      const margin = 46;
+      let head = anchor;
+      if (bounds && head + loopWidth > width - margin) {
+        const follow = anchor - Math.round((position - bounds.start) * scale);
+        head = Math.max(width - loopWidth - margin, Math.min(margin, follow));
+      }
       const start = (bounds?.start ?? position) - head / scale;
       const right = head + loopWidth;
       const xAt = (ms: number) => Math.round((ms - start) * scale);
@@ -335,9 +343,21 @@ export function Wave(props: Props) {
       const state = [key, start, play, right, loop?.size, ...d.cues].join('/');
       if (state === previous) return;
       previous = state;
-      // Share a single pixel measurement between the HTML controls and canvas.
+      const visible = zoom.toFixed(3);
+      if (surface.dataset.span !== visible) surface.dataset.span = visible;
       const rail = railRef.current;
-      if (rail && rail.style.width !== loopWidth + 'px') rail.style.width = loopWidth + 'px';
+      if (rail && bounds) {
+        const left = Math.max(0, head);
+        const end = Math.min(width, right);
+        rail.style.left = left + 'px';
+        rail.style.width = end - left + 'px';
+        rail.classList.toggle('short', loopWidth < 82);
+        rail.classList.toggle('wide', right > width - 150);
+        rail.classList.toggle('inset-in', head < margin);
+        rail.classList.toggle('inset-out', right > width - margin);
+        rail.classList.toggle('before', head < 0);
+        rail.classList.toggle('after', right > width);
+      }
       const center = Math.round(height / 2);
       const amplitude = Math.max(1, Math.floor(height / 2) - 1);
       const firstPixel = Math.round(start * scale * ratio);
@@ -419,6 +439,7 @@ export function Wave(props: Props) {
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       const rect = canvas.getBoundingClientRect();
+      rowWidth = surface.getBoundingClientRect().width;
       width = rect.width;
       height = rect.height;
       ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -429,6 +450,7 @@ export function Wave(props: Props) {
       paint(performance.now());
     });
     observer.observe(canvas);
+    observer.observe(surface);
     return () => {
       cancelAnimationFrame(frame);
       surface.removeEventListener('wheel', wheel);
@@ -446,12 +468,12 @@ export function Wave(props: Props) {
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        title="Molette ou + / − pour zoomer · Double-clic ou 0 pour réinitialiser"
+        title="Zoom sur toutes les pistes · Molette ou + / − · Double-clic ou 0 pour réinitialiser"
         aria-label={'Forme d’onde ' + deck.title}
         role="img"
       />
       {loop && (
-        <div className="loopRail" ref={railRef} style={{ color: loopInk }}>
+        <div className="loopRail" ref={railRef} key={loop.size}>
           {loop.size === 'unknown' ? (
             <div className="loopTag unknown" style={plate}>
               <Repeat2 /> Boucle active

@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AudioLines,
@@ -19,7 +19,7 @@ import type { Command, Deck, Size, Snapshot } from '../src/protocol.ts';
 import { useSession } from './connection.ts';
 import { Workspace } from './Workspace.tsx';
 import { Mixer, useMixer } from './Mixer.tsx';
-import { Overview, Wave, type Palette } from './Wave.tsx';
+import { createZoom, Overview, Wave, type Palette } from './Wave.tsx';
 import './style.css';
 
 type Send = (command: Command) => void;
@@ -47,7 +47,7 @@ function Strip({
 }: {
   deck: Deck;
   received: number;
-  zoom: number;
+  zoom: ReturnType<typeof createZoom>;
   palette: Palette;
   send: Send;
   operator: boolean;
@@ -221,6 +221,11 @@ function App() {
   const [page, navigate] = useState(route);
   const [stage, setStage] = useState(false);
   const mixer = useMixer(snapshot?.state.mixer);
+  const baseZoom = snapshot?.state.layout.zoom ?? 8;
+  const zoom = useMemo(
+    () => createZoom(baseZoom),
+    [baseZoom, snapshot?.state.session, snapshot?.state.layout.revision]
+  );
   const [palette, setPalette] = useState<Palette>(() => {
     const saved = preference('mix.palette');
     return saved === 'contrast' || saved === 'rgb' ? saved : '3band';
@@ -370,7 +375,7 @@ function App() {
             {decks.map((deck) => (
               <Strip
                 key={deck.id + '-' + state.session + '-' + layout.revision}
-                {...{ deck, received, zoom: layout.zoom, palette, send, operator: operator && !stage }}
+                {...{ deck, received, zoom, palette, send, operator: operator && !stage }}
               />
             ))}
           </div>
@@ -389,8 +394,8 @@ function App() {
               : palette === 'contrast'
                 ? 'Graves en rouge, médiums en jaune, aigus en bleu.'
                 : 'Rouge pour les basses, vert pour les médiums et bleu pour les aigus. Les couleurs se mélangent selon le signal.'}{' '}
-            Survole une onde et utilise la molette pour zoomer. Double-clique pour revenir au zoom initial. La
-            touche S ouvre la vue Scène.
+            La molette sur une onde zoome toutes les pistes de cet écran. Double-clique pour rétablir leur
+            zoom initial. La touche S ouvre la vue Scène.
           </p>
         </section>
         <Workspace {...{ state, operator }} save={(layout) => send({ type: 'layout', layout })} />

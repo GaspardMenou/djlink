@@ -88,14 +88,30 @@ try {
   await colors.selectOption('3band');
   await position.selectOption('above');
   assert.equal(await isAbove(), true);
-  const surface = channel(a, 3).locator('.wave');
-  await surface.hover();
+  const expectZoom = (page, seconds, count = 4) =>
+    page.waitForFunction(
+      ({ seconds, count }) => {
+        const waves = [...document.querySelectorAll('.wave')];
+        return waves.length === count && waves.every((wave) => wave.dataset.span === seconds.toFixed(3));
+      },
+      { seconds, count }
+    );
+  const wave = (id) => channel(a, id).locator('.wave canvas');
+  await expectZoom(a, 8);
+  await wave(3).hover();
   await a.mouse.wheel(0, -100);
   await a.waitForFunction(() => Number(document.querySelectorAll('.wave')[2].dataset.span) < 7);
-  assert.equal(await channel(a, 1).locator('.wave').getAttribute('data-span'), '8.000');
-  assert.equal(await channel(b, 3).locator('.wave').getAttribute('data-span'), '8.000');
-  await surface.locator('canvas').dblclick();
-  await a.waitForFunction(() => document.querySelectorAll('.wave')[2].dataset.span === '8.000');
+  const spans = await a.locator('.wave').evaluateAll((nodes) => nodes.map((n) => n.dataset.span));
+  assert.equal(new Set(spans).size, 1);
+  await expectZoom(a, 8 * Math.exp(-0.25));
+  await expectZoom(b, 8);
+  // Deck 4 has no fader. Its keyboard input still controls the entire display.
+  await wave(4).press('-');
+  await expectZoom(a, 8);
+  await wave(2).press('+');
+  await expectZoom(a, 8 * Math.exp(-0.25));
+  await wave(1).dblclick();
+  await expectZoom(a, 8);
 
   const rail = a.locator('.loopRail');
   await rail.getByText('IN', { exact: true }).waitFor();
@@ -124,8 +140,6 @@ try {
   await a.keyboard.press('Escape');
   await a.locator('.stage').waitFor({ state: 'detached' });
   const deck = (page) => page.getByRole('article', { name: 'Platine 2' });
-  await button(deck(a), '¼').click();
-  await deck(b).getByText('¼ temps').waitFor();
   // Detect long coloured posts without counting the light grey playhead or the peaks.
   const markers = () =>
     deck(a)
@@ -147,12 +161,23 @@ try {
         }
         return [columns.at(0), columns.at(-1)];
       });
+  // A fader crops the canvas, but time still maps to the full row width.
+  const rowWidth = await deck(a)
+    .locator('.wave')
+    .evaluate((el) => el.getBoundingClientRect().width);
+  const checkScale = (posts, beats, seconds) => {
+    // At 200 BPM each beat lasts 300 ms. The two 3px markers add 2px to their centre distance.
+    assert.equal(posts[1] - posts[0] - 2, Math.round((rowWidth * 0.3 * beats) / seconds));
+  };
+  checkScale(await markers(), 4, 8);
+  await button(deck(a), '¼').click();
+  await deck(b).getByText('¼ temps').waitFor();
   await deck(a).getByText('¼ temps').waitFor();
   await a.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   );
   const first = await markers();
-  assert.ok(first[1] - first[0] >= 100, JSON.stringify(first));
+  checkScale(first, 0.25, 8);
   await capture(a, 'quarter');
   await a.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -164,10 +189,10 @@ try {
   );
   await deck(a).locator('.wave').hover();
   await a.mouse.wheel(0, -150);
-  await a.waitForFunction(
-    (width) => document.querySelector('.loopRail').getBoundingClientRect().width > width + 5,
-    first[1] - first[0]
-  );
+  const closer = 8 * Math.exp(-150 / 400);
+  await expectZoom(a, closer);
+  checkScale(await markers(), 0.25, closer);
+  await expectZoom(b, 8);
   await button(deck(a), '?').click();
   await deck(b).getByText('Boucle active').waitFor();
   await deck(a).getByText('Boucle active').waitFor();
@@ -213,7 +238,9 @@ try {
   for (let i = 0; i < 20; i++) await looping.press('+');
   await a.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   assert.ok(await button(deck(a), 'Sortir').evaluate((el) => el.getBoundingClientRect().right <= innerWidth));
+  await expectZoom(a, 0.1);
   await looping.press('0');
+  await expectZoom(a, 8);
   await a.setViewportSize({ width: 1366, height: 768 });
   await a.getByText('Disposition', { exact: true }).click();
   await button(a, 'Monter 2').click();
@@ -237,6 +264,7 @@ try {
   await capture(a, 'workspace');
   // The receiving browser paints independently of the sender.
   await b.getByRole('article', { name: 'Platine 3' }).waitFor({ state: 'detached' });
+  await expectZoom(b, 4, 3);
   assert.equal(await b.locator('.strip').count(), 3);
   assert.equal(await b.locator('.strip').first().getAttribute('aria-label'), 'Platine 2');
   await a.getByRole('link', { name: 'Diagnostic' }).click();
