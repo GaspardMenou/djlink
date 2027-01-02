@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Tablet as TabletIcon } from 'lucide-react';
+import type { Reception } from './connection.ts';
 import type { ShareInfo } from '../src/sharing.ts';
 
 async function sharing(address?: string): Promise<ShareInfo> {
@@ -15,19 +16,51 @@ async function sharing(address?: string): Promise<ShareInfo> {
   return response.json();
 }
 
+export function ReceptionDetails({ reception, ready }: { reception: Reception; ready: boolean }) {
+  const gap = (value: number | null) => (ready && value !== null ? value + ' ms' : '—');
+  return (
+    <section className="page reception" aria-label="Suivi de la liaison">
+      <h2>Liaison avec la régie</h2>
+      <dl>
+        <div>
+          <dt>Réception des états</dt>
+          <dd>{gap(reception.messages)}</dd>
+        </div>
+        <div>
+          <dt>Rafraîchissement</dt>
+          <dd>{gap(reception.frames)}</dd>
+        </div>
+        <div>
+          <dt>Coupures</dt>
+          <dd>{reception.losses}</dd>
+        </div>
+      </dl>
+      <p>
+        Plus longs intervalles des 30 dernières secondes. La régie envoie un état toutes les 100 ms en temps
+        normal. Si seul le premier délai augmente, les données arrivent par à-coups. Les coupures sont
+        comptées depuis l’ouverture, hors veille.
+      </p>
+    </section>
+  );
+}
+
 export function Tablet() {
   const [info, setInfo] = useState<ShareInfo>();
   const [address, select] = useState('');
   const [busy, setBusy] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
     async function read() {
       try {
         const next = await sharing();
-        if (active) setInfo(next);
+        if (active) {
+          setInfo(next);
+          setUnreachable(false);
+        }
       } catch {
-        if (active) setError('Serveur inaccessible. Vérifie que le simulateur est à jour.');
+        if (active) setUnreachable(true);
       }
     }
     if (!busy) void read();
@@ -51,6 +84,8 @@ export function Tablet() {
     }
   }
   const selected = info?.adapters.find((a) => a.address === address) ?? info?.adapters[0];
+  const host = info?.link && new URL(info.link).hostname;
+  const lostAddress = host && !info?.adapters.some((a) => a.address === host);
   return (
     <section className="page tablet">
       <h2>Tablette en lecture seule</h2>
@@ -59,8 +94,20 @@ export function Tablet() {
         partage HTTP non chiffré à un réseau privé de régie.
       </p>
       {error && <p role="alert">{error}</p>}
-      {info &&
-        (info.link ? (
+      {unreachable ? (
+        <p role="alert">État du partage indisponible. Nouvelle vérification automatique en cours…</p>
+      ) : (
+        info &&
+        (lostAddress ? (
+          <>
+            <p role="alert">
+              L’adresse {host} n’est plus disponible. Arrête le partage puis choisis le nouveau réseau du PC.
+            </p>
+            <button disabled={busy} onClick={() => change('stop')}>
+              Arrêter le partage
+            </button>
+          </>
+        ) : info.link ? (
           <>
             <div className="invite">
               <QRCodeSVG
@@ -112,7 +159,8 @@ export function Tablet() {
           </div>
         ) : (
           <p>Aucune adresse IPv4 privée disponible. Vérifie le réseau du PC.</p>
-        ))}
+        ))
+      )}
     </section>
   );
 }

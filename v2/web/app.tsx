@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Command, Size, Snapshot } from '../src/protocol.ts';
-import { Tablet } from './Tablet.tsx';
+import { Tablet, ReceptionDetails } from './Tablet.tsx';
 import { useSession, viewer } from './connection.ts';
 import { Workspace } from './Workspace.tsx';
 import { Mixer, useMixer } from './Mixer.tsx';
@@ -205,7 +205,7 @@ function preference(key: string) {
 }
 
 function App() {
-  const { snapshot, send, operator, error, warn, ready } = useSession();
+  const { snapshot, send, operator, error, warn, ready, reception, failed, retry } = useSession();
   const [page, navigate] = useState(route);
   const [section, setSection] = useState(!viewer && location.hash === '#diagnostic' ? 'sources' : 'mix');
   const [stage, setStage] = useState(false);
@@ -256,11 +256,12 @@ function App() {
 
   if (!snapshot)
     return (
-      <div className="noSignal">
+      <div className="noSignal reconnect">
         <Radio />
         {viewer
           ? 'Connexion à la régie… Si l’écran reste ici, scanne le code actuel dans Configuration → Tablette sur le PC.'
           : 'Connexion à la régie locale…'}
+        {failed && <button onClick={retry}>Réessayer</button>}
       </div>
     );
   const { state, timing } = snapshot;
@@ -330,8 +331,14 @@ function App() {
         </nav>
       </header>
       {!ready ? (
-        <div className="alert" role="alert">
-          Connexion perdue · Dernier état reçu · Reconnexion en cours…
+        <div className="alert reconnect" role="alert">
+          <span>
+            {failed
+              ? 'Connexion perdue. Reconnexion automatique en cours…'
+              : 'Synchronisation avec la régie…'}
+            {viewer && failed && ' Si le partage a redémarré, scanne le nouveau QR code.'}
+          </span>
+          {failed && <button onClick={retry}>Réessayer</button>}
         </div>
       ) : (
         error && (
@@ -371,26 +378,20 @@ function App() {
         board={state.board}
         save={(board) => send({ type: 'board', board })}
       />
-      <div hidden={page !== 'configuration'} className="settings">
-        <aside>
-          <h1>Configuration</h1>
-          {Object.entries(
-            viewer
-              ? { mix: 'Affichage du Mix' }
-              : {
-                  mix: 'Affichage du Mix',
-                  sources: 'Mixeur et entrées',
-                  simulation: 'Simulation',
-                  tablet: 'Tablette',
-                }
-          ).map(([id, title]) => (
-            <button key={id} aria-pressed={section === id} onClick={() => setSection(id)}>
-              {title}
-            </button>
-          ))}
-          {viewer ? (
-            <div className="access">Tablette · Lecture seule</div>
-          ) : (
+      <div hidden={page !== 'configuration'} className={viewer ? 'settings viewerSettings' : 'settings'}>
+        {!viewer && (
+          <aside>
+            <h1>Configuration</h1>
+            {Object.entries({
+              mix: 'Affichage du Mix',
+              sources: 'Mixeur et entrées',
+              simulation: 'Simulation',
+              tablet: 'Tablette',
+            }).map(([id, title]) => (
+              <button key={id} aria-pressed={section === id} onClick={() => setSection(id)}>
+                {title}
+              </button>
+            ))}
             <div className="access">
               <strong>Commandes de simulation</strong>
               <p>
@@ -424,8 +425,8 @@ function App() {
                 {state.clients} {state.clients > 1 ? 'écrans connectés' : 'écran connecté'}
               </small>
             </div>
-          )}
-        </aside>
+          </aside>
+        )}
         <div hidden={section !== 'mix'}>
           <section className="page preferences">
             <h2>Sur cet écran</h2>
@@ -440,13 +441,16 @@ function App() {
                   ? 'Graves en rouge, médiums en jaune, aigus en bleu.'
                   : 'Rouge pour les basses, vert pour les médiums et bleu pour les aigus.'}
             </p>
-            <div className="overview">
-              <Overview deck={decks[0]} palette={palette} />
-            </div>
+            {page === 'configuration' && section === 'mix' && (
+              <div className="overview">
+                <Overview deck={decks[0]} palette={palette} />
+              </div>
+            )}
           </section>
           {!viewer && (
             <Workspace {...{ state, operator }} save={(layout) => send({ type: 'layout', layout })} />
           )}
+          {viewer && <ReceptionDetails reception={reception} ready={ready} />}
           {viewer ? (
             <section className="page keys">
               <h2>Gestes</h2>
@@ -467,7 +471,7 @@ function App() {
             </section>
           )}
         </div>
-        {!viewer && section === 'tablet' && <Tablet />}
+        {!viewer && page === 'configuration' && section === 'tablet' && <Tablet />}
         {!viewer && section === 'sources' && (
           <section className="page">
             <Mixer link={state.mixer} {...{ mixer, decks: state.decks, operator, send }} />

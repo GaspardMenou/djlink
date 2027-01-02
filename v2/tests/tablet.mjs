@@ -107,12 +107,79 @@ async function jitter(page) {
   await page.locator('.alert').waitFor({ state: 'detached' });
 }
 
+// The second viewer must continue following the operator while the first is asleep.
+async function wakeUp(browser, pc, page, link, api, headers) {
+  const meter = (p) => p.locator('.console [aria-label="Fader de voie 2"]');
+  const input = pc.getByRole('slider', { name: 'Fader de voie 2' });
+  const other = await browser.newPage({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+  other.setDefaultTimeout(7500);
+  async function viewers(expected) {
+    await pc.waitForFunction(
+      async ({ api, headers, expected }) =>
+        (await (await fetch(api, { headers })).json()).viewers === expected,
+      { api, headers, expected },
+      { polling: 100 }
+    );
+  }
+  try {
+    await other.goto(link.href);
+    await nav(other, 'Cabine');
+    await meter(other).waitFor();
+    await viewers(2);
+    await nav(page, 'Configuration');
+    await page.waitForFunction(() => document.querySelectorAll('.reception dd')[2]?.textContent === '1');
+    const [messages, frames] = await page.locator('.reception dd').allTextContents();
+    assert.ok(parseInt(messages) >= 500 && parseInt(frames) > 0);
+    await nav(page, 'Cabine');
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('online'));
+    });
+    await viewers(1);
+    // A background PC tab still owns the simulation.
+    await pc.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await input.press('End');
+    await other.locator('.console [aria-label="Fader de voie 2"][aria-valuenow="127"]').waitFor();
+    for (const p of [pc, page])
+      await p.evaluate(() => {
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('online'));
+        window.dispatchEvent(new Event('pageshow'));
+      });
+    await page.locator('.console [aria-label="Fader de voie 2"][aria-valuenow="127"]').waitFor();
+    await viewers(2);
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await viewers(1);
+    await input.press('Home');
+    await other.locator('.console [aria-label="Fader de voie 2"][aria-valuenow="0"]').waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+    await page.locator('.console [aria-label="Fader de voie 2"][aria-valuenow="0"]').waitFor();
+    await viewers(2);
+    await nav(page, 'Configuration');
+    await page.waitForFunction(() =>
+      document.querySelectorAll('.reception dd')[1]?.textContent.includes('ms')
+    );
+    assert.equal(await page.locator('.reception dd').last().textContent(), '1');
+    assert.equal(await button(page, 'Piloter la simulation').count(), 0);
+    assert.ok(await input.isEnabled());
+  } finally {
+    await other.close();
+  }
+  await viewers(1);
+}
+
 export async function testTablet(browser) {
   const directory = await mkdtemp(join(tmpdir(), 'djlink-tablet-'));
+  let hasAddress = true;
   const srv = await startServer({
     port: 0,
     directory,
-    adapters: () => [{ name: 'test', address: '127.0.0.1', cidr: '127.0.0.1/8' }],
+    adapters: () => (hasAddress ? [{ name: 'test', address: '127.0.0.1', cidr: '127.0.0.1/8' }] : []),
   });
   const pc = await browser.newPage();
   const page = await browser.newPage({
@@ -164,6 +231,7 @@ export async function testTablet(browser) {
     await nav(page, 'Cabine');
     await page.locator('.console [aria-label="Fader de voie 2"][aria-valuenow="0"]').waitFor();
     assert.equal(await page.locator('.console input:enabled,.deskClock button').count(), 0);
+    await wakeUp(browser, pc, page, link, api, headers);
     for (const name of ['Mix', 'Cabine', 'Mon écran', 'Configuration']) {
       await nav(page, name);
       for (const [w, h] of [
@@ -236,9 +304,14 @@ export async function testTablet(browser) {
     await page.reload();
     await button(page, 'Suivre le serveur').waitFor();
     await page.locator('[data-kind=time] .simultaneous[data-count="2"]').waitFor();
+    hasAddress = false;
     await button(pc, 'Tablette').click();
+    await pc.getByText(/n’est plus disponible/).waitFor();
+    assert.equal(await pc.locator('.invite').count(), 0);
+    hasAddress = true;
     await button(pc, 'Arrêter le partage').click();
     await page.locator('.alert').waitFor();
+    await button(page, 'Réessayer').waitFor();
     const next = await share();
     assert.ok(next.hash !== link.hash);
     assert.equal(await probe(next.origin, protocol), 403);
@@ -246,7 +319,7 @@ export async function testTablet(browser) {
     await button(pc, 'Activer le partage').waitFor();
     assert.deepEqual(errors, []);
     console.log(
-      'OK · Partage isolé, lecture seule, zoom tactile, gigue, reconnexion, 5 formats dans les deux orientations.'
+      'OK · Partage isolé, deux tablettes, lecture seule, zoom tactile, gigue, veille, reconnexion, 5 formats dans les deux orientations.'
     );
   } finally {
     await Promise.all([page.close(), pc.close()]);

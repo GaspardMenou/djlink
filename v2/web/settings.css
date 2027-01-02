@@ -255,3 +255,49 @@ footer .sourceLabel {
     }
   }
 }
+.reconnect {
+  flex-wrap: wrap;
+  height: auto;
+}
+.reconnect button {
+  min-height: 40px;
+}
+.reception dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 14px 0;
+}
+.reception dl > div + div {
+  border-left: 1px solid var(--edge);
+  padding-left: clamp(8px, 2vw, 24px);
+}
+.reception dt {
+  color: var(--soft);
+  font-size: 13px;
+}
+.reception dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+  font-size: clamp(16px, 3vw, 26px);
+}
+.reception p {
+  color: var(--soft);
+}
+@media (max-width: 500px) {
+  .reception dl {
+    display: block;
+  }
+  .reception dl > div,
+  .reception dl > div + div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 0;
+    border: 0;
+  }
+}
+
+.settings.viewerSettings {
+  width: min(780px, 100%);
+  grid-template-columns: minmax(0, 1fr);
+}
