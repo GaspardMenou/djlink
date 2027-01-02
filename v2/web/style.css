@@ -88,9 +88,6 @@ header,
 nav,
 nav a,
 .brand,
-.session,
-.session span,
-.shortcuts,
 .clock,
 .signal,
 .air,
@@ -130,8 +127,7 @@ header {
   letter-spacing: 0;
   margin: 3px 0 0 -4px;
 }
-nav,
-.session {
+nav {
   gap: 20px;
 }
 nav a {
@@ -149,17 +145,6 @@ nav a:hover {
   color: var(--text);
   border-color: var(--accent);
 }
-.shortcuts {
-  gap: 15px;
-  color: var(--soft);
-  font-size: 11px;
-  margin-left: auto;
-  white-space: nowrap;
-}
-.session {
-  margin-left: auto;
-}
-.session span,
 footer span {
   gap: 7px;
   color: var(--soft);
@@ -665,9 +650,6 @@ p {
   cursor: pointer;
 }
 @media (max-width: 1120px) {
-  .shortcuts {
-    display: none;
-  }
   .identity {
     gap: 14px;
     grid-template-columns: minmax(249px, 30%) auto minmax(0, 1fr) 264px;
@@ -685,13 +667,6 @@ p {
 @media (max-width: 960px) {
   header {
     gap: 16px;
-  }
-  nav,
-  .session {
-    gap: 12px;
-  }
-  .session span:nth-child(2) {
-    display: none;
   }
   .signal {
     padding-left: 0;
@@ -768,9 +743,6 @@ p {
   footer {
     gap: 12px;
   }
-  footer .physical {
-    display: none;
-  }
   .line {
     flex-wrap: wrap;
     gap: 7px;
@@ -800,23 +772,6 @@ p {
   }
   .brand svg {
     width: 24px;
-  }
-  .brand small,
-  .session button svg,
-  footer .server {
-    display: none;
-  }
-  .session {
-    gap: 8px;
-  }
-  .session span.mode {
-    font-size: 11px;
-    gap: 4px;
-  }
-  .session button {
-    min-height: 27px;
-    font-size: 11px;
-    padding: 0 7px;
   }
   nav a {
     font-size: 12px;
@@ -867,7 +822,6 @@ p {
   .sortable > svg,
   nav svg,
   .loopTag svg,
-  .session span.mode,
   .group svg,
   .clock .beatmeter {
     display: none;
@@ -891,16 +845,6 @@ p {
   }
 }
 
-.shortcuts select {
-  min-height: 26px;
-  padding: 0 5px;
-  font-size: 12px;
-}
-@media (max-width: 1330px) {
-  .shortcuts span {
-    display: none;
-  }
-}
 .mixer {
   margin-bottom: 32px;
 }

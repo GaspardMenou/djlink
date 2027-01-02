@@ -1,3 +1,4 @@
+import type { Board } from './board.ts';
 export type Size = 0.25 | 1 | 4 | 'unknown';
 export type Loop = { size: Size; start: number | null; end: number | null };
 export type Deck = {
@@ -24,7 +25,12 @@ export type Action =
   | { type: 'onAir'; deck: number; value: boolean | null }
   | { type: 'reset' };
 export type Layout = { revision: number; order: number[]; hidden: number[]; zoom: number };
-export type Command = Action | { type: 'claim' } | { type: 'release' } | { type: 'layout'; layout: Layout };
+export type Command =
+  | Action
+  | { type: 'claim' }
+  | { type: 'release' }
+  | { type: 'layout'; layout: Layout }
+  | { type: 'board'; board: Board };
 export type MixerModel = 'XDJ-AZ' | 'DJM-A9' | 'DJM-V10';
 export type Snapshot = {
   mixer?: { model: MixerModel; channels: readonly number[] };
@@ -37,6 +43,7 @@ export type Snapshot = {
   operator: string | null;
   clients: number;
   layout: Layout;
+  board: Board;
   event: string;
 };
 export type Frame = Snapshot | { v: 2; type: 'hello'; id: string } | { v: 2; type: 'error'; message: string };

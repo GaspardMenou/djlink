@@ -13,6 +13,7 @@ const browser = await chromium.launch(
 );
 const srv = await startServer({ port: 0, directory });
 const errors = [];
+const nav = (page, name) => page.getByRole('link', { name, exact: true }).click();
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const capture = async (page, name) => {
   if (process.env.DJLINK_SCREENSHOTS)
@@ -32,8 +33,19 @@ async function open() {
 try {
   const a = await open(),
     b = await open();
+  assert.deepEqual(await a.locator('header a').allTextContents(), [
+    'Mix',
+    'Cabine',
+    'Mon écran',
+    'Configuration',
+  ]);
+  assert.equal(await a.locator('header button, header select').count(), 0);
+  await nav(a, 'Configuration');
   await button(a, 'Piloter la simulation').click();
+  await nav(b, 'Configuration');
   await button(b, 'Lecture seule').waitFor();
+  await nav(a, 'Mix');
+  await nav(b, 'Mix');
   assert.ok(await button(b, 'Pause 1').isDisabled());
   await a.waitForFunction(() =>
     [...document.querySelectorAll('.wave canvas')].every((c) => c.width > 500 && c.height > 80)
@@ -73,10 +85,14 @@ try {
   assert.equal(await a.locator('.identity .fader').count(), 0);
   const colors = a.getByRole('combobox', { name: 'Couleurs des ondes' });
   const position = a.getByRole('combobox', { name: 'Position des infos' });
+  await nav(a, 'Configuration');
   await colors.selectOption('contrast');
+  await nav(a, 'Mix');
   await capture(a, 'contrast');
+  await nav(a, 'Configuration');
   await colors.selectOption('rgb');
   await position.selectOption('below');
+  await nav(a, 'Mix');
   const isAbove = () =>
     channel(a, 1).evaluate(
       (el) =>
@@ -85,8 +101,10 @@ try {
     );
   assert.equal(await isAbove(), false);
   await capture(a, 'rgb');
+  await nav(a, 'Configuration');
   await colors.selectOption('3band');
   await position.selectOption('above');
+  await nav(a, 'Mix');
   assert.equal(await isAbove(), true);
   const expectZoom = (page, seconds, count = 4) =>
     page.waitForFunction(
@@ -258,7 +276,78 @@ try {
   await expectZoom(a, 8);
   await button(deck(a), '4').click();
   await deck(b).getByText('4 temps').waitFor();
-  await a.getByText('Disposition', { exact: true }).click();
+  // Changing a simulated channel on A updates the listening console on B.
+  await nav(b, 'Cabine');
+  await nav(a, 'Configuration');
+  await button(a, 'Mixeur et entrées').click();
+  await a.getByLabel('Fader 2', { exact: true }).press('Home');
+  await b.locator('.console [role=meter][aria-label="Fader de voie 2"][aria-valuenow="0"]').waitFor();
+  await a.getByLabel('Fader 2', { exact: true }).press('End');
+  await b.locator('.console [role=meter][aria-label="Fader de voie 2"][aria-valuenow="127"]').waitFor();
+  assert.equal(await b.locator('.player').count(), 4);
+  assert.equal(await b.locator('.console .travel').count(), 3);
+  assert.equal(await b.locator('.console button').count(), 0);
+  await capture(b, 'cabine');
+  await nav(a, 'Mon écran');
+  await nav(b, 'Mon écran');
+  await button(a, 'Personnaliser').click();
+  const startDrag = async (handle) => {
+    const box = await handle.boundingBox();
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    await a.mouse.move(x, y);
+    await a.mouse.down();
+    return { x, y };
+  };
+  const top = (tile) => tile.evaluate((e) => e.getBoundingClientRect().top);
+  const widthOf = (tile) => tile.evaluate((e) => e.getBoundingClientRect().width);
+  const waves = a.locator('.tile[data-kind=wave]');
+  const y1 = await top(waves.first()),
+    y2 = await top(waves.last());
+  const grip = await startDrag(button(a, 'Déplacer Forme d’onde 1'));
+  await a.mouse.move(grip.x, grip.y + y2 - y1, { steps: 8 });
+  // Assert before pointerup. Both waves have already moved, the second display has not.
+  assert.equal(await top(waves.first()), y2);
+  assert.equal(await top(waves.last()), y1);
+  assert.ok((await top(b.locator('.tile').first())) < (await top(b.locator('.tile').nth(1))));
+  await a.mouse.up();
+  const w1 = await widthOf(waves.first());
+  const corner = await startDrag(button(a, 'Redimensionner Forme d’onde 1'));
+  await a.mouse.move(corner.x - 160, corner.y, { steps: 6 });
+  assert.ok((await widthOf(waves.first())) < w1);
+  await a.mouse.up();
+  await a.getByLabel('Platine pour Forme d’onde 1').selectOption('3');
+  await waves.first().getByText('Marée Électrique').waitFor();
+  const library = await startDrag(button(a, 'Ajouter Morceau'));
+  await a.mouse.move(library.x, y1 + 80, { steps: 4 });
+  await a.locator('.tile[data-kind=track]').waitFor();
+  await a.mouse.up();
+  await button(a, 'Annuler la dernière modification').click();
+  assert.equal(await a.locator('.tile[data-kind=track]').count(), 0);
+  const fileReady = a.waitForEvent('download');
+  await button(a, 'Exporter l’écran').click();
+  const screenPath = await (await fileReady).path();
+  await button(a, 'Modèle initial').click();
+  await waves.first().getByText('Verre Fumé').waitFor();
+  await a.getByLabel('Importer un écran').setInputFiles(screenPath);
+  await waves.first().getByText('Marée Électrique').waitFor();
+  await capture(a, 'edition');
+  await button(a, 'Publier').click();
+  await button(a, 'Personnaliser').waitFor();
+  await b.locator('.tile[data-kind=wave]').first().getByText('Marée Électrique').waitFor();
+  await button(b, 'Personnaliser').click();
+  assert.ok(await button(b, 'Publier').isDisabled());
+  await button(b, 'Ajouter Platine').click();
+  assert.equal(await b.locator('.tile[data-kind=player]').count(), 1);
+  await button(b, 'Garder ici').click();
+  await b.reload();
+  await b.locator('.tile[data-kind=player]').waitFor();
+  assert.equal(await a.locator('.tile[data-kind=player]').count(), 0);
+  await button(b, 'Suivre le serveur').click();
+  assert.equal(await b.locator('.tile[data-kind=player]').count(), 0);
+  await nav(b, 'Mix');
+  await nav(a, 'Configuration');
+  await button(a, 'Affichage du Mix').click();
   await button(a, 'Monter 2').click();
   await button(a, 'Masquer 3').click();
   await a.getByLabel('Zoom par défaut').selectOption('4');
@@ -273,7 +362,7 @@ try {
     layout: { revision: 0, order: [2, 1, 3, 4], hidden: [3], zoom: 4 },
   });
   await button(a, 'Recharger').click();
-  await a.locator('input[type=file]').setInputFiles(path);
+  await a.locator('.settings input[type=file]').setInputFiles(path);
   await a.getByText(/Copie importée/).waitFor();
   await button(a, 'Enregistrer').click();
   await a.getByText('Révision 1').waitFor();
@@ -283,13 +372,15 @@ try {
   await expectZoom(b, 4, 3);
   assert.equal(await b.locator('.strip').count(), 3);
   assert.equal(await b.locator('.strip').first().getAttribute('aria-label'), 'Platine 2');
-  await a.getByRole('link', { name: 'Diagnostic' }).click();
+  await nav(a, 'Configuration');
+  await button(a, 'Mixeur et entrées').click();
   await a.getByLabel('Antenne 2').selectOption('true');
   await channel(b, 2).getByText('ON AIR', { exact: true }).waitFor();
   await a.getByLabel('Fader 2', { exact: true }).press('End');
   await expectPosition(b, 2, 127);
   await button(a, 'Fader inconnu 2').click();
   await expectPosition(b, 2, null);
+  await button(a, 'Simulation').click();
   await button(a, 'Déconnecter').first().click();
   await b.getByText(/Signal perdu/).waitFor();
   await expectPosition(b, 1, null);
@@ -320,13 +411,15 @@ try {
     Object.defineProperty(navigator, 'requestMIDIAccess', { value: async () => access });
     window.midiTest = { port, access };
   });
+  await button(a, 'Mixeur et entrées').click();
   await button(a, 'Choisir une entrée MIDI locale').click();
   await a.getByLabel('Source des faders').selectOption('az');
   await a.getByText(/Modèle non pris en charge/).waitFor();
   await a.getByText('Mix', { exact: true }).click();
   await channel(a, 2).getByText('AIR ?', { exact: true }).waitFor();
   assert.equal(await a.locator('.fader').count(), 0);
-  await a.getByRole('link', { name: 'Diagnostic' }).click();
+  await nav(a, 'Configuration');
+  await button(a, 'Mixeur et entrées').click();
   await a.getByLabel('Source des faders').selectOption('mock');
   await a.getByLabel('Voie MIDI 2').selectOption('5');
   await a.evaluate(() => {
@@ -340,6 +433,13 @@ try {
   });
   await a.getByText('Mix', { exact: true }).click();
   await expectPosition(a, 2, 94);
+  await nav(a, 'Cabine');
+  await a
+    .locator('.console .channel')
+    .filter({ hasText: 'CH 5' })
+    .locator('[role=meter][aria-valuenow="94"]')
+    .waitFor();
+  await nav(a, 'Mix');
   await channel(a, 2).getByText('AIR ?', { exact: true }).waitFor();
   await channel(b, 2).getByText('ON AIR', { exact: true }).waitFor();
   await expectPosition(b, 2, null);
@@ -349,11 +449,16 @@ try {
     access.dispatchEvent(new Event('statechange'));
   });
   await expectPosition(a, 2, null);
+  await nav(a, 'Cabine');
+  await a.locator('.console .noTravel').first().waitFor();
+  assert.equal(await a.locator('.console .travel').count(), 0);
   await a.close();
+  await nav(b, 'Configuration');
   await button(b, 'Piloter la simulation').click();
   await button(b, 'Passer en lecture seule').waitFor();
   await b.reload();
   await button(b, 'Piloter la simulation').waitFor();
+  await nav(b, 'Mix');
   await b.getByText(/Signal perdu/).waitFor();
   assert.deepEqual(errors, []);
   console.log('OK · Deux écrans, boucles, perte, reconnexion, disposition, 7 formats.');

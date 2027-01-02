@@ -15,9 +15,26 @@ npm start
 
 Ouvrir [la régie locale](http://127.0.0.1:8282) et garder le terminal ouvert. L'adresse exacte est aussi affichée au lancement. Le port peut être changé avec `DJLINK_V2_PORT`. Ctrl+C arrête le moteur. Le serveur web n’écoute que sur la boucle locale IPv4. Un autre poste du réseau ne peut pas s’y connecter. Le droit de commande est attaché à une connexion locale. Il n’y a pas d’authentification réseau dans ce prototype.
 
+### Les quatre vues
+
+- **Mix** rassemble les pistes et leurs ondes. La barre du haut sert uniquement à naviguer. Le bas de l’écran indique la source des données.
+- **Cabine** montre les quatre lecteurs et les voies du mixeur en lecture seule. La couronne de chaque lecteur indique la progression du morceau. Les faders suivent les positions connues, du bas vers le haut. Sur XDJ-AZ, les quatre témoins de diffusion reprennent la disposition des lecteurs. Les titres, transports et BPM restent simulés, même avec une table connectée.
+- **Mon écran** affiche une composition personnalisable et verrouillée en dehors de l’édition.
+- **Configuration** regroupe l’affichage du Mix et ses raccourcis, les entrées de la table, la simulation et les droits de commande. Les anciens liens `#vue` et `#diagnostic` ouvrent les réglages correspondants.
+
+### Composer son écran
+
+Dans **Mon écran → Personnaliser**, glisser un module depuis la barre ou cliquer pour l’ajouter. Choisir la platine avec le sélecteur du module. Déplacer par la poignée du haut, redimensionner par le coin inférieur droit. Les flèches du clavier agissent sur la poignée sélectionnée. L’aperçu se réorganise pendant le geste, les lecteurs continuent à défiler. Échap interrompt le geste. La flèche de retour annule la dernière modification. Le bouton **Annuler** quitte le brouillon.
+
+L’éditeur accepte jusqu’à 24 modules sur une grille de 12 colonnes et 48 lignes. Sur un petit écran, la grille d’édition défile horizontalement et la vue verrouillée empile les modules dans l’ordre de lecture.
+
+- **Garder ici** mémorise la composition dans ce navigateur. **Suivre le serveur** efface cette préférence locale et rétablit l’écran publié.
+- **Publier** enregistre la composition sur le serveur et l’applique aux écrans qui le suivent. Seul le pilote peut publier. Un brouillon en cours sur un autre écran est conservé en cas de conflit. La disposition et le zoom du Mix restent indépendants.
+- La flèche vers le bas exporte un fichier `djlink-ecran.json` sur le PC. La flèche vers le haut importe une copie en brouillon. Ce fichier ne contient ni commandes ni droits de pilotage.
+
 ### Suivre les platines
 
-Chaque piste occupe toute la largeur. Dans **Mix** sur grand écran, ou **Disposition** sur tout écran, choisir **Infos en haut** ou **Infos en bas**. Le navigateur mémorise ce choix et la palette. Tous les lecteurs utilisent le même code couleur.
+Chaque piste occupe toute la largeur. Dans **Configuration → Affichage du Mix**, choisir **Infos en haut** ou **Infos en bas**. Le navigateur mémorise ce choix et la palette. Tous les lecteurs utilisent le même code couleur.
 
 | Palette | Lecture |
 |---|---|
@@ -33,15 +50,15 @@ Une bande ambre entre deux traits verticaux marque **IN** et **OUT**. Une boucle
 
 **ON AIR** en rouge indique une voie à l’antenne. **OFF AIR** indique une voie hors antenne. **AIR ?** indique que la diffusion est inconnue. Le master donne le tempo. La lecture décrit le transport. Le repère vert à droite de l’onde suit la position du fader de voie, de fermé en bas à ouvert en haut. Il est en lecture seule et disparaît entièrement si la position manque. Aucun de ces trois derniers indices ne garantit la diffusion ou le niveau sonore. Deux voies peuvent être à l’antenne pendant une transition.
 
-Dans **Diagnostic → Voies de la table**, le pilote peut changer séparément l’antenne et les faders de la simulation partagée. Pour les tester sur un seul ordinateur, garder le Mix ouvert dans un deuxième onglet. La perte d’un lecteur efface son état de diffusion et sa position simulée, même après reconnexion.
+Dans **Configuration → Mixeur et entrées**, le pilote peut changer séparément l’antenne et les faders de la simulation partagée. Pour les tester sur un seul ordinateur, garder le Mix ouvert dans un deuxième onglet. La perte d’un lecteur efface son état de diffusion et sa position simulée, même après reconnexion.
 
-**Essai USB facultatif** · Sur un navigateur compatible Web MIDI, choisir une entrée MIDI locale dans Diagnostic puis affecter chaque platine à une voie et déplacer le fader. Cette écoute ne concerne que cet onglet. Seuls les ports dont le nom identifie une DJM-A9 ou une DJM-V10 utilisent cette correspondance MIDI. Les autres entrées, dont le XDJ-AZ, laissent les faders masqués. Le navigateur n’ouvre aucune sortie MIDI. Les valeurs sont oubliées au changement de port ou à sa déconnexion. Les platines restent simulées. L’entrée MIDI seule laisse toutes les indications de diffusion à **AIR ?**. Sélectionner **Simulation** pour revenir aux états partagés.
+**Essai USB facultatif** · Sur un navigateur compatible Web MIDI, choisir une entrée MIDI locale dans **Configuration → Mixeur et entrées** puis affecter chaque platine à une voie et déplacer le fader. Cette écoute ne concerne que cet onglet. Seuls les ports dont le nom identifie une DJM-A9 ou une DJM-V10 utilisent cette correspondance MIDI. Les autres entrées, dont le XDJ-AZ, laissent les faders masqués. Le navigateur n’ouvre aucune sortie MIDI. Les valeurs sont oubliées au changement de port ou à sa déconnexion. Les platines restent simulées. L’entrée MIDI seule laisse toutes les indications de diffusion à **AIR ?**. Sélectionner **Simulation** pour revenir aux états partagés.
 
 Les messages Control Change reconnus ont les numéros hexadécimaux 11 à 14 pour CH1 à CH4 et 6D, 6E pour CH5 et CH6 de la [DJM-V10](https://www.omikron.gr/wp-content/uploads/productfiles/EngineeringFiles/E015843.pdf). La [table MIDI DJM-A9 du fabricant](https://www.pioneerdj.com/-/media/pioneerdj/downloads/midi-mapping/djm-a9/djm-a9_midi_message_list_e_10.pdf) indique pour CH2 une note 9n 12 à deux états. Le moniteur ne convertit pas une note en position. Un éventuel CC 12 sur cette voie doit être vérifié sur matériel. Les essais automatisés utilisent un port MIDI virtuel.
 
 ### Écoute Ethernet facultative
 
-Par défaut, le simulateur n’ouvre aucun port UDP. Pour surveiller une table sur un banc, définir les variables suivantes au lancement avec son adresse IPv4 réelle. Le bandeau indique alors **Sim + LINK**. Les titres, ondes et transports restent fictifs. Seuls les retours de diffusion et de position viennent du réseau, en lecture seule, sur tous les onglets. Dans ce mode, la simulation et l’entrée MIDI ne peuvent pas alimenter ces deux indications. Les deux informations expirent indépendamment après 1,5 seconde sans actualisation.
+Par défaut, le simulateur n’ouvre aucun port UDP. Pour surveiller une table sur un banc, définir les variables suivantes au lancement avec son adresse IPv4 réelle. Le bas de l’écran indique alors **Sim + LINK**. Les titres, ondes et transports restent fictifs. Seuls les retours de diffusion et de position viennent du réseau, en lecture seule, sur tous les onglets. Dans ce mode, la simulation et l’entrée MIDI ne peuvent pas alimenter ces deux indications. Les deux informations expirent indépendamment après 1,5 seconde sans actualisation.
 
 Exemples pour un terminal macOS ou Linux, depuis le dossier de l’alpha, avec des adresses fictives à remplacer. Choisir une seule commande.
 
@@ -57,10 +74,10 @@ DJLINK_MIXER_MODEL=DJM-V10 DJLINK_MIXER_IP=192.0.2.12 DJLINK_MIXER_CHANNELS=5,2,
 
 ### Essai en deux minutes
 
-1. Ouvrir deux onglets. Sur le premier, choisir **Piloter la simulation**. Le second suit en lecture seule. **Passer en lecture seule** rend les commandes disponibles pour l’autre onglet sans arrêter la lecture. La platine 2 tourne à 200 BPM sur une boucle de quatre temps.
+1. Ouvrir deux onglets. Sur le premier, choisir **Configuration → Piloter la simulation**, puis revenir au Mix. Le second suit en lecture seule. **Passer en lecture seule** rend les commandes disponibles pour l’autre onglet sans arrêter la lecture. La platine 2 tourne à 200 BPM sur une boucle de quatre temps.
 2. Sur cette platine, cliquer sur **¼** pour passer à 75 ms, puis sur **?** pour simuler l’absence de bornes. Le moteur simule alors huit temps et ne publie ni IN ni OUT. **Sortir** quitte la boucle. Les touches A à D déplacent la tête de lecture. La miniature dans le bandeau de la piste permet de se déplacer dans le morceau. Une platine en pause reste en pause après un saut.
-3. Dans **Disposition**, déplacer les pistes par glisser-déposer ou avec les flèches. Masquer une piste et choisir le zoom. Enregistrer et vérifier le deuxième onglet. Le zoom du Mix est temporaire. Celui de Disposition s’applique aux écrans à l’enregistrement. Exporter une copie JSON sur le PC. L’import crée un brouillon.
-4. Dans **Diagnostic**, déconnecter le master puis le reconnecter. La platine revient en pause sans reprendre le rôle de master. Réinitialiser la simulation si besoin.
+3. Dans **Configuration → Affichage du Mix**, déplacer les pistes par glisser-déposer ou avec les flèches. Masquer une piste et choisir le zoom. Enregistrer et vérifier le deuxième onglet. Le zoom du Mix est temporaire. Le zoom par défaut s’applique aux écrans à l’enregistrement. Exporter une copie JSON sur le PC. L’import crée un brouillon.
+4. Dans **Configuration → Simulation**, déconnecter le master puis le reconnecter. La platine revient en pause sans reprendre le rôle de master. Réinitialiser la simulation si besoin.
 5. Fermer tous les onglets et rouvrir le site. La simulation continue en fonction du temps passé. La main reste libre. Au redémarrage, le serveur restaure la disposition et le navigateur conserve ses préférences locales. Les titres simulés s’arrêtent en fin de morceau.
 
 Les morceaux et les formes d’onde sont fictifs. L’alpha reste silencieuse et ne pilote aucun appareil. Les commandes de transport modifient seulement la simulation.
@@ -69,7 +86,7 @@ Les morceaux et les formes d’onde sont fictifs. L’alpha reste silencieuse et
 
 Le serveur Node héberge le moteur TypeScript. Le client React et les tests utilisent le même [contrat](src/protocol.ts). Le serveur attribue un identifiant par WebSocket, puis émet un état complet contenant la session, une séquence et le temps monotone du serveur. Les commandes sont validées et produisent une mise à jour immédiate. Hors commande, un état arrive toutes les 100 ms. Le rendu interpole localement jusqu’à 300 ms et applique le modulo des bornes connues. Une boucle de 75 ms peut donc effectuer plusieurs tours entre deux états. Cela ne mesure pas la latence d’une platine physique.
 
-La perte de connexion libère la commande dès que le serveur la constate. La page se reconnecte en observation. Les ordres ne sont jamais mis en attente pour la reconnexion. La sauvegarde du fichier `~/.djlink/v2-simulation/layout.json` vérifie la révision, puis remplace le fichier par renommage. Un fichier invalide est conservé à part. Utiliser un seul processus pour ce répertoire.
+La perte de connexion libère la commande dès que le serveur la constate. La page se reconnecte en observation. Les ordres ne sont jamais mis en attente pour la reconnexion. Le serveur conserve `layout.json` (Mix) et `board.json` (écran personnalisé) dans `~/.djlink/v2-simulation/`. Chaque sauvegarde vérifie la révision correspondante, puis remplace le fichier par renommage. Un fichier invalide est conservé à part. Utiliser un seul processus pour ce répertoire.
 
 ### Vérifications depuis les sources
 

@@ -301,6 +301,8 @@ export function Wave(props: Props) {
       event.preventDefault();
     };
     const surface = canvas.parentElement!;
+    // Different-sized modules on a custom screen share one pixel scale.
+    const ruler = surface.closest<HTMLElement>('.boardGrid') ?? surface;
     surface.addEventListener('wheel', wheel, { passive: false });
     canvas.addEventListener('dblclick', reset);
     canvas.addEventListener('keydown', keydown);
@@ -325,7 +327,7 @@ export function Wave(props: Props) {
       // A fader crops the right edge, never the number of pixels per second.
       const span = zoom * 1000;
       const scale = rowWidth / span;
-      const anchor = Math.round(rowWidth / 3);
+      const anchor = Math.round((surface === ruler ? rowWidth : width) / 3);
       const loopWidth = bounds ? Math.round(bounds.length * scale) : 0;
       // Keep short loops stationary. When a loop exceeds the viewport, follow
       // playback through its interior and keep the real edges at their true scale.
@@ -439,7 +441,7 @@ export function Wave(props: Props) {
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       const rect = canvas.getBoundingClientRect();
-      rowWidth = surface.getBoundingClientRect().width;
+      rowWidth = ruler.getBoundingClientRect().width;
       width = rect.width;
       height = rect.height;
       ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -450,7 +452,7 @@ export function Wave(props: Props) {
       paint(performance.now());
     });
     observer.observe(canvas);
-    observer.observe(surface);
+    observer.observe(ruler);
     return () => {
       cancelAnimationFrame(frame);
       surface.removeEventListener('wheel', wheel);

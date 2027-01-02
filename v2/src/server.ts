@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { MixerMonitor } from './mixer.ts';
+import { initialBoard, parseBoard } from './board.ts';
 import { Engine } from './engine.ts';
 import { parseLayout, type Command, type Snapshot, type Layout, type Frame } from './protocol.ts';
 
@@ -24,39 +25,48 @@ export async function startServer({
   mixer?: MixerMonitor;
 }) {
   const session = randomUUID();
-  const file = join(directory, 'layout.json');
   const engine = new Engine(performance.now());
   let event = 'Simulation démarrée';
-  let layout: Layout = { revision: 0, order: [1, 2, 3, 4], hidden: [], zoom: 8 };
-  if (existsSync(file)) {
-    const raw = readFileSync(file, 'utf8');
-    try {
-      layout = parseLayout(JSON.parse(raw));
-    } catch {
-      const backup = file + '.invalid-' + session;
-      renameSync(file, backup);
-      event = 'Disposition illisible, valeurs par défaut restaurées';
-      console.warn(event + ' · ' + backup);
-    }
-  }
-  function save(input: unknown) {
-    const next = parseLayout(input);
-    if (next.revision !== layout.revision)
-      throw new Error('Disposition modifiée depuis un autre écran. Recharge la vue.');
-    next.revision++;
-    const tmp = file + '.' + session + '.tmp';
-    try {
-      mkdirSync(directory, { recursive: true });
-      writeFileSync(tmp, JSON.stringify(next), { mode: 0o600, flag: 'wx', flush: true });
-      renameSync(tmp, file);
-    } catch {
+  function store<T extends { revision: number }>(name: string, fallback: T, parse: (value: unknown) => T) {
+    const file = join(directory, name + '.json');
+    let current = fallback;
+    if (existsSync(file)) {
+      const raw = readFileSync(file, 'utf8');
       try {
-        rmSync(tmp, { force: true });
-      } catch {}
-      throw new Error('Écriture de la disposition impossible.');
+        current = parse(JSON.parse(raw));
+      } catch {
+        const backup = file + '.invalid-' + session;
+        renameSync(file, backup);
+        event = name + '.json illisible, valeurs par défaut restaurées';
+        console.warn(event + ' · ' + backup);
+      }
     }
-    layout = next;
+    function save(input: unknown) {
+      const next = parse(input);
+      if (next.revision !== current.revision)
+        throw new Error('Disposition modifiée depuis un autre écran. Recharge la vue.');
+      next.revision++;
+      const tmp = file + '.' + session + '.tmp';
+      try {
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(tmp, JSON.stringify(next), { mode: 0o600, flag: 'wx', flush: true });
+        renameSync(tmp, file);
+      } catch {
+        try {
+          rmSync(tmp, { force: true });
+        } catch {}
+        throw new Error('Écriture de la disposition impossible.');
+      }
+      current = next;
+    }
+    return { read: () => current, save };
   }
+  const layout = store<Layout>(
+    'layout',
+    { revision: 0, order: [1, 2, 3, 4], hidden: [], zoom: 8 },
+    parseLayout
+  );
+  const board = store('board', initialBoard, parseBoard);
 
   let authority = '';
   const http = createServer((req, res) => {
@@ -102,7 +112,8 @@ export async function startServer({
       decks,
       clients: peers.size,
       operator,
-      layout,
+      layout: layout.read(),
+      board: board.read(),
       event,
     };
     const payload = JSON.stringify(snapshot);
@@ -124,8 +135,11 @@ export async function startServer({
         operator = null;
         event = 'Commande libérée';
       } else if (cmd.type === 'layout') {
-        save(cmd.layout);
+        layout.save(cmd.layout);
         event = 'Disposition enregistrée';
+      } else if (cmd.type === 'board') {
+        board.save(cmd.board);
+        event = 'Écran personnalisé enregistré';
       } else {
         if (mixer && (cmd.type === 'onAir' || cmd.type === 'fader'))
           throw new Error('Table LINK en lecture seule.');

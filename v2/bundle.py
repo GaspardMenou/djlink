@@ -23,15 +23,18 @@ Extraire toute l'archive. Node.js 22.18 ou version LTS plus récente est nécess
 Windows : ouvrir « Lancer DJ Link.cmd ». Mac : ouvrir « Lancer DJ Link.command ».
 Depuis un terminal dans le dossier extrait, la commande est node src/start.ts
 Ouvrir http://127.0.0.1:8282 dans le navigateur. Laisser le terminal ouvert.
-Cliquer sur « Piloter la simulation » pour activer les commandes. Ouvrir un autre onglet pour le suivi.
+Dans Configuration, cliquer sur « Piloter la simulation » pour activer les commandes. Ouvrir un autre onglet pour le suivi.
 Pour arrêter le serveur, faire Ctrl+C dans le terminal.
 
 Molette sur une piste pour zoomer sur toutes les pistes de cet écran, double-clic pour réinitialiser. S pour la vue Scène.
 Les faders verts à droite des ondes suivent les positions connues, sans commande physique.
-Dans Diagnostic, régler les faders et les témoins ON AIR de la simulation indépendamment.
+Dans Configuration > Mixeur et entrées, régler les faders et les témoins ON AIR de la simulation indépendamment.
 Quatre platines fictives sans son, sans accès réseau externe ni sortie physique.
 Entrées MIDI USB et LINK passif facultatives. Voir README.md pour les limites et le lancement.
-La page Disposition permet aussi d'exporter la vue sur le PC.
+Cabine affiche les lecteurs et la table en lecture seule.
+Dans Mon écran > Personnaliser, glisser les modules et ajuster leur taille par le coin.
+Garder ici enregistre dans ce navigateur. Publier partage la vue sur le serveur.
+Les deux flèches permettent d’exporter et d’importer un fichier sur le PC.
 Sources et instructions de développement : https://github.com/GaspardMenou/djlink/tree/v2/v2
 """).replace('\n','\r\n').encode('utf-8-sig'))
 print(OUTPUT)

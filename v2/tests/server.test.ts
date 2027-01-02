@@ -486,3 +486,38 @@ test(
     assert.equal(deckOf(state, 3).fader, null);
   }
 );
+
+test(
+  'écran personnalisé : publication indépendante du Mix, conflits et redémarrage',
+  { timeout: TEST_MS },
+  async (t) => {
+    const h = await harness(t);
+    const a = await h.connect(),
+      b = await h.connect();
+    const base = (await b.state()).board;
+    const board = { revision: 0, tiles: [base.tiles[1]] };
+    const denied = b.mark();
+    b.send({ type: 'board', board });
+    assert.match(await b.error(denied), /Lecture seule/);
+    await claim(a);
+    const bad = a.mark();
+    a.send({ type: 'board', board: { revision: 0, tiles: [] } });
+    assert.match(await a.error(bad), /invalide/);
+    const sent = b.mark();
+    a.send({ type: 'board', board });
+    const saved = await b.state((s) => s.board.revision === 1, sent);
+    assert.deepEqual(saved.layout, DEFAULT_LAYOUT);
+    assert.deepEqual(saved.board.tiles, board.tiles);
+    const stale = a.mark();
+    a.send({ type: 'board', board: base });
+    assert.match(await a.error(stale), /modifiée/);
+    await a.close();
+    await b.close();
+    await h.stop();
+    await h.start();
+    const c = await h.connect();
+    const reloaded = await c.state();
+    assert.deepEqual(reloaded.board, saved.board);
+    assert.equal(reloaded.operator, null);
+  }
+);

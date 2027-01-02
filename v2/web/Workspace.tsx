@@ -53,7 +53,7 @@ export function Workspace({
   };
   return (
     <section className="page">
-      <h1>Disposition du mix</h1>
+      <h2>Disposition du Mix</h2>
       <p>
         Déplace les platines ou masque celles que tu ne veux pas afficher. Enregistre pour mettre à jour tous
         les écrans.
