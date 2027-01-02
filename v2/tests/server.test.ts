@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
+import { MixerMonitor } from '../src/mixer.ts';
 import { startServer } from '../src/server.ts';
 import type { Command, Deck, Frame, Layout, Snapshot } from '../src/protocol.ts';
 
@@ -124,7 +125,7 @@ async function release(c: Client): Promise<Snapshot> {
 }
 
 // Serveur et clients sur un répertoire temporaire ; tout est fermé en fin de test.
-async function harness(t: TestContext) {
+async function harness(t: TestContext, mixer?: MixerMonitor) {
   const directory = await mkdtemp(join(tmpdir(), 'djlink-v2-server-'));
   const clients: Client[] = [];
   let srv: Server | undefined;
@@ -136,7 +137,7 @@ async function harness(t: TestContext) {
       return srv.url;
     },
     async start(): Promise<void> {
-      srv = await startServer({ port: 0, directory });
+      srv = await startServer({ port: 0, directory, mixer });
     },
     async stop(): Promise<void> {
       const current = srv;
@@ -451,5 +452,37 @@ test(
     a.send({ type: 'onAir', deck: 2, value: null });
     const unknown = await b.state((s) => deckOf(s, 2).onAir === null, second);
     assert.equal(deckOf(unknown, 2).fader, 0);
+  }
+);
+
+test(
+  'LINK en lecture seule : seul un paquet de la table fait apparaître un fader',
+  { timeout: TEST_MS },
+  async (t) => {
+    const mixer = new MixerMonitor('DJM-A9', '192.0.2.3', '2,1,0,4');
+    const h = await harness(t, mixer);
+    const a = await h.connect();
+    const first = await claim(a);
+    assert.equal(first.mixer?.model, 'DJM-A9');
+    assert.ok(first.decks.every((d) => d.fader === null && d.onAir === null));
+    for (const command of [
+      { type: 'onAir', value: true },
+      { type: 'fader', value: 100 },
+    ] as const) {
+      const mark = a.mark();
+      a.send({ ...command, deck: 1 });
+      assert.match(await a.error(mark), /Table LINK en lecture seule/);
+    }
+    const msg = Buffer.alloc(248);
+    msg.write('Qspt1WmJOL');
+    msg[10] = 0x39;
+    msg.write('DJM-A9', 11);
+    msg[71] = 255;
+    const from = a.mark();
+    mixer.ingest(msg, 50002, mixer.ip, performance.now());
+    const state = await a.state((s) => deckOf(s, 1).fader === 127, from);
+    assert.equal(deckOf(state, 1).onAir, null);
+    assert.equal(deckOf(state, 2).fader, 0);
+    assert.equal(deckOf(state, 3).fader, null);
   }
 );

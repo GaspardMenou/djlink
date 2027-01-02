@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
+import type { MixerMonitor } from './mixer.ts';
 import { Engine } from './engine.ts';
 import { parseLayout, type Command, type Snapshot, type Layout, type Frame } from './protocol.ts';
 
@@ -13,7 +14,15 @@ const assets = new Map([
   ['/app.css', ['dist/app.css', 'text/css; charset=utf-8']],
 ]);
 
-export async function startServer({ port, directory }: { port: number; directory: string }) {
+export async function startServer({
+  port,
+  directory,
+  mixer,
+}: {
+  port: number;
+  directory: string;
+  mixer?: MixerMonitor;
+}) {
   const session = randomUUID();
   const file = join(directory, 'layout.json');
   const engine = new Engine(performance.now());
@@ -81,13 +90,16 @@ export async function startServer({ port, directory }: { port: number; directory
   function broadcast() {
     if (stopping || !peers.size) return;
     const at = performance.now();
+    const decks = engine.snapshot(at);
+    mixer?.apply(decks, at);
     const snapshot: Snapshot = {
+      mixer: mixer && { model: mixer.model, channels: mixer.channels },
       v: 2,
       type: 'state',
       session,
       seq: ++seq,
       at,
-      decks: engine.snapshot(at),
+      decks,
       clients: peers.size,
       operator,
       layout,
@@ -115,6 +127,8 @@ export async function startServer({ port, directory }: { port: number; directory
         save(cmd.layout);
         event = 'Disposition enregistrée';
       } else {
+        if (mixer && (cmd.type === 'onAir' || cmd.type === 'fader'))
+          throw new Error('Table LINK en lecture seule.');
         event = engine.apply(cmd, performance.now());
       }
     }

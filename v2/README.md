@@ -13,7 +13,7 @@ npm run build
 npm start
 ```
 
-Ouvrir [la régie locale](http://127.0.0.1:8282) et garder le terminal ouvert. L'adresse exacte est aussi affichée au lancement. Le port peut être changé avec `DJLINK_V2_PORT`. Ctrl+C arrête le moteur. Le serveur n’écoute que sur la boucle locale IPv4. Un autre poste du réseau ne peut pas s’y connecter. Le droit de commande est attaché à une connexion locale. Il n’y a pas d’authentification réseau dans ce prototype.
+Ouvrir [la régie locale](http://127.0.0.1:8282) et garder le terminal ouvert. L'adresse exacte est aussi affichée au lancement. Le port peut être changé avec `DJLINK_V2_PORT`. Ctrl+C arrête le moteur. Le serveur web n’écoute que sur la boucle locale IPv4. Un autre poste du réseau ne peut pas s’y connecter. Le droit de commande est attaché à une connexion locale. Il n’y a pas d’authentification réseau dans ce prototype.
 
 ### Suivre les platines
 
@@ -31,15 +31,29 @@ Une bande ambre entre deux traits verticaux marque **IN** et **OUT**. Le nombre 
 
 ### Distinguer diffusion, lecture et fader
 
-**ON AIR** en rouge indique une voie à l’antenne. **OFF AIR** indique une voie hors antenne. **AIR ?** et le tiret du fader indiquent chacun une donnée indisponible. Le master donne le tempo. La lecture décrit le transport. Le fader donne une position de commande de 0 à 127. Aucun de ces trois derniers indices ne garantit la diffusion ou le niveau sonore. Deux voies peuvent être à l’antenne pendant une transition.
+**ON AIR** en rouge indique une voie à l’antenne. **OFF AIR** indique une voie hors antenne. **AIR ?** indique que la diffusion est inconnue. Le master donne le tempo. La lecture décrit le transport. Le repère vert à droite de l’onde suit la position du fader de voie, de fermé en bas à ouvert en haut. Il est en lecture seule et disparaît entièrement si la position manque. Aucun de ces trois derniers indices ne garantit la diffusion ou le niveau sonore. Deux voies peuvent être à l’antenne pendant une transition.
 
 Dans **Diagnostic → Voies de la table**, le pilote peut changer séparément l’antenne et les faders de la simulation partagée. Pour les tester sur un seul ordinateur, garder le Mix ouvert dans un deuxième onglet. La perte d’un lecteur efface son état de diffusion et sa position simulée, même après reconnexion.
 
-**Essai USB facultatif** · Sur un navigateur compatible Web MIDI, choisir une entrée MIDI locale dans Diagnostic puis affecter chaque platine à une voie et déplacer le fader. Cette écoute ne concerne que cet onglet. Le navigateur n’ouvre aucune sortie MIDI. Les valeurs sont oubliées au changement de port ou à sa déconnexion. Les platines restent simulées. L’entrée MIDI seule laisse toutes les indications de diffusion à **AIR ?**. Sélectionner **Simulation** pour revenir aux états partagés.
+**Essai USB facultatif** · Sur un navigateur compatible Web MIDI, choisir une entrée MIDI locale dans Diagnostic puis affecter chaque platine à une voie et déplacer le fader. Cette écoute ne concerne que cet onglet. Seuls les ports dont le nom identifie une DJM-A9 ou une DJM-V10 utilisent cette correspondance MIDI. Les autres entrées, dont le XDJ-AZ, laissent les faders masqués. Le navigateur n’ouvre aucune sortie MIDI. Les valeurs sont oubliées au changement de port ou à sa déconnexion. Les platines restent simulées. L’entrée MIDI seule laisse toutes les indications de diffusion à **AIR ?**. Sélectionner **Simulation** pour revenir aux états partagés.
 
 Les messages Control Change reconnus ont les numéros hexadécimaux 11 à 14 pour CH1 à CH4 et 6D, 6E pour CH5 et CH6 de la [DJM-V10](https://www.omikron.gr/wp-content/uploads/productfiles/EngineeringFiles/E015843.pdf). La [table MIDI DJM-A9 du fabricant](https://www.pioneerdj.com/-/media/pioneerdj/downloads/midi-mapping/djm-a9/djm-a9_midi_message_list_e_10.pdf) indique pour CH2 une note 9n 12 à deux états. Le moniteur ne convertit pas une note en position. Un éventuel CC 12 sur cette voie doit être vérifié sur matériel. Les essais automatisés utilisent un port MIDI virtuel.
 
-**Limite Ethernet** · Le [statut Channels On Air](https://djl-analysis.deepsymmetry.org/djl-analysis/mixer_integration.html) transmet des indicateurs par voie. La lecture des positions continues demande une autre source. [Super Timecode Converter](https://github.com/fiverecords/SuperTimecodeConverter) documente une voie réseau distincte pour les DJM-A9 et V10. Cette alpha ne rejoint aucun réseau de régie.
+### Écoute Ethernet facultative
+
+Par défaut, le simulateur n’ouvre aucun port UDP. Pour surveiller une table sur un banc, définir les variables suivantes au lancement avec son adresse IPv4 réelle. Le bandeau indique alors **Sim + LINK**. Les titres, ondes et transports restent fictifs. Seuls les retours de diffusion et de position viennent du réseau, en lecture seule, sur tous les onglets. Dans ce mode, la simulation et l’entrée MIDI ne peuvent pas alimenter ces deux indications. Les deux informations expirent indépendamment après 1,5 seconde sans actualisation.
+
+Exemples pour un terminal macOS ou Linux, depuis le dossier de l’alpha, avec des adresses fictives à remplacer. Choisir une seule commande.
+
+```sh
+DJLINK_MIXER_MODEL=XDJ-AZ DJLINK_MIXER_IP=192.0.2.10 node src/start.ts
+DJLINK_MIXER_MODEL=DJM-A9 DJLINK_MIXER_IP=192.0.2.11 DJLINK_MIXER_CHANNELS=1,2,3,4 node src/start.ts
+DJLINK_MIXER_MODEL=DJM-V10 DJLINK_MIXER_IP=192.0.2.12 DJLINK_MIXER_CHANNELS=5,2,1,0 node src/start.ts
+```
+
+- **XDJ-AZ** · Le moniteur lit le bit ON AIR du statut de chaque deck (UDP 50002, type 0x0a, 292 octets). Aucun fader n’est affiché. Les 105 statuts de la [capture locale du 27 novembre](../docs/etude-mixeur-xdj-az.md) ont été rejoués. Aucun flux identifié de positions de voie dans ces 800 paquets. Cela ne permet pas de conclure sur d’autres modes de l’appareil.
+- **DJM-A9 et DJM-V10** · Chaque nombre de `DJLINK_MIXER_CHANNELS` indique la voie physique associée à la platine de même rang. Zéro ignore une platine. L’exemple V10 associe la platine 1 à CH5 et laisse la 4 sans affectation. Les statuts [Channels On Air](https://djl-analysis.deepsymmetry.org/djl-analysis/mixer_integration.html) (UDP 50001, type 0x03) et les positions [décrites dans Super Timecode Converter](https://github.com/fiverecords/SuperTimecodeConverter/blob/859b128aba3b1c55dce8d07754d18edda346e241/ProDJLinkInput.h#L3816-L3950) (UDP 50001 ou 50002, type 0x39, 248 octets) sont indépendants. Les positions sont ramenées de 0–255 à 0–127 pour le rendu.
+- **Limite de réception** · Cette écoute filtre les datagrammes reçus par adresse source et modèle. Elle n’émet ni annonce de passerelle ni commande. Le [flux de positions est généralement envoyé en unicast à une passerelle](https://github.com/fiverecords/SuperTimecodeConverter/blob/859b128aba3b1c55dce8d07754d18edda346e241/ProDJLinkInput.h#L2783-L2791). Brancher un câble ne garantit donc pas sa réception. Le décodeur DJM a été testé sur trames synthétiques, sans table physique.
 
 ### Essai en deux minutes
 

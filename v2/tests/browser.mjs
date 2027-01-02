@@ -44,6 +44,33 @@ try {
   await channel(a, 1).getByText('ON AIR', { exact: true }).waitFor();
   await channel(a, 2).getByText('OFF AIR', { exact: true }).waitFor();
   await channel(a, 4).getByText('AIR ?', { exact: true }).waitFor();
+  const fader = (page, id) => channel(page, id).getByRole('meter', { name: 'Fader de voie ' + id });
+  const expectPosition = async (page, id, value) => {
+    if (value === null) return fader(page, id).waitFor({ state: 'detached' });
+    await channel(page, id)
+      .locator('.wave .fader[aria-valuenow="' + value + '"]')
+      .waitFor();
+    assert.equal(await fader(page, id).innerText(), '');
+    assert.ok(
+      await fader(page, id).evaluate((el) => {
+        const rail = el.getBoundingClientRect(),
+          bar = el.firstElementChild.getBoundingClientRect();
+        const wave = el.parentElement.querySelector('canvas').getBoundingClientRect();
+        return (
+          Math.abs(wave.right - rail.left) < 1 &&
+          Math.abs(rail.bottom - bar.bottom) < 1 &&
+          Math.abs(bar.height - (rail.height * Number(el.ariaValueNow)) / 127) < 1 &&
+          getComputedStyle(el).pointerEvents === 'none' &&
+          el.tabIndex < 0
+        );
+      })
+    );
+  };
+  await expectPosition(a, 1, 119);
+  await expectPosition(a, 2, 38);
+  await expectPosition(a, 3, 0);
+  await expectPosition(a, 4, null);
+  assert.equal(await a.locator('.identity .fader').count(), 0);
   const colors = a.getByRole('combobox', { name: 'Couleurs des ondes' });
   const position = a.getByRole('combobox', { name: 'Position des infos' });
   await colors.selectOption('contrast');
@@ -92,6 +119,7 @@ try {
       return row.some((value, i) => i % 4 === 2 && value > 180);
     })
   );
+  await expectPosition(a, 2, 38);
   await capture(a, 'stage');
   await a.keyboard.press('Escape');
   await a.locator('.stage').waitFor({ state: 'detached' });
@@ -211,15 +239,16 @@ try {
   await b.getByRole('article', { name: 'Platine 3' }).waitFor({ state: 'detached' });
   assert.equal(await b.locator('.strip').count(), 3);
   assert.equal(await b.locator('.strip').first().getAttribute('aria-label'), 'Platine 2');
-  await a.getByText('Diagnostic', { exact: true }).click();
+  await a.getByRole('link', { name: 'Diagnostic' }).click();
   await a.getByLabel('Antenne 2').selectOption('true');
   await channel(b, 2).getByText('ON AIR', { exact: true }).waitFor();
   await a.getByLabel('Fader 2', { exact: true }).press('End');
-  await channel(b, 2).locator('.fader b').getByText('127').waitFor();
+  await expectPosition(b, 2, 127);
   await button(a, 'Fader inconnu 2').click();
-  await channel(b, 2).locator('.fader b').getByText('—').waitFor();
+  await expectPosition(b, 2, null);
   await button(a, 'Déconnecter').first().click();
   await b.getByText(/Signal perdu/).waitFor();
+  await expectPosition(b, 1, null);
   await capture(a, 'diagnostic');
   // Use only an injected MIDI input. No device discovery or permission request in CI.
   await a.evaluate(() => {
@@ -230,11 +259,30 @@ try {
       open: async () => {},
       close: async () => {},
     });
-    const access = Object.assign(new EventTarget(), { inputs: new Map([[port.id, port]]) });
+    const az = {
+      ...port,
+      id: 'az',
+      name: 'XDJ-AZ',
+      open: async () => {
+        throw new Error('Port non pris en charge');
+      },
+    };
+    const access = Object.assign(new EventTarget(), {
+      inputs: new Map([
+        [port.id, port],
+        [az.id, az],
+      ]),
+    });
     Object.defineProperty(navigator, 'requestMIDIAccess', { value: async () => access });
     window.midiTest = { port, access };
   });
   await button(a, 'Choisir une entrée MIDI locale').click();
+  await a.getByLabel('Source des faders').selectOption('az');
+  await a.getByText(/Modèle non pris en charge/).waitFor();
+  await a.getByText('Mix', { exact: true }).click();
+  await channel(a, 2).getByText('AIR ?', { exact: true }).waitFor();
+  assert.equal(await a.locator('.fader').count(), 0);
+  await a.getByRole('link', { name: 'Diagnostic' }).click();
   await a.getByLabel('Source des faders').selectOption('mock');
   await a.getByLabel('Voie MIDI 2').selectOption('5');
   await a.evaluate(() => {
@@ -247,16 +295,16 @@ try {
     cc(0xb1, 0x11, 0);
   });
   await a.getByText('Mix', { exact: true }).click();
-  await channel(a, 2).locator('.fader b').getByText('94').waitFor();
+  await expectPosition(a, 2, 94);
   await channel(a, 2).getByText('AIR ?', { exact: true }).waitFor();
   await channel(b, 2).getByText('ON AIR', { exact: true }).waitFor();
-  await channel(b, 2).locator('.fader b').getByText('—').waitFor();
+  await expectPosition(b, 2, null);
   await a.evaluate(() => {
     const { port, access } = window.midiTest;
     port.state = 'disconnected';
     access.dispatchEvent(new Event('statechange'));
   });
-  await channel(a, 2).locator('.fader b').getByText('—').waitFor();
+  await expectPosition(a, 2, null);
   await a.close();
   await button(b, 'Piloter la simulation').click();
   await button(b, 'Passer en lecture seule').waitFor();

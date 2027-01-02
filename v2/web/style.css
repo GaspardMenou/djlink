@@ -286,7 +286,6 @@ h2 {
   color: var(--gold);
 }
 .signal {
-  gap: clamp(12px, 1.25vw, 24px);
   padding-left: clamp(12px, 1.5vw, 24px);
   border-left: 1px solid var(--edge);
 }
@@ -312,48 +311,6 @@ h2 {
   border-style: dashed;
   font-weight: 600;
 }
-.fader {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  width: clamp(84px, 7.8vw, 140px);
-  line-height: 1;
-  padding-bottom: 3px;
-  row-gap: 6px;
-}
-.fader > span {
-  color: var(--soft);
-  font-size: 12px;
-}
-.fader b {
-  font: 600 15px/1 system-ui;
-  font-variant-numeric: tabular-nums;
-}
-.scale {
-  grid-column: 1 / -1;
-  height: 3px;
-  background: #454c54;
-}
-.scale:empty {
-  background: repeating-linear-gradient(to right, #5f6872 0 4px, transparent 4px 7px);
-}
-.scale span {
-  display: block;
-  height: 100%;
-  position: relative;
-  background: #a4b2bf;
-}
-.scale span::after {
-  content: '';
-  position: absolute;
-  right: -2px;
-  top: -3px;
-  height: 9px;
-  width: 4px;
-  box-shadow: 0 0 0 1px var(--panel);
-  background: #f3f5f8;
-}
-
 .overview {
   position: relative;
   height: clamp(27px, 4vh, 40px);
@@ -473,11 +430,49 @@ h2 {
   font-size: clamp(28px, 2.4vw, 44px);
 }
 .wave {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   min-width: 0;
   position: relative;
   grid-column: 1 / -1;
   background: var(--bg);
   isolation: isolate;
+}
+/* Keep the absolute loop labels and the canvas on the same measuring surface. */
+.wave > canvas,
+.loopRail {
+  grid-column: 1 / 2;
+}
+.fader {
+  grid-column: 2;
+  position: relative;
+  width: clamp(22px, 2.4vw, 36px);
+  margin-block: 7px;
+  pointer-events: none;
+  background:
+    linear-gradient(#36554b, #36554b) center / 2px 100% no-repeat,
+    linear-gradient(#485951 1px, transparent 1px) center top / 55% 12.5% repeat-y,
+    linear-gradient(#485951, #485951) center bottom / 55% 1px no-repeat;
+}
+.fader span {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: #49c989;
+}
+.fader span::after {
+  content: '';
+  position: absolute;
+  top: -1.5px;
+  left: 1px;
+  transform: translateX(-50%);
+  width: clamp(16px, 1.7vw, 26px);
+  height: 3px;
+  background: #70f8a9;
+  box-shadow:
+    0 0 0 2px #11281d,
+    0 0 0 3px #348158;
 }
 .loopRail {
   position: absolute;
@@ -664,8 +659,6 @@ p {
     display: none;
   }
   .signal {
-    flex-direction: column;
-    gap: 3px;
     padding-left: 0;
     border: 0;
   }
@@ -674,25 +667,6 @@ p {
     width: 100px;
     height: 24px;
     font-size: 18px;
-  }
-  .fader {
-    width: 90px;
-    padding: 0;
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .fader > span {
-    display: none;
-  }
-  .scale {
-    flex: 1;
-    order: -1;
-  }
-  .fader b {
-    min-width: 3ch;
-    font-size: 13px;
-    text-align: right;
   }
   .identity {
     gap: 10px;
@@ -778,6 +752,12 @@ p {
     padding: 0 8px;
   }
 }
+/* The wave switches to its narrow loop layout at 550px of canvas, excluding the meter. */
+@media (max-width: 572px) {
+  .exitLoop svg {
+    display: none;
+  }
+}
 @media (max-width: 550px) {
   .brand {
     font-size: 18px;
@@ -788,7 +768,6 @@ p {
   }
   .brand small,
   .session button svg,
-  .exitLoop svg,
   footer .server {
     display: none;
   }
@@ -922,11 +901,6 @@ p {
   min-width: 0;
   flex: 1;
   accent-color: var(--accent);
-}
-.mixChannel b {
-  min-width: 3ch;
-  text-align: right;
-  color: var(--text);
 }
 @media (max-width: 680px) {
   .mixChannel {

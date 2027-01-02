@@ -74,6 +74,18 @@ function Strip({
             <Unplug /> Signal perdu · Reconnexion dans Diagnostic
           </div>
         )}
+        {d.online && d.fader != null && (
+          <div
+            className="fader"
+            role="meter"
+            aria-label={'Fader de voie ' + id}
+            aria-valuemin={0}
+            aria-valuemax={127}
+            aria-valuenow={d.fader}
+          >
+            <span style={{ height: (d.fader / 127) * 100 + '%' }} />
+          </div>
+        )}
       </div>
       <div className="identity">
         <div className="track">
@@ -101,17 +113,6 @@ function Strip({
           >
             {d.onAir == null ? 'AIR ?' : d.onAir ? 'ON AIR' : 'OFF AIR'}
           </strong>
-          <div
-            className="fader"
-            aria-label={d.fader === null ? 'Fader inconnu' : 'Fader ' + d.fader + ' sur 127'}
-            title="Position du fader de voie sur 127"
-          >
-            <span>Fader</span>
-            <b>{d.fader ?? '—'}</b>
-            <div className="scale" aria-hidden="true">
-              {d.fader != null && <span style={{ width: (d.fader / 127) * 100 + '%' }} />}
-            </div>
-          </div>
         </div>
         <div className="overview">
           {d.online && (
@@ -180,7 +181,7 @@ function Diagnostic({
       <p>
         Session {state.session.slice(0, 8)} · Trame {state.seq} · {state.clients} écran(s) · WebSocket local
       </p>
-      <Mixer {...{ mixer, decks: state.decks, operator, send }} />
+      <Mixer link={state.mixer} {...{ mixer, decks: state.decks, operator, send }} />
       <h2>Lecteurs simulés</h2>
       {state.decks.map((d) => (
         <div key={d.id} className="line">
@@ -219,7 +220,7 @@ function App() {
   const { snapshot, send, operator, error, warn, ready } = useSession();
   const [page, navigate] = useState(route);
   const [stage, setStage] = useState(false);
-  const mixer = useMixer();
+  const mixer = useMixer(snapshot?.state.mixer);
   const [palette, setPalette] = useState<Palette>(() => {
     const saved = preference('mix.palette');
     return saved === 'contrast' || saved === 'rgb' ? saved : '3band';
@@ -265,6 +266,7 @@ function App() {
     );
   const { state, received } = snapshot;
   const { layout } = state;
+  const mode = state.mixer ? 'Sim + LINK' : mixer.source ? 'Sim + MIDI' : 'Simulation';
   const colors = (
     <select
       aria-label="Couleurs des ondes"
@@ -321,7 +323,7 @@ function App() {
         <div className="session">
           <span className="mode">
             <i />
-            {mixer.source ? 'Sim + MIDI' : 'Simulation'}
+            {mode}
           </span>
           <span title="Écrans connectés">
             <Monitor />
@@ -425,7 +427,7 @@ function App() {
         </span>
         <span className="event">{state.event}</span>
         <span className="physical">Sorties physiques désactivées</span>
-        {stage && <span className="stageKey">{mixer.source ? 'Sim + MIDI' : 'Simulation'} · Échap</span>}
+        {stage && <span className="stageKey">{mode} · Échap</span>}
       </footer>
     </>
   );

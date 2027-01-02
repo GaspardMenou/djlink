@@ -25,7 +25,9 @@ export type Action =
   | { type: 'reset' };
 export type Layout = { revision: number; order: number[]; hidden: number[]; zoom: number };
 export type Command = Action | { type: 'claim' } | { type: 'release' } | { type: 'layout'; layout: Layout };
+export type MixerModel = 'XDJ-AZ' | 'DJM-A9' | 'DJM-V10';
 export type Snapshot = {
+  mixer?: { model: MixerModel; channels: readonly number[] };
   v: 2;
   type: 'state';
   session: string;

@@ -27,9 +27,10 @@ Cliquer sur « Piloter la simulation » pour activer les commandes. Ouvrir un au
 Pour arrêter le serveur, faire Ctrl+C dans le terminal.
 
 Molette sur une piste pour zoomer, double-clic pour réinitialiser. S pour la vue Scène.
-Dans Diagnostic, régler les faders et les témoins ON AIR indépendamment.
+Les faders verts à droite des ondes suivent les positions connues, sans commande physique.
+Dans Diagnostic, régler les faders et les témoins ON AIR de la simulation indépendamment.
 Quatre platines fictives sans son, sans accès réseau externe ni sortie physique.
-Lecture locale facultative de faders MIDI USB sur demande uniquement.
+Entrées MIDI USB et LINK passif facultatives. Voir README.md pour les limites et le lancement.
 La page Disposition permet aussi d'exporter la vue sur le PC.
 Sources et instructions de développement : https://github.com/GaspardMenou/djlink/tree/v2/v2
 """).replace('\n','\r\n').encode('utf-8-sig'))
