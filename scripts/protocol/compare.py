@@ -12,6 +12,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 JAR = HERE.parents[1] / 'target/djlink-1.1.0.jar'
+RUST_MANIFEST = HERE.parents[1] / 'v2/rust/Cargo.toml'
 GO = '7b4df19df210c3b742d824cc26a1191df0ad91768523ff8ccb05f84c786e6feb'
 JS = 'd2a008e77f25a95430bfc5b6d3a77242524a641cd47becf6aebc3d43286098f9'
 FIELDS = 'deck trackId sourcePlayer slot trackType playState onAir sync master bpm100 beatInBar beatNumber packet'.split()
@@ -54,9 +55,9 @@ def normalize(row, engine):
     if len(row) != len(FIELDS):
         raise ValueError('Nombre de champs inattendu')
     event = {k: json.loads(v) for k, v in zip(FIELDS, row)}
-    if event['bpm100'] == {'java': 65535, 'go': 0, 'js': None}[engine]:
+    if event['bpm100'] == {'java': 65535, 'go': 0, 'js': None, 'rust': None}[engine]:
         event['bpm100'] = None
-    if event['beatNumber'] == {'java': -1, 'go': 4294967295, 'js': None}[engine]:
+    if event['beatNumber'] == {'java': -1, 'go': 4294967295, 'js': None, 'rust': None}[engine]:
         event['beatNumber'] = None
     return event
 
@@ -66,6 +67,7 @@ def main():
     parser.add_argument('capture', type=Path)
     parser.add_argument('--go', type=Path, help='status.go de prolink-go')
     parser.add_argument('--js', type=Path, help='parser.cjs de pro-dj-link-monitor')
+    parser.add_argument('--rust', action='store_true', help='Décodeur Rust hors ligne (v2/rust/Cargo.toml)')
     parser.add_argument('--export', type=Path, help='Fichier JSONL local à créer, contient les identifiants de piste')
     args = parser.parse_args()
     counts = collections.Counter()
@@ -99,6 +101,10 @@ def main():
             (folder/'parser.cjs').write_bytes(pinned(args.js, JS))
             shutil.copy(HERE/'reader.cjs', folder)
             commands['js'] = ['node', 'reader.cjs']
+        if args.rust:
+            if not RUST_MANIFEST.is_file():
+                raise FileNotFoundError(f'Manifeste Rust introuvable : {RUST_MANIFEST}')
+            commands['rust'] = ['cargo', 'run', '--quiet', '--locked', '--offline', '--manifest-path', str(RUST_MANIFEST)]
         events = []
         for engine, command in commands.items():
             output = subprocess.check_output(command, cwd=tmp, input=payload).decode().splitlines()

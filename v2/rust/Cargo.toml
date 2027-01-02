@@ -1,0 +1,8 @@
+[package]
+name = "djlink-status"
+version = "0.1.0"
+edition = "2021"
+description = "Offline passive PRO DJ LINK CDJ status packet decoder"
+publish = false
+
+[dependencies]

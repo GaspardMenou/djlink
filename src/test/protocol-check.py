@@ -45,7 +45,7 @@ for engine, bpm, beat in rows:
 with tempfile.TemporaryDirectory() as tmp:
     source, dest = Path(tmp)/'demo.pcap', Path(tmp)/'demo.jsonl'
     source.write_bytes(raw)
-    subprocess.run([sys.executable, ROOT/'scripts/protocol/compare.py', source, '--export', dest], check=True)
+    subprocess.run([sys.executable, ROOT/'scripts/protocol/compare.py', source, '--export', dest, *sys.argv[1:]], check=True)
     event = json.loads(dest.read_bytes())
     assert event['atUs'] == 0 and event['v'] == 0
     assert event['data']['slot'] == 7 and event['data']['playState'] == 4 and event['data']['bpm100'] == 20000

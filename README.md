@@ -1,5 +1,7 @@
 # DJ Link
 
+**Branche V2 · Alpha 1** — [Lancer la régie de simulation sur PC](v2/README.md). Quatre platines, plusieurs écrans et une disposition partagée. Les instructions ci-dessous concernent la génération Java et la bêta 7.
+
 DJ Link suit les lecteurs **XDJ-AZ, CDJ-3000 et CDJ-3000X** sur Ethernet et envoie le tempo à une régie lumière. Il affiche titres, artistes, waves couleur, position de lecture, pitch, master, sync, boucles et cues lorsque le lecteur les transmet.
 
 **CDJ-3000 et CDJ-3000X** · La bêta 7 inclut la prise en charge expérimentale des platines, vérifiée sur des paquets simulés. Consulte le [guide CDJ](#brancher-les-cdj) et fais un [essai hors spectacle](docs/banc-regie.md) avant toute utilisation en régie.
