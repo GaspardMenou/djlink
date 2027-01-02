@@ -37,8 +37,13 @@ public final class StageBridge {
                 }));
                 if (link != null) link.start();
                 inputs.startMonitoring();
+                boolean[] reportedLoss = {false};
                 connect(config, runtime, now -> {
                     var sources = new ArrayList<>(inputs.snapshots(now));
+                    if (managed && !reportedLoss[0] && sources.stream().anyMatch(SourceState::portLost)) {
+                        reportedLoss[0] = true;
+                        System.out.println("MIDI_LOST");
+                    }
                     if (link != null) sources.add(link.snapshot(now));
                     return sources;
                 });

@@ -76,11 +76,17 @@ class ServiceTest(unittest.TestCase):
 
     def test_authentication(self):
         self.assertTrue(self.call("/session")["setup"])
+        for url in ("/", "/admin.js", "/admin.css"):
+            page = self.call(url)
+            self.assertNotIn(self.store.setup.encode(),page)
+            self.assertGreater(len(page),100)
+        self.call("/../identity.py",expected=403)
         self.call("/state",expected=403)
         self.call("/inputs",{},403)
         self.call("/login",{"code":"wrong", "password":"long-test-password"},403)
         self.call("/login",{"code":self.store.setup,"password":"tiny"},400)
-        self.call("/login",{},403,origin="https://invalid.example")
+        for _ in range(10):
+            self.call("/login",{},403,origin="https://invalid.example")
         first = self.store.setup
         self.enroll()
         settings = self.call("/state")
@@ -94,7 +100,8 @@ class ServiceTest(unittest.TestCase):
         self.call("/logout",{})
         self.call("/state",expected=403)
         device=self.cookies.pop(DEVICE)
-        self.call("/login",{"code":first,"password":self.password},403)
+        for _ in range(8):
+            self.call("/login",{"code":first,"password":self.password},403)
         self.cookies[DEVICE]=device
         self.call("/login",{"password":self.password})
         self.call("/password",{"old":self.password,"password":"updated-test-password"})

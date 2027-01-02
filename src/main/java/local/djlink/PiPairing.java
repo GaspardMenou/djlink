@@ -82,10 +82,15 @@ final class PiPairing implements AutoCloseable {
             String binary = File.separatorChar == '\\' ? "keytool.exe" : "keytool";
             Path keytool = Path.of(System.getProperty("java.home"), "bin", binary);
             Path tmp = dir.resolve("new-" + UUID.randomUUID() + ".p12");
+            // A Pi without an RTC may boot offline with only the OS image date.
+            // Cover that window at issuance; keep normal certificate checks on both ends.
+            long days = Math.max(1, java.time.temporal.ChronoUnit.DAYS.between(
+                java.time.LocalDate.of(2026, 12, 22), java.time.LocalDate.now()));
             var process = new ProcessBuilder(keytool.toString(), "-genkeypair", "-alias", "regie",
                 "-keyalg", "EC", "-groupname", "secp256r1", "-storetype", "PKCS12",
                 "-keystore", tmp.toString(), "-storepass:file", password.toString(),
-                "-dname", "CN=DJ Link Regie", "-validity", "3650")
+                "-dname", "CN=DJ Link Regie", "-startdate", "-" + days + "d",
+                "-validity", Long.toString(days + 3650))
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             if (!process.waitFor(20, TimeUnit.SECONDS)) {
                 process.destroyForcibly(); throw new IOException("Délai dépassé");

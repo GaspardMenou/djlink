@@ -49,6 +49,7 @@ class Bridge:
         self.stopped = threading.Event()
         self.address = ""
         self.error = ""
+        self.midi_lost = False
         self.ports = []
         self.devices = []
         self.meters = Meters()
@@ -79,12 +80,13 @@ class Bridge:
             raise ValueError("Port local invalide.")
         if type(params["threshold"]) not in (int, float) or not -60 <= params["threshold"] <= 0:
             raise ValueError("Seuil incorrect.")
-        restart = any(params[k] != self.settings[k] for k in ("xone", "clock", "linkPort"))
+        restart = self.midi_lost or any(params[k] != self.settings[k] for k in ("xone", "clock", "linkPort"))
         self.store.save(inputs=params)
         self.settings = params
         self.meters.configure(params["device"], params["threshold"])
         if restart:
             self.stop_child()
+            self.midi_lost = False
         self.retry = 0
 
     def observe(self, packet, address):
@@ -139,13 +141,14 @@ class Bridge:
     def status(self):
         pc = self.store.data.get("pc")
         return dict(address=self.address, paired=pc or "", connected=self.connected,
-                    error=self.error, candidates={} if pc else self.available(),
+                    error=self.error, midiLost=self.midi_lost, candidates={} if pc else self.available(),
                     inputs=self.settings, ports=self.ports, devices=self.devices,
                     meters=self.meters.snapshot(), fingerprint=fingerprint(self.store.der))
 
     def stop_child(self):
         child, self.child = self.child, None
         self.connected = False
+        self.midi_lost = False
         if child is not None:
             child.terminate()
             try:
@@ -160,6 +163,9 @@ class Bridge:
                 with self.store.lock:
                     if child is not self.child:
                         return
+                    if line.strip() == "MIDI_LOST":
+                        self.midi_lost = True
+                        continue
                     self.connected = (line.strip() == "CONNECTED")
                     if self.connected:
                         self.error = ""

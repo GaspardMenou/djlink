@@ -53,9 +53,11 @@ def make_identity(root):
         key = ec.generate_private_key(ec.SECP256R1())
         subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "DJ Link Pi")])
         now = datetime.datetime.now(datetime.timezone.utc)
+        # Some offline boards return to the image date after a power cycle.
+        earliest = datetime.datetime(2026, 12, 22, tzinfo=datetime.timezone.utc)
         cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
                 .public_key(key.public_key()).serial_number(x509.random_serial_number())
-                .not_valid_before(now - datetime.timedelta(days=1))
+                .not_valid_before(min(earliest, now - datetime.timedelta(days=1)))
                 .not_valid_after(now + datetime.timedelta(days=3650))
                 .add_extension(x509.SubjectAlternativeName([x509.DNSName("djlink-pi.local")]), critical=False)
                 .sign(key, hashes.SHA256()))
@@ -114,6 +116,9 @@ class Store:
                     hmac.compare_digest(self.session, session))
 
     def login(self, device, password, code):
+        # After enrollment other browsers cannot consume the administrator's retries.
+        if not self.setup and not self.trusted(device):
+            raise PermissionError()
         now = time.monotonic()
         self.failures = [t for t in self.failures if now - t < 60]
         if len(self.failures) >= 6:

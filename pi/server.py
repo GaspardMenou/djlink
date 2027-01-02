@@ -46,12 +46,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def request_api(self, post):
         path = self.path
+        # Drain bounded requests before rejecting their origin. Unread TLS records can
+        # otherwise reset the connection before the browser receives the 403.
+        if post:
+            count = int(self.headers.get("Content-Length", "-1"))
+            if not 2 <= count <= 4096 or self.headers.get("Transfer-Encoding"):
+                raise ValueError()
+            raw = self.rfile.read(count)
+            if len(raw) != count:
+                raise ValueError()
         host = self.headers.get("Host", "").lower()
         if not re.fullmatch(r"[a-z0-9.-]+:[0-9]{1,5}", host):
             raise PermissionError()
         if post and (self.headers.get("Origin") != "https://" + host or
                      self.headers.get_content_type() != "application/json" or
-                     self.headers.get("X-DJLink") != "1" or self.headers.get("Transfer-Encoding")):
+                     self.headers.get("X-DJLink") != "1"):
             raise PermissionError()
         static = {"/": ("text/html", "index.html"), "/admin.js": ("text/javascript", "admin.js"),
                   "/admin.css": ("text/css", "admin.css")}
@@ -63,10 +72,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         store, bridge = self.server.bridge.store, self.server.bridge
         body = {}
         if post:
-            count = int(self.headers.get("Content-Length", "-1"))
-            if not 2 <= count <= 4096:
-                raise ValueError()
-            body = json.loads(self.rfile.read(count))
+            body = json.loads(raw)
             if not isinstance(body, dict):
                 raise ValueError()
         with store.lock:

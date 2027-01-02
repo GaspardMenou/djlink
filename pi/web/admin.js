@@ -112,7 +112,8 @@ function buttons() {
   $('signIn').disabled = $('logout').disabled = $('manage').disabled = busy;
   $('scan').disabled = $('revoke').disabled = busy || !online;
   $('fields').disabled = busy || !current;
-  $('save').disabled = busy || !online || !dirty;
+  $('save').disabled = busy || !online || (!dirty && !current?.midiLost);
+  $('save').textContent = current?.midiLost ? 'Confirmer les entrées' : 'Enregistrer';
   $('discard').hidden = !dirty;
   $('discard').disabled = busy;
   for (const button of $('candidates').children) button.disabled = busy || !online;
@@ -162,7 +163,9 @@ function listInputs(data, reset) {
     dirty = false;
     baseline = JSON.stringify(data.inputs);
   }
-  $('inputHint').textContent = dirty && baseline !== JSON.stringify(data.inputs)
+  $('inputHint').textContent = data.midiLost
+    ? 'Entrée MIDI perdue. Rebranche le périphérique, actualise la liste et confirme les entrées.'
+    : dirty && baseline !== JSON.stringify(data.inputs)
     ? 'Réglages modifiés ailleurs. Annule tes modifications pour recharger les valeurs du Pi.'
     : '';
 }
