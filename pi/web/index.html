@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090c11">
+  <title>DJ Link · Passerelle de scène</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script defer src="/admin.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap row">
+      <strong class="brand"><svg viewBox="0 0 25 30" aria-hidden="true"><path d="M2 9v12m7-19v26m7-22v18m7-13v8"/></svg>DJ Link</strong>
+      <span class="host" id="host"></span>
+      <nav id="account" hidden>
+        <button id="manage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>Mot de passe</button>
+        <button id="logout">Déconnexion</button>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>Active JavaScript pour gérer cette passerelle.</noscript>
+    <div id="notice" role="status" hidden></div>
+    <div id="startup" class="row"><span id="bootMessage">Connexion à la passerelle…</span><button id="retry" hidden>Réessayer</button></div>
+
+    <section id="access" hidden>
+      <aside>
+        <svg class="diagram" viewBox="0 0 310 116" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="12" width="90" height="88" rx="8"/>
+            <path d="M17 25h39m-39 6h39" stroke-width="4" stroke-dasharray="3 3"/>
+            <rect x="24" y="47" width="27" height="27" rx="3"/>
+            <path d="M51 53h21m-21 7h21M37 74v14h25M74 24h21v12H74zM74 74h21v12H74z"/>
+            <rect x="72" y="44" width="23" height="22" rx="2"/>
+            <rect x="216" y="23" width="89" height="64" rx="5"/>
+            <path d="M242 100h37m-18-13v13M216 76h89"/>
+          </g>
+          <path d="M84 55h36q10 0 10 10v12q0 10 10 10h30q10 0 10-10V65q0-10 10-10h26M232 51h8l6-14 8 25 7-16 5 7h20" fill="none" stroke="var(--mint)" stroke-width="3" stroke-linejoin="round"/>
+          <circle fill="var(--mint)" cx="16" cy="88" r="3"/>
+        </svg>
+        <h1>Passerelle de scène</h1>
+        <p>Gère les entrées du Raspberry Pi et autorise un seul PC de régie sur le réseau Ethernet.</p>
+        <p class="hint">Garde le même navigateur et la même adresse .local. Si tu effaces les cookies ou utilises une fenêtre privée, tu risques de perdre l’accès. La récupération exige un accès physique au Pi.</p>
+      </aside>
+      <form id="login" method="post" class="panel">
+        <h2 id="loginTitle">Connexion</h2>
+        <div id="setupInfo" hidden>
+          <p>Compare l’empreinte du certificat HTTPS avec celle affichée sur l’écran du Pi ou dans <b>DJLINK-ACCESS.TXT</b> sur la clé USB DJLINK.</p>
+          <p id="hostWarning" class="warn" hidden>Avant l’activation, préfère <b>https://djlink-pi.local:8444</b> si cette adresse fonctionne. Une adresse IP peut changer après un redémarrage.</p>
+          <label>Code à usage unique<input id="code" type="text" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" maxlength="32"></label>
+        </div>
+        <label><span id="loginLabel">Mot de passe</span><input id="pass" type="password" minlength="12" maxlength="128" autocomplete="current-password" required></label>
+        <label id="confirmLabel" hidden>Confirmer le mot de passe<input id="confirm" type="password" autocomplete="new-password" maxlength="128"></label>
+        <button id="signIn" class="primary">Se connecter</button>
+        <small id="accessHint"></small>
+      </form>
+    </section>
+
+    <div id="dashboard" hidden>
+      <div class="row heading">
+        <h1>Passerelle de scène</h1>
+        <span class="status" id="link" role="status"></span>
+      </div>
+      <div class="columns">
+        <section class="panel" id="pairing">
+          <h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>PC de régie</h2>
+          <div id="search">
+            <p>Sur le PC, ouvre <b>Entrées → Raspberry Pi</b> dans DJ Link. Sélectionne l’interface Ethernet puis clique sur <b>Rechercher</b>.</p>
+            <div id="candidates"></div>
+          </div>
+          <div id="paired" hidden>
+            <strong id="pcAddress"></strong>
+            <p id="pcHint"></p>
+            <button class="danger" id="revoke">Révoquer ce PC</button>
+          </div>
+          <p id="linkError" class="warn" role="status"></p>
+          <details>
+            <summary>Identités SHA-256</summary>
+            <small>Raspberry Pi</small><code id="piKey"></code>
+            <div id="pcIdentity"><small>PC autorisé</small><code id="pcKey"></code></div>
+          </details>
+        </section>
+
+        <section class="panel" id="levels">
+          <div class="row">
+            <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-9 5 18 3-9h5"/></svg>Niveaux USB</h2>
+            <span class="status" id="audioStatus"></span>
+          </div>
+          <p id="meterHint"></p>
+          <div id="meterBody" hidden>
+            <div class="strip axis"><span>Entrée</span><div><span>−60</span><span>−48</span><span>−36</span><span>−24</span><span>−12</span><span>0</span></div><span>Crête</span></div>
+            <div id="strips"></div>
+            <div class="row legend"><span>G / D · dBFS</span><strong id="alertText"></strong></div>
+            <details>
+              <summary>Graves, médiums et aigus</summary>
+              <table>
+                <thead><tr><th>Entrée</th><th>Graves</th><th>Médiums</th><th>Aigus</th></tr></thead>
+                <tbody id="bands"></tbody>
+              </table>
+              <small>Niveaux estimés en dBFS sur 100 ms. Ces mesures n’indiquent pas la position des égaliseurs.</small>
+            </details>
+          </div>
+          <p class="hint">Les entrées 1 à 4 sont prises avant les faders. USB 11/12 suit le sélecteur MST ou SEND 2. Le seuil signale les crêtes sans limiter la sortie.</p>
+        </section>
+      </div>
+
+      <form class="panel" id="inputs" method="post">
+        <div class="row">
+          <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v9m0 5v4M12 3v3m0 5v10M19 3v11m0 5v2"/><rect x="2" y="12" width="6" height="5" rx="1"/><rect x="9" y="6" width="6" height="5" rx="1"/><rect x="16" y="14" width="6" height="5" rx="1"/></svg>Entrées de scène</h2>
+          <button type="button" id="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10a9 9 0 1 0-2 8m2-14v6h-6"/></svg><span>Actualiser les ports</span></button>
+        </div>
+        <fieldset id="fields">
+          <label>Horloge MIDI<select id="clock"></select></label>
+          <label>Xone:96 · MIDI<select id="xone"></select></label>
+          <label>Port Carabiner local<input id="linkPort" type="number" min="0" max="32767" placeholder="0 · Désactivé"></label>
+          <label class="wide">Xone:96 · Audio USB<select id="device"></select></label>
+          <label>Alerte de crête (dBFS)<input id="threshold" type="number" min="-60" max="0" step="any" required></label>
+        </fieldset>
+        <p id="inputHint" class="warn" role="status"></p>
+        <div class="row formEnd">
+          <small>Enregistrer relance la liaison. Seuls les niveaux calculés quittent le Pi.</small>
+          <div class="actions">
+            <button type="button" id="discard" hidden>Annuler</button>
+            <button class="primary" id="save" disabled>Enregistrer</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <dialog id="decision" aria-labelledby="decisionTitle">
+    <form method="post" id="decide">
+      <h2 id="decisionTitle"></h2>
+      <p id="explain"></p>
+      <div id="verify">
+        <output id="prefix"></output>
+        <label>Dernier groupe affiché sur le PC<input autocomplete="off" id="suffix" autocapitalize="characters" spellcheck="false" maxlength="4" pattern="[0-9A-Fa-f]{4}"></label>
+        <label class="check"><input type="checkbox" id="matches">J’ai vérifié que les trois premiers groupes sont identiques.</label>
+      </div>
+      <p class="warn" role="alert" id="decisionError"></p>
+      <div class="actions"><button type="button" data-close>Annuler</button><button id="proceed" disabled></button></div>
+    </form>
+  </dialog>
+  <dialog id="security" aria-labelledby="securityTitle">
+    <form id="change" method="post">
+      <h2 id="securityTitle">Changer le mot de passe</h2>
+      <label>Mot de passe actuel<input id="old" type="password" autocomplete="current-password" required></label>
+      <label>Nouveau mot de passe · 12 à 128 caractères<input id="new" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <label>Confirmer le mot de passe<input id="repeat" type="password" autocomplete="new-password" maxlength="128" required></label>
+      <small>Reconnecte-toi ensuite avec ce navigateur.</small>
+      <p class="warn" role="alert" id="passwordError"></p>
+      <div class="actions"><button type="button" data-close>Annuler</button><button class="primary">Modifier</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
