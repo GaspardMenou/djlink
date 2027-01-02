@@ -49,11 +49,11 @@ jobs:
             ./build-linux.sh target/linux
             cd target/linux
           fi
-          shasum -a 256 -c DJLink-${{ matrix.platform }}-beta5.*.sha256
+          shasum -a 256 -c DJLink-${{ matrix.platform }}-beta6.*.sha256
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: DJLink-${{ matrix.platform }}-beta5
-          path: target/**/DJLink-${{ matrix.platform }}-beta5.*
+          name: DJLink-${{ matrix.platform }}-beta6
+          path: target/**/DJLink-${{ matrix.platform }}-beta6.*
           retention-days: 14
           if-no-files-found: error
 
@@ -72,10 +72,16 @@ jobs:
           java-version: '17'
       - name: Check headless Java and the stage bridge
         run: ./check.sh
+      - name: Test HTTPS enrollment, USB meters and mTLS reconnection on loopback
+        run: |
+          sudo -n apt-get update -qq
+          sudo -n apt-get install -y --no-install-recommends python3-cryptography
+          /usr/bin/python3 -m unittest discover -s pi -v
+          node --check pi/web/admin.js
       - name: Verify the standalone JAR for the experimental stage bridge
         working-directory: target
         run: |
-          unzip -p djlink-1.1.0.jar META-INF/MANIFEST.MF | grep -Fx 'Implementation-Version: 1.1.0-beta.5'
+          unzip -p djlink-1.1.0.jar META-INF/MANIFEST.MF | grep -Fx 'Implementation-Version: 1.1.0-beta.6'
           java -Djava.awt.headless=true -cp djlink-1.1.0.jar local.djlink.StageBridge --ports
           sha256sum djlink-1.1.0.jar > djlink-1.1.0.jar.sha256
       - name: Test two real Link peers inside a private network namespace
@@ -103,7 +109,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: DJLink-Java-beta5
+          name: DJLink-Java-beta6
           path: |
             target/djlink-1.1.0.jar
             target/djlink-1.1.0.jar.sha256
@@ -147,5 +153,38 @@ jobs:
         with:
           name: synthetic-timing-linux-arm64
           path: target/timing/
+          retention-days: 14
+          if-no-files-found: error
+
+  pi-image:
+    name: Raspberry Pi OS Lite · Ethernet ARM64
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build DJ Link and check the first-access export on a synthetic FAT volume
+        run: |
+          sudo -n apt-get update -qq
+          sudo -n apt-get install -y --no-install-recommends fdisk dosfstools mtools e2fsprogs xz-utils
+          python3 build.py
+          python3 pi/image/test_claim.py
+      - name: Assemble, inspect and compress the SD card image
+        run: |
+          bash pi/image/build.sh
+          cd target
+          sha256sum -c DJLink-Pi-arm64-beta6.img.xz.sha256
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: DJLink-Pi-arm64-beta6
+          path: |
+            target/DJLink-Pi-arm64-beta6.img.xz
+            target/DJLink-Pi-arm64-beta6.img.xz.sha256
           retention-days: 14
           if-no-files-found: error

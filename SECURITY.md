@@ -15,7 +15,7 @@ Pour un problème ordinaire de connexion, de rendu ou de tempo, consulte [SUPPOR
 - DJ Link écoute en HTTP sur le port TCP 8080 de toutes les interfaces IPv4. Les appareils autorisés à joindre ce port peuvent consulter le monitoring sans authentification, y compris les informations sur les morceaux et les decks. Utilise un réseau local de confiance. Évite l’exposition sur Internet ou sur le Wi-Fi public du lieu.
 - Le serveur réserve les demandes de changement des sorties et de capture au poste local. Sur ce poste, utilise `http://localhost:8080/` ou `http://127.0.0.1:8080/`.
 - Les captures et exports peuvent conserver des identifiants de morceaux et des informations sur la régie. Examine tout extrait avant de le partager. Garde les fichiers bruts hors du dépôt.
-- Télécharge les archives depuis les [releases du projet](https://github.com/GaspardMenou/djlink/releases). Compare leur empreinte SHA-256 avec le fichier associé. La version Mac 1.1.0 bêta 5 n’est pas notarisée par Apple.
+- Télécharge les archives depuis les [releases du projet](https://github.com/GaspardMenou/djlink/releases). Compare leur empreinte SHA-256 avec le fichier associé. La version Mac 1.1.0 bêta 6 n’est pas notarisée par Apple.
 
 ## Versions
 

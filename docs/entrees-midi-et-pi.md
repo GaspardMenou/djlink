@@ -20,7 +20,11 @@ Activer ces entrées laisse le master CDJ et le routage lumière inchangés. Pou
 
 ## Option Raspberry Pi
 
-Prévoir un réseau technique filaire isolé, une adresse fixe sur la régie, un Pi ARM64 avec Java 17 ou ultérieur et accès aux entrées [Java Sound](https://docs.oracle.com/en/java/javase/17/docs/api/java.desktop/javax/sound/midi/MidiDevice.html). La compatibilité du pilote et du système du Pi reste à qualifier. Utilise le même `djlink-1.1.0.jar` des deux côtés, disponible dans la [bêta 5](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.5) avec son empreinte SHA-256 ou compilé dans `target/` avec `python3 build.py`. Le paquet Linux de bureau x86_64 ne convient pas au Pi.
+**Bêta 6** · Le plus simple est d’utiliser l’[image dédiée avec administration web et appairage persistant](image-pi.md). Le guide ci-dessous décrit l’autre méthode, à réserver aux installations qui maintiennent déjà leurs certificats. Une configuration manuelle du serveur désactive l’appairage automatique. Pour le détail des nouveaux boutons et des niveaux audio, consulte les guides [MIDI Xone:96](xone-midi.md) et [mesures USB](mesures-xone.md).
+
+### Configuration manuelle
+
+Prévoir un réseau technique filaire isolé, une adresse fixe sur la régie, un Pi ARM64 avec Java 17 ou ultérieur et accès aux entrées [Java Sound](https://docs.oracle.com/en/java/javase/17/docs/api/java.desktop/javax/sound/midi/MidiDevice.html). La compatibilité du pilote et du système du Pi reste à qualifier. Utilise le même `djlink-1.1.0.jar` des deux côtés, disponible dans la [bêta 6](https://github.com/GaspardMenou/djlink/releases/tag/v1.1.0-beta.6) avec son empreinte SHA-256 ou compilé dans `target/` avec `python3 build.py`. Le paquet Linux de bureau x86_64 ne convient pas au Pi.
 
 Le Pi ouvre une connexion vers le port TCP 8443 de la régie. Filtre ce port pour le Pi uniquement. Garde le serveur HTTP 8080 sur un réseau de confiance, sans accès public ni redirection de port. L’authentification mutuelle couvre la liaison de scène. Les pages de suivi HTTP restent lisibles sur le LAN. N’active aucun routage entre les réseaux.
 

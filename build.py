@@ -170,7 +170,7 @@ def build():
         if not notice.is_file() or not notice.stat().st_size:
             raise FileNotFoundError(f'Licence de dépendance manquante : {notice}')
         entries[prefix + 'LICENSE'] = notice.read_bytes()
-    entries['META-INF/MANIFEST.MF'] = b'Manifest-Version: 1.0\nMain-Class: local.djlink.DjLink\nImplementation-Version: 1.1.0-beta.5\n\n'
+    entries['META-INF/MANIFEST.MF'] = b'Manifest-Version: 1.0\nMain-Class: local.djlink.DjLink\nImplementation-Version: 1.1.0-beta.6\n\n'
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         for name, data in entries.items():
             archive.writestr(name, data)

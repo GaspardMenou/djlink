@@ -14,7 +14,7 @@ foreach ($taskTool in @($taskJlink, $taskJpackage)) {
 }
 
 # Each build gets a fresh root. Runtime images are never reused, and prior output stays intact.
-$taskRunId = 'beta5-windows-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfffZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+$taskRunId = 'beta6-windows-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfffZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
 $taskTargetRoot = Join-Path $PSScriptRoot 'target'
 New-Item -ItemType Directory -Path $taskTargetRoot -Force | Out-Null
 $taskRunRoot = Join-Path $taskTargetRoot $taskRunId
@@ -23,7 +23,7 @@ $taskRuntime = Join-Path $taskRunRoot 'runtime-build'
 $taskInput = Join-Path $taskRunRoot 'input'
 $taskImageRoot = Join-Path $taskRunRoot 'app-image'
 $taskApp = Join-Path $taskImageRoot 'DJLink'
-$taskArchive = Join-Path $taskRunRoot 'DJLink-Windows-beta5.zip'
+$taskArchive = Join-Path $taskRunRoot 'DJLink-Windows-beta6.zip'
 $taskChecksum = $taskArchive + '.sha256'
 
 $taskJdkVersion = (& $taskJlink --version | Out-String).Trim()
@@ -72,9 +72,9 @@ foreach ($taskDoc in $taskSourceDocs) {
 Compress-Archive -Path $taskApp -DestinationPath $taskArchive -CompressionLevel Optimal
 if (-not (Test-Path $taskArchive -PathType Leaf)) { throw "Le ZIP Windows n'a pas été créé." }
 $taskHash = (Get-FileHash -Algorithm SHA256 $taskArchive).Hash.ToLowerInvariant()
-Set-Content -Path $taskChecksum -Value ($taskHash + '  DJLink-Windows-beta5.zip') -Encoding ascii -NoNewline
+Set-Content -Path $taskChecksum -Value ($taskHash + '  DJLink-Windows-beta6.zip') -Encoding ascii -NoNewline
 if (-not (Test-Path $taskChecksum -PathType Leaf)) { throw "Le fichier SHA256 n'a pas été créé." }
 
 Write-Host "Image Windows : $taskApp"
-Write-Host "Archive bêta 5 : $taskArchive"
+Write-Host "Archive bêta 6 : $taskArchive"
 Write-Host "SHA256 : $taskChecksum"
